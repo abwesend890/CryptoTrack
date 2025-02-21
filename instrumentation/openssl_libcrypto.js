@@ -65,16 +65,15 @@ function _shouldSkip(fn) {
 
 // libcrypto native function definitions
 const libcrypto_functions = {
-
-    EVP_CIPHER_key_length: new NativeFunction(
-        Module.findExportByName("libcrypto.so.3", 'EVP_CIPHER_CTX_get_key_length'),
-        'int', // Return type: int (key length in bytes)
-        ['pointer'] // Argument type: pointer (const EVP_CIPHER_CTX*)
-    ),
     EVP_CIPHER_CTX_get_iv_length: new NativeFunction(
         Module.findExportByName("libcrypto.so.3", 'EVP_CIPHER_CTX_get_iv_length'),
         'int', // Return type: int (key length in bytes)
         ['pointer'] // Argument type: pointer (const EVP_CIPHER*)
+    ),
+    EVP_CIPHER_key_length: new NativeFunction(
+        Module.findExportByName("libcrypto.so.3", 'EVP_CIPHER_CTX_get_key_length'),
+        'int', // Return type: int (key length in bytes)
+        ['pointer'] // Argument type: pointer (const EVP_CIPHER_CTX*)
     ),
     EVP_CIPHER_get0_description: new NativeFunction(
         Module.findExportByName("libcrypto.so.3", 'EVP_CIPHER_get0_description'),

@@ -70,6 +70,11 @@ const libcrypto_functions = {
         'int', // Return type: int (key length in bytes)
         ['pointer'] // Argument type: pointer (const EVP_CIPHER*)
     ),
+    EVP_CIPHER_CTX_get0_cipher: new NativeFunction(
+        Module.findExportByName("libcrypto.so.3", 'EVP_CIPHER_CTX_get0_cipher'),
+        'pointer', // Return type: int (key length in bytes)
+        ['pointer'] // Argument type: pointer (const EVP_CIPHER_CTX*)
+    ),
     EVP_CIPHER_key_length: new NativeFunction(
         Module.findExportByName("libcrypto.so.3", 'EVP_CIPHER_CTX_get_key_length'),
         'int', // Return type: int (key length in bytes)
@@ -100,8 +105,9 @@ const intercept_helpers = {
         const bytes = new Uint8Array(Memory.readByteArray(ptr, length))
         return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join("")
     },
-    getAlgorithmDescription: function (cipher_ptr) {
-        const descriptionPointer = libcrypto_functions.EVP_CIPHER_get0_description(cipher_ptr)
+    getAlgorithmDescription: function (cipher_ctx_ptr) {
+        const evp_cipher_ptr = libcrypto_functions.EVP_CIPHER_CTX_get0_cipher(cipher_ctx_ptr)
+        const descriptionPointer = libcrypto_functions.EVP_CIPHER_get0_description(evp_cipher_ptr)
         return Memory.readUtf8String(descriptionPointer);
     },
     handleOnLeave_EVP_EncryptInit_EVP_DecryptInit: function (retval) {
@@ -113,14 +119,10 @@ const intercept_helpers = {
         const iv_length = intercept_helpers.getIVLengthByCipherCtx(this.evp_cipher_ctx_ptr)
         const hexStringIV = intercept_helpers.readMemoryAsHexStringFromPtr(this.iv_ptr, iv_length)
 
-        // get algorithm description
-        const description = intercept_helpers.getAlgorithmDescription(this.evp_cipher_ptr)
-
         const enc = this.enc?.toInt32()
 
         send(`[LEAVE] Function: ${DebugSymbol.fromAddress(this.context.pc).name}; 
                 Cipher CTX PTR: ${this.evp_cipher_ctx_ptr}
-                description: ${description.toUpperCase()}
                 IV (length ${iv_length} bytes): ${hexStringIV}                 
                 Key (length ${key_length} bytes): ${hexStringKey}
                 Enc: ${enc}`)
@@ -156,8 +158,12 @@ const intercept_helpers = {
         const out_hex = intercept_helpers.readMemoryAsHexStringFromPtr(this.out_ptr, outlen)
         const out = intercept_helpers.readMemoryAsStringFromPtr(this.out_ptr, outlen)
 
+        // get algorithm description (we call this in the end as it may not yet be initialized in the beginning)
+        const description = intercept_helpers.getAlgorithmDescription(this.evp_cipher_ctx_ptr)
+
         send(`[LEAVE] Function: ${DebugSymbol.fromAddress(this.context.pc).name}; 
             Cipher CTX PTR: ${this.evp_cipher_ctx_ptr}
+            description: ${description.toUpperCase()}
             Output (length: ${outlen}, string): ${out}
             Output (length: ${outlen}, HEX): ${out_hex}`)
     }

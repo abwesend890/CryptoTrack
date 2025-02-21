@@ -1,3 +1,7 @@
+# Root Priviledges
+Either one needs to start the frida server with root privileges or the event aggregator itself.
+
+# Further Notes on System Changes
 The frida docs states that one should change
 
 kernel.yama.ptrace_scope to 0

@@ -121,11 +121,23 @@ const intercept_helpers = {
 
         const enc = this.enc?.toInt32()
 
-        send(`[LEAVE] Function: ${DebugSymbol.fromAddress(this.context.pc).name}; 
-                Cipher CTX PTR: ${this.evp_cipher_ctx_ptr}
-                IV (length ${iv_length} bytes): ${hexStringIV}                 
-                Key (length ${key_length} bytes): ${hexStringKey}
-                Enc: ${enc}`)
+        const bt = Thread.backtrace(this.context, Backtracer.ACCURATE).map(DebugSymbol.fromAddress).join('\n');
+
+        const result = {
+            backtrace: bt,
+            function_name: DebugSymbol.fromAddress(this.context.pc).name,
+            cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
+            iv: hexStringIV,
+            key: hexStringKey,
+            enc: enc
+        }
+
+        send(result)
+        // send(`[LEAVE] Function: ${DebugSymbol.fromAddress(this.context.pc).name};
+        //         Cipher CTX PTR: ${this.evp_cipher_ctx_ptr}
+        //         IV (length ${iv_length} bytes): ${hexStringIV}
+        //         Key (length ${key_length} bytes): ${hexStringKey}
+        //         Enc: ${enc}`)
     },
     handleOnEnter_EVP_CipherUpdate: function (args) {
         this.evp_cipher_ctx_ptr = args[0]
@@ -146,15 +158,24 @@ const intercept_helpers = {
 
         const description = intercept_helpers.getAlgorithmDescription(this.evp_cipher_ctx_ptr)
 
+        const result = {
+            function_name: DebugSymbol.fromAddress(this.context.pc).name,
+            cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
+            description: description.toUpperCase(),
+            invalue: this.invalue_hex,
+            outvalue: function_output_hex
+        }
 
-        send(`[LEAVE] Function: ${DebugSymbol.fromAddress(this.context.pc).name} 
-            Cipher CTX PTR: ${this.evp_cipher_ctx_ptr}
-            description: ${description.toUpperCase()}
-            In (length: ${this.inlen}, HEX): ${this.invalue_hex}
-            Out (length: ${outlen}, HEX): ${function_output_hex}
-            In (length: ${this.inlen}, string): ${this.invalue_string}
-            Out (length: ${outlen}, string): ${function_output}
-            `)
+        send(result)
+
+        // send(`[LEAVE] Function: ${DebugSymbol.fromAddress(this.context.pc).name}
+        //     Cipher CTX PTR: ${this.evp_cipher_ctx_ptr}
+        //     description: ${description.toUpperCase()}
+        //     In (length: ${this.inlen}, HEX): ${this.invalue_hex}
+        //     Out (length: ${outlen}, HEX): ${function_output_hex}
+        //     In (length: ${this.inlen}, string): ${this.invalue_string}
+        //     Out (length: ${outlen}, string): ${function_output}
+        //     `)
     },
     handleOnEnter_EVP_CipherFinal: function (args) {
         // int EVP_CipherFinal(EVP_CIPHER_CTX *ctx, unsigned char *outm, int *outl);
@@ -259,7 +280,22 @@ const intercept_old = {
         onEnter: intercept_helpers.handleOnEnter_EVP_CipherUpdate,
         onLeave: intercept_helpers.handleOnLeave_EVP_CipherUpdate
     },
-
+    EVP_CIPHER_CTX_free: {
+        onEnter: () => {
+            console.log("FREED")
+        }
+        , onLeave: () => {
+            console.log("FREED (leave)")
+        }
+    },
+    EVP_CipherFinal: {
+        onEnter: intercept_helpers.handleOnEnter_EVP_CipherFinal,
+        onLeave: intercept_helpers.handleOnLeave_EVP_CipherFinal
+    },
+    EVP_CipherFinal_ex: {
+        onEnter: intercept_helpers.handleOnEnter_EVP_CipherFinal,
+        onLeave: intercept_helpers.handleOnLeave_EVP_CipherFinal
+    }
 }
 
 // intercept object, holding an object for each function to be hooked
@@ -334,12 +370,8 @@ const intercept = {
         onEnter: intercept_helpers.handleOnEnter_EVP_CipherFinal,
         onLeave: intercept_helpers.handleOnLeave_EVP_CipherFinal
     },
-
-    EVP_CipherFinal: {
-        onEnter: intercept_helpers.handleOnEnter_EVP_CipherFinal,
-        onLeave: intercept_helpers.handleOnLeave_EVP_CipherFinal
-    }
 }
+
 
 rpc.exports.hooksslfunctions = (library_file, print_function_names, print_function_trace) => {
     const module = Process.getModuleByName(library_file);

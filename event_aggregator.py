@@ -1,19 +1,33 @@
 #!/usr/bin/env python
+import json
+import os
 
 import utils.process as process_utils
 import utils.helpers as helpers
 import utils.argparser as argparse
-import frida
+
+from datetime import datetime
 
 
-def main(args):
+def get_trace_file_descriptor(cmd_args):
+    # reference_name_in_log
+    process_reference = cmd_args.pid if cmd_args.pid is not None else cmd_args.process_name
+    timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
+    # create output directory
+    if not os.path.exists("out"):
+        os.mkdir("out")
+    log_file_name = f"out/{timestamp}_{process_reference}_ea_trace.log"
+    return open(log_file_name, "w")
+
+
+def run():
     processes = process_utils.get_frida_session(args)
     for device, process, session in processes:
-
         # Define a message handler to process log messages
         def on_message(message, data):
             if message["type"] == "send":
                 print(f"[LOG] {message['payload']}")
+                trace_log_fd.write(json.dumps(message["payload"]) + "\n")
             elif message["type"] == "error":
                 print(f"[ERROR] {message['stack']}")
 
@@ -61,7 +75,9 @@ def main(args):
 
 if __name__ == "__main__":
     args = argparse.do_parse_args()
-    main(args)
+    trace_log_fd = get_trace_file_descriptor(args)
+    run()
+    trace_log_fd.close()
 
 # print("Retrieved sslib3.so")
 # print(dir(ssllib))

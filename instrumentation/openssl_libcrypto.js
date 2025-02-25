@@ -192,12 +192,19 @@ const intercept_helpers = {
         // get algorithm description (we call this in the end as it may not yet be initialized in the beginning)
         const description = intercept_helpers.getAlgorithmDescription(this.evp_cipher_ctx_ptr)
 
+        const result = {
+            function_name: DebugSymbol.fromAddress(this.context.pc).name,
+            cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
+            description: description.toUpperCase(),
+            outvalue: out_hex
+        }
+        send(result)
 
         // Output (length: ${outlen}, string): ${out}
-        send(`[LEAVE] Function: ${DebugSymbol.fromAddress(this.context.pc).name}; 
-            Cipher CTX PTR: ${this.evp_cipher_ctx_ptr}
-            description: ${description.toUpperCase()}
-            Output (length: ${outlen}, HEX): ${out_hex}`)
+        // send(`[LEAVE] Function: ${DebugSymbol.fromAddress(this.context.pc).name};
+        //     Cipher CTX PTR: ${this.evp_cipher_ctx_ptr}
+        //     description: ${description.toUpperCase()}
+        //     Output (length: ${outlen}, HEX): ${out_hex}`)
     }
 }
 

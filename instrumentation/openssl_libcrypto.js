@@ -147,6 +147,21 @@ const intercept_helpers = {
         this.inlen = args[4].toInt32()
         this.invalue_hex = intercept_helpers.readMemoryAsHexStringFromPtr(this.in_ptr, this.inlen)
         this.invalue_string = intercept_helpers.readMemoryAsStringFromPtr(this.in_ptr, this.inlen)
+
+        // EVP_CIPHER_CTX at 0x0
+        // EVP_CIPHER at 0x0
+        // ENGINE at 0x0 + pointerSize
+        // encrypt at 0x0 + 2 * pointerSize
+
+        const encrypt_flag_pointer = this.evp_cipher_ctx_ptr.add(2 * Process.pointerSize)
+        // this.encrypt_flag = intercept_helpers.readMemoryAsHexStringFromPtr(encrypt_flag_pointer, 32)
+        this.encrypt_flag = Memory.readInt(encrypt_flag_pointer)
+        if (this.encrypt_flag !== 0 && this.encrypt_flag !== 1) {
+            console.log(`[WARN] Unexpected encrypt_flag received from EVP_CIÜHER_CTX: ${this.encrypt_flag}`)
+        }
+        this.encrypt_human_readable = this.encrypt_flag ? "encrypting" : "decrypting"
+
+
     },
     handleOnLeave_EVP_CipherUpdate: function (retval) {
         const outlen = Memory.readUInt(this.outlen_ptr)
@@ -158,10 +173,14 @@ const intercept_helpers = {
 
         const description = intercept_helpers.getAlgorithmDescription(this.evp_cipher_ctx_ptr)
 
+        const bt = Thread.backtrace(this.context, Backtracer.ACCURATE).map(DebugSymbol.fromAddress).join('\n');
+
         const result = {
+            backtrace: bt,
             function_name: DebugSymbol.fromAddress(this.context.pc).name,
             cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
             description: description.toUpperCase(),
+            enc: this.encrypt_human_readable,
             invalue: this.invalue_hex,
             outvalue: function_output_hex
         }
@@ -192,11 +211,15 @@ const intercept_helpers = {
         // get algorithm description (we call this in the end as it may not yet be initialized in the beginning)
         const description = intercept_helpers.getAlgorithmDescription(this.evp_cipher_ctx_ptr)
 
+        const bt = Thread.backtrace(this.context, Backtracer.ACCURATE).map(DebugSymbol.fromAddress).join('\n');
+
         const result = {
+            backtrace: bt,
             function_name: DebugSymbol.fromAddress(this.context.pc).name,
             cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
             description: description.toUpperCase(),
-            outvalue: out_hex
+            outvalue: out_hex,
+            retval: retval
         }
         send(result)
 
@@ -346,11 +369,15 @@ const intercept = {
         },
         onLeave: intercept_helpers.handleOnLeave_EVP_EncryptInit_EVP_DecryptInit
     },
-    EVP_EncryptUpdate: {
-        // int EVP_EncryptUpdate(EVP_CIPHER_CTX *ctx, unsigned char *out, int *outl, const unsigned char *in, int inl);
+    EVP_CipherUpdate: {
         onEnter: intercept_helpers.handleOnEnter_EVP_CipherUpdate,
         onLeave: intercept_helpers.handleOnLeave_EVP_CipherUpdate
     },
+    // EVP_EncryptUpdate: {
+    //     // int EVP_EncryptUpdate(EVP_CIPHER_CTX *ctx, unsigned char *out, int *outl, const unsigned char *in, int inl);
+    //     onEnter: intercept_helpers.handleOnEnter_EVP_CipherUpdate,
+    //     onLeave: intercept_helpers.handleOnLeave_EVP_CipherUpdate
+    // },
     EVP_EncryptFinal: {
         // int EVP_EncryptFinal(EVP_CIPHER_CTX *ctx, unsigned char *out, int *outl);
         onEnter: intercept_helpers.handleOnEnter_EVP_CipherFinal,
@@ -361,11 +388,11 @@ const intercept = {
         onEnter: intercept_helpers.handleOnEnter_EVP_CipherFinal,
         onLeave: intercept_helpers.handleOnLeave_EVP_CipherFinal
     },
-    EVP_DecryptUpdate: {
-        // int EVP_DecryptUpdate(EVP_CIPHER_CTX *ctx, unsigned char *out, int *outl, const unsigned char *in, int inl);
-        onEnter: intercept_helpers.handleOnEnter_EVP_CipherUpdate,
-        onLeave: intercept_helpers.handleOnLeave_EVP_CipherUpdate
-    },
+    // EVP_DecryptUpdate: {
+    //     // int EVP_DecryptUpdate(EVP_CIPHER_CTX *ctx, unsigned char *out, int *outl, const unsigned char *in, int inl);
+    //     onEnter: intercept_helpers.handleOnEnter_EVP_CipherUpdate,
+    //     onLeave: intercept_helpers.handleOnLeave_EVP_CipherUpdate
+    // },
     EVP_DecryptFinal: {
         // int EVP_DecryptFinal(EVP_CIPHER_CTX *ctx, unsigned char *out, int *outl);
         onEnter: intercept_helpers.handleOnEnter_EVP_CipherFinal,

@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 import json
 import os
+import time
 
 import utils.process as process_utils
 import utils.helpers as helpers
@@ -20,6 +21,37 @@ def get_trace_file_descriptor(cmd_args):
     return open(log_file_name, "w")
 
 
+def _get_constant_argument(payload, arg_name):
+    value = payload.get(arg_name)
+    if value is None:
+        return None
+    # return dict(type="constant", value=value)
+    return dict(argument_description=arg_name, type="constant", value=value)
+
+
+def _build_trace(payload):
+    # format function arguments
+    function_args = [_get_constant_argument(payload, arg_name) for arg_name in
+                     ["cipher_ctx_ptr", "description", "iv", "key", "enc", "invalue", "outvalue", "backtrace"]]
+    function_args = list(filter(lambda x: x is not None, function_args))
+
+    # format function return value
+    retval_value = _get_constant_argument(payload, "retval")
+    retval = dict(name="pair", type="function")
+    if retval_value is not None:
+        retval["args"] = [retval_value]
+
+    # format event
+    event = dict(name=payload["function_name"], type="function", args=function_args)
+
+    # format function pair
+    function_pair = dict(name="pair", type="function", args=[event, retval])
+
+    # format trace
+    trace = dict(time=time.time_ns(), event=function_pair)
+    return trace
+
+
 def run():
     processes = process_utils.get_frida_session(args)
     for device, process, session in processes:
@@ -27,7 +59,12 @@ def run():
         def on_message(message, data):
             if message["type"] == "send":
                 print(f"[LOG] {message['payload']}")
-                trace_log_fd.write(json.dumps(message["payload"]) + "\n")
+
+                trace = _build_trace(message["payload"])
+                # Get the current timestamp in nanoseconds
+
+                # trace_log_fd.write(json.dumps(message["payload"]) + "\n")
+                trace_log_fd.write(json.dumps(trace) + "\n")
             elif message["type"] == "error":
                 print(f"[ERROR] {message['stack']}")
 

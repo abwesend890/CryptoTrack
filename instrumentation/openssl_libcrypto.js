@@ -110,7 +110,7 @@ const intercept_helpers = {
         const descriptionPointer = libcrypto_functions.EVP_CIPHER_get0_description(evp_cipher_ptr)
         return Memory.readUtf8String(descriptionPointer);
     },
-    handleOnLeave_EVP_EncryptInit_EVP_DecryptInit: function (retval) {
+    handleOnLeave_EVP_CipherInit: function (retval) {
         // retrieve key info
         const key_length = intercept_helpers.getKeyLengthByCipherCtx(this.evp_cipher_ctx_ptr)
         const hexStringKey = intercept_helpers.readMemoryAsHexStringFromPtr(this.key_ptr, key_length)
@@ -129,7 +129,8 @@ const intercept_helpers = {
             cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
             iv: hexStringIV,
             key: hexStringKey,
-            enc: enc
+            enc,
+            retval
         }
 
         send(result)
@@ -154,7 +155,6 @@ const intercept_helpers = {
         // encrypt at 0x0 + 2 * pointerSize
 
         const encrypt_flag_pointer = this.evp_cipher_ctx_ptr.add(2 * Process.pointerSize)
-        // this.encrypt_flag = intercept_helpers.readMemoryAsHexStringFromPtr(encrypt_flag_pointer, 32)
         this.encrypt_flag = Memory.readInt(encrypt_flag_pointer)
         if (this.encrypt_flag !== 0 && this.encrypt_flag !== 1) {
             console.log(`[WARN] Unexpected encrypt_flag received from EVP_CIÜHER_CTX: ${this.encrypt_flag}`)
@@ -243,7 +243,7 @@ const intercept_old = {
             [ENTER] Function: EVP_EncryptInit
           ----------------------------------------------------------------------------------------------------`);
         },
-        onLeave: intercept_helpers.handleOnLeave_EVP_EncryptInit_EVP_DecryptInit
+        onLeave: intercept_helpers.handleOnLeave_EVP_CipherInit
     },
     EVP_EncryptInit_ex: {
         //int EVP_EncryptInit_ex(EVP_CIPHER_CTX *ctx, const EVP_CIPHER *type, ENGINE *impl, const unsigned char *key, const unsigned char *iv);
@@ -261,7 +261,7 @@ const intercept_old = {
             // console.log(fn.name + " " + backtrace + "\n");
 
         },
-        onLeave: intercept_helpers.handleOnLeave_EVP_EncryptInit_EVP_DecryptInit
+        onLeave: intercept_helpers.handleOnLeave_EVP_CipherInit
     },
     EVP_EncryptInit_ex2: {
 // int EVP_EncryptInit_ex2(EVP_CIPHER_CTX *ctx, const EVP_CIPHER *type, const unsigned char *key, const unsigned char *iv, const OSSL_PARAM params[]);
@@ -274,7 +274,7 @@ const intercept_old = {
             [ENTER] Function: EVP_EncryptInit_ex2
           ----------------------------------------------------------------------------------------------------`);
         },
-        onLeave: intercept_helpers.handleOnLeave_EVP_EncryptInit_EVP_DecryptInit
+        onLeave: intercept_helpers.handleOnLeave_EVP_CipherInit
     },
     EVP_DecryptInit: {
         // int EVP_DecryptInit(EVP_CIPHER_CTX *ctx, const EVP_CIPHER *type, const unsigned char *key, const unsigned char *iv);
@@ -284,7 +284,7 @@ const intercept_old = {
             this.key_ptr = args[2]
             this.iv_ptr = args[3]
         },
-        onLeave: intercept_helpers.handleOnLeave_EVP_EncryptInit_EVP_DecryptInit
+        onLeave: intercept_helpers.handleOnLeave_EVP_CipherInit
     },
     EVP_DecryptInit_ex: {
         // int EVP_DecryptInit_ex(EVP_CIPHER_CTX *ctx, const EVP_CIPHER *type, ENGINE *impl, const unsigned char *key, const unsigned char *iv);
@@ -294,7 +294,7 @@ const intercept_old = {
             this.key_ptr = args[3]
             this.iv_ptr = args[4]
         },
-        onLeave: intercept_helpers.handleOnLeave_EVP_EncryptInit_EVP_DecryptInit
+        onLeave: intercept_helpers.handleOnLeave_EVP_CipherInit
     },
     EVP_DecryptInit_ex2: {
         // int EVP_DecryptInit_ex2(EVP_CIPHER_CTX *ctx, const EVP_CIPHER *type, const unsigned char *key, const unsigned char *iv, const OSSL_PARAM params[]);
@@ -304,7 +304,7 @@ const intercept_old = {
             this.key_ptr = args[2]
             this.iv_ptr = args[3]
         },
-        onLeave: intercept_helpers.handleOnLeave_EVP_EncryptInit_EVP_DecryptInit
+        onLeave: intercept_helpers.handleOnLeave_EVP_CipherInit
     },
     EVP_CipherUpdate: {
         onEnter: intercept_helpers.handleOnEnter_EVP_CipherUpdate,
@@ -345,7 +345,7 @@ const intercept = {
             this.iv_ptr = args[3]
             this.enc = args[4]
         },
-        onLeave: intercept_helpers.handleOnLeave_EVP_EncryptInit_EVP_DecryptInit
+        onLeave: intercept_helpers.handleOnLeave_EVP_CipherInit
     },
     EVP_CipherInit_ex: {
         // int EVP_CipherInit_ex(EVP_CIPHER_CTX *ctx, const EVP_CIPHER *type, ENGINE *impl, const unsigned char *key, const unsigned char *iv, int enc);
@@ -356,7 +356,7 @@ const intercept = {
             this.iv_ptr = args[4]
             this.enc = args[5]
         },
-        onLeave: intercept_helpers.handleOnLeave_EVP_EncryptInit_EVP_DecryptInit
+        onLeave: intercept_helpers.handleOnLeave_EVP_CipherInit
     },
     EVP_CipherInit_ex2: {
         // int EVP_CipherInit_ex2(EVP_CIPHER_CTX *ctx, const EVP_CIPHER *type, const unsigned char *key, const unsigned char *iv, int enc, const OSSL_PARAM params[]);
@@ -367,7 +367,7 @@ const intercept = {
             this.iv_ptr = args[3]
             this.enc = args[4]
         },
-        onLeave: intercept_helpers.handleOnLeave_EVP_EncryptInit_EVP_DecryptInit
+        onLeave: intercept_helpers.handleOnLeave_EVP_CipherInit
     },
     EVP_CipherUpdate: {
         onEnter: intercept_helpers.handleOnEnter_EVP_CipherUpdate,
@@ -404,6 +404,72 @@ const intercept = {
         onEnter: intercept_helpers.handleOnEnter_EVP_CipherFinal,
         onLeave: intercept_helpers.handleOnLeave_EVP_CipherFinal
     },
+    EVP_RAND_generate: {
+        // int EVP_RAND_generate(EVP_RAND_CTX *ctx, unsigned char *out, size_t outlen,
+        //                unsigned int strength, int prediction_resistance,
+        //                const unsigned char *addin, size_t addin_len);
+
+        onEnter: function (args) {
+            this.evp_rand_ctx_ptr = args[0]
+            this.out_ptr = args[1]
+
+            // todo: size_t needs to be retrieved differently?
+            this.outlen = args[2].toInt32()
+            this.strength = args[3]
+            this.prediction_resistance = args[4]
+            this.addin_ptr = args[5]
+            this.addin_len = args[6].toInt32()
+
+        },
+        onLeave: function (retval) {
+            const out_hex = intercept_helpers.readMemoryAsHexStringFromPtr(this.out_ptr, this.outlen)
+            const invalue = intercept_helpers.readMemoryAsHexStringFromPtr(this.addin_ptr, this.addin_len)
+
+            const bt = Thread.backtrace(this.context, Backtracer.ACCURATE).map(DebugSymbol.fromAddress).join('\n');
+
+            const result = {
+                backtrace: bt,
+                function_name: DebugSymbol.fromAddress(this.context.pc).name,
+                evp_rand_ctx_ptr: this.evp_cipher_ctx_ptr,
+                addinvalue: invalue,
+                outvalue: out_hex,
+                strength: this.strength,
+                prediction_resistance: this.prediction_resistance,
+                retval: retval
+            }
+            send(result)
+        }
+    },
+    drbg_ctr_generate: [
+        // static int drbg_ctr_generate(PROV_DRBG *drbg,
+        //                      unsigned char *out, size_t outlen,
+        //                      const unsigned char *adin, size_t adinlen)
+        {
+            onEnter: (args) => {
+                this.outlen = args[2].toInt32()
+                this.outlen_ptr = args[1]
+                this.prov_drbg_ptr = args[0]
+                this.adin_ptr = args[3]
+                this.adinlen = args[4].toInt32()
+
+            },
+            onLeave: (retval) => {
+                const out_hex = intercept_helpers.readMemoryAsHexStringFromPtr(this.out_ptr, this.outlen)
+                const in_hex = intercept_helpers.readMemoryAsHexStringFromPtr(this.adin_ptr, this.adinlen)
+
+                const bt = Thread.backtrace(this.context, Backtracer.ACCURATE).map(DebugSymbol.fromAddress).join('\n');
+
+                const result = {
+                    backtrace: bt,
+                    function_name: DebugSymbol.fromAddress(this.context.pc).name,
+                    prov_drbg_ptr: this.prov_drbg_ptr,
+                    adinvalue: in_hex,
+                    outvalue: out_hex,
+                    retval: retval
+                }
+                send(result)
+            }
+        }]
 }
 
 

@@ -31,8 +31,13 @@ def _get_constant_argument(payload, arg_name):
 
 def _build_trace(payload):
     # format function arguments
+    # function_args = [_get_constant_argument(payload, arg_name) for arg_name in
+    #                  ["cipher_ctx_ptr", "description", "iv", "key", "enc", "invalue", "outvalue", "backtrace"]]
+    skip_keys = ["retval", "function_name",
+                 # "backtrace"
+                 ]
     function_args = [_get_constant_argument(payload, arg_name) for arg_name in
-                     ["cipher_ctx_ptr", "description", "iv", "key", "enc", "invalue", "outvalue", "backtrace"]]
+                     payload.keys() if arg_name not in skip_keys]
     function_args = list(filter(lambda x: x is not None, function_args))
 
     # format function return value

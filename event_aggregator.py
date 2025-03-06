@@ -33,7 +33,7 @@ def _build_trace(payload):
     # format function arguments
     # function_args = [_get_constant_argument(payload, arg_name) for arg_name in
     #                  ["cipher_ctx_ptr", "description", "iv", "key", "enc", "invalue", "outvalue", "backtrace"]]
-    skip_keys = ["retval", "function_name",
+    skip_keys = ["retval", "functionName",
                  # "backtrace"
                  ]
     function_args = [_get_constant_argument(payload, arg_name) for arg_name in
@@ -47,7 +47,7 @@ def _build_trace(payload):
         retval["args"] = [retval_value]
 
     # format event
-    event = dict(name=payload["function_name"], type="function", args=function_args)
+    event = dict(name=payload["functionName"], type="function", args=function_args)
 
     # format function pair
     function_pair = dict(name="pair", type="function", args=[event, retval])

@@ -1,4 +1,6 @@
 // This area hold configuration variables helping to restrict functions being hooked
+const onLeave_suffix = "_onLeave"
+const onEnter_suffix = "_onEnter"
 
 // const SKIP_FUNCTIONS = ["EVP_CIPHER_free", "EVP_CIPHER_CTX_reset", "EVP_CIPHER_CTX_free", "EVP_MD_free",
 //     "EVP_RAND_CTX_free", "EVP_RAND_free", "EVP_PBE_cleanup", "EVP_ENCODE_CTX_free", "EVP_ENCODE_CTX_num",
@@ -27,13 +29,13 @@ rpc.exports.getmodulefunctions = (library_file) => {
 };
 
 
-function _getModuleFunctions(library_file) {
+function _getModuleFunctions(library_file, by_address = false) {
     const module = Process.getModuleByName(library_file);
     const exports = module.enumerateExports();
     const functions = exports.filter((exp) => exp.type === "function");
     for (let fn of functions) {
-        function_store[fn.name] = {address: fn.address, name: fn.name}
-        // console.log(fn.name)
+        let store_by = by_address ? fn.address : fn.name;
+        function_store[store_by] = {address: fn.address, name: fn.name}
     }
 
     // function_store = functions.map((fn) => ({name: fn.name, address: fn.address}));
@@ -121,11 +123,12 @@ const intercept_helpers = {
 
         const enc = this.enc?.toInt32()
 
-        const bt = Thread.backtrace(this.context, Backtracer.ACCURATE).map(DebugSymbol.fromAddress).join('\n');
+        const backtrace = Thread.backtrace(this.context, Backtracer.ACCURATE).map(DebugSymbol.fromAddress).join('\n');
+        const functionName = DebugSymbol.fromAddress(this.context.pc).name + onLeave_suffix;
 
         const result = {
-            backtrace: bt,
-            function_name: DebugSymbol.fromAddress(this.context.pc).name,
+            backtrace,
+            functionName,
             cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
             iv: hexStringIV,
             key: hexStringKey,
@@ -173,11 +176,13 @@ const intercept_helpers = {
 
         const description = intercept_helpers.getAlgorithmDescription(this.evp_cipher_ctx_ptr)
 
-        const bt = Thread.backtrace(this.context, Backtracer.ACCURATE).map(DebugSymbol.fromAddress).join('\n');
+        const backtrace = Thread.backtrace(this.context, Backtracer.ACCURATE).map(DebugSymbol.fromAddress).join('\n');
+        const functionName = DebugSymbol.fromAddress(this.context.pc).name + onLeave_suffix;
+
 
         const result = {
-            backtrace: bt,
-            function_name: DebugSymbol.fromAddress(this.context.pc).name,
+            backtrace,
+            functionName,
             cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
             description: description.toUpperCase(),
             enc: this.encrypt_human_readable,
@@ -211,11 +216,12 @@ const intercept_helpers = {
         // get algorithm description (we call this in the end as it may not yet be initialized in the beginning)
         const description = intercept_helpers.getAlgorithmDescription(this.evp_cipher_ctx_ptr)
 
-        const bt = Thread.backtrace(this.context, Backtracer.ACCURATE).map(DebugSymbol.fromAddress).join('\n');
+        const backtrace = Thread.backtrace(this.context, Backtracer.ACCURATE).map(DebugSymbol.fromAddress).join('\n');
+        const functionName = DebugSymbol.fromAddress(this.context.pc).name + onLeave_suffix;
 
         const result = {
-            backtrace: bt,
-            function_name: DebugSymbol.fromAddress(this.context.pc).name,
+            backtrace,
+            functionName,
             cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
             description: description.toUpperCase(),
             outvalue: out_hex,
@@ -309,14 +315,6 @@ const intercept_old = {
     EVP_CipherUpdate: {
         onEnter: intercept_helpers.handleOnEnter_EVP_CipherUpdate,
         onLeave: intercept_helpers.handleOnLeave_EVP_CipherUpdate
-    },
-    EVP_CIPHER_CTX_free: {
-        onEnter: () => {
-            console.log("FREED")
-        }
-        , onLeave: () => {
-            console.log("FREED (leave)")
-        }
     },
     EVP_CipherFinal: {
         onEnter: intercept_helpers.handleOnEnter_EVP_CipherFinal,
@@ -425,11 +423,11 @@ const intercept = {
             const out_hex = intercept_helpers.readMemoryAsHexStringFromPtr(this.out_ptr, this.outlen)
             const invalue = intercept_helpers.readMemoryAsHexStringFromPtr(this.addin_ptr, this.addin_len)
 
-            const bt = Thread.backtrace(this.context, Backtracer.ACCURATE).map(DebugSymbol.fromAddress).join('\n');
-
+            const backtrace = Thread.backtrace(this.context, Backtracer.ACCURATE).map(DebugSymbol.fromAddress).join('\n');
+            const functionName = DebugSymbol.fromAddress(this.context.pc).name + onLeave_suffix;
             const result = {
-                backtrace: bt,
-                function_name: DebugSymbol.fromAddress(this.context.pc).name,
+                backtrace,
+                functionName,
                 evp_rand_ctx_ptr: this.evp_cipher_ctx_ptr,
                 addinvalue: invalue,
                 outvalue: out_hex,
@@ -440,36 +438,97 @@ const intercept = {
             send(result)
         }
     },
-    drbg_ctr_generate: [
-        // static int drbg_ctr_generate(PROV_DRBG *drbg,
-        //                      unsigned char *out, size_t outlen,
-        //                      const unsigned char *adin, size_t adinlen)
-        {
-            onEnter: (args) => {
-                this.outlen = args[2].toInt32()
-                this.outlen_ptr = args[1]
-                this.prov_drbg_ptr = args[0]
-                this.adin_ptr = args[3]
-                this.adinlen = args[4].toInt32()
+    drbg_ctr_generate: {
+        onEnter: (args) => {
+            this.outlen = args[2].toInt32()
+            this.outlen_ptr = args[1]
+            this.prov_drbg_ptr = args[0]
+            this.adin_ptr = args[3]
+            this.adinlen = args[4].toInt32()
 
-            },
-            onLeave: (retval) => {
-                const out_hex = intercept_helpers.readMemoryAsHexStringFromPtr(this.out_ptr, this.outlen)
-                const in_hex = intercept_helpers.readMemoryAsHexStringFromPtr(this.adin_ptr, this.adinlen)
+            const backtrace = Thread.backtrace(this.context, Backtracer.ACCURATE).map(DebugSymbol.fromAddress).join('\n');
+            const functionName = DebugSymbol.fromAddress(this.context.pc).name + onEnter_suffix;
 
-                const bt = Thread.backtrace(this.context, Backtracer.ACCURATE).map(DebugSymbol.fromAddress).join('\n');
-
-                const result = {
-                    backtrace: bt,
-                    function_name: DebugSymbol.fromAddress(this.context.pc).name,
-                    prov_drbg_ptr: this.prov_drbg_ptr,
-                    adinvalue: in_hex,
-                    outvalue: out_hex,
-                    retval: retval
-                }
-                send(result)
+            const result = {
+                backtrace,
+                functionName,
+                prov_drbg_ptr: this.prov_drbg_ptr,
+                adinvalue: in_hex,
+                outvalue: out_hex,
             }
-        }]
+            send(result)
+
+        },
+        onLeave: (retval) => {
+            const out_hex = intercept_helpers.readMemoryAsHexStringFromPtr(this.out_ptr, this.outlen)
+            const in_hex = intercept_helpers.readMemoryAsHexStringFromPtr(this.adin_ptr, this.adinlen)
+
+            const backtrace = Thread.backtrace(this.context, Backtracer.ACCURATE).map(DebugSymbol.fromAddress).join('\n');
+            const functionName = DebugSymbol.fromAddress(this.context.pc).name + onLeave_suffix;
+
+            const result = {
+                backtrace,
+                functionName,
+                prov_drbg_ptr: this.prov_drbg_ptr,
+                adinvalue: in_hex,
+                outvalue: out_hex,
+                retval: retval
+            }
+            send(result)
+        }
+    },
+    EVP_CIPHER_CTX_free: {
+        onEnter: function (args) {
+            this.evp_cipher_ctx_ptr = args[0]
+            const backtrace = Thread.backtrace(this.context, Backtracer.ACCURATE).map(DebugSymbol.fromAddress).join('\n');
+            // WTF why is that not workig??? // const functionName = DebugSymbol.fromAddress(this.context.pc).name + onEnter_suffix;
+            const functionName = DebugSymbol.fromAddress(this.context.pc).name + onEnter_suffix;
+            const result = {
+                backtrace,
+                functionName,
+                cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
+            }
+            send(result)
+        },
+        onLeave: function (retval) {
+            // const backtrace = Thread.backtrace(this.context, Backtracer.ACCURATE).map(DebugSymbol.fromAddress).join('\n');
+            // WTF why is that not workig??? // const functionName = DebugSymbol.fromAddress(this.context.pc).name + onLeave_suffix;
+            const functionName = DebugSymbol.fromAddress(this.context.pc).name + onLeave_suffix;
+            const backtrace = Thread.backtrace(this.context, Backtracer.ACCURATE).map(DebugSymbol.fromAddress).join('\n');
+            const result = {
+                backtrace,
+                functionName,
+                cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
+            }
+            result.retval = retval
+            send(result)
+        }
+    },
+    EVP_CIPHER_CTX_reset: {
+        onEnter: function (args) {
+            this.evp_cipher_ctx_ptr = args[0]
+            const backtrace = Thread.backtrace(this.context, Backtracer.ACCURATE).map(DebugSymbol.fromAddress).join('\n');
+            const functionName = DebugSymbol.fromAddress(this.context.pc).name + onEnter_suffix;
+
+            const result = {
+                backtrace,
+                functionName,
+                cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
+            }
+            send(result)
+        },
+        onLeave: function (retval) {
+            const functionName = DebugSymbol.fromAddress(this.context.pc).name + onLeave_suffix;
+            const backtrace = Thread.backtrace(this.context, Backtracer.ACCURATE).map(DebugSymbol.fromAddress).join('\n');
+            const result = {
+                backtrace,
+                functionName,
+                cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
+            }
+            result.retval = retval
+            send(result)
+        }
+    },
 }
 
 

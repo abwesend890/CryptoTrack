@@ -66,12 +66,7 @@ def run():
         # Define a message handler to process log messages
         def on_message(message, data):
             if message["type"] == "send":
-                print(f"[LOG] {message['payload']}")
-
                 trace = _build_trace(message["payload"])
-                # Get the current timestamp in nanoseconds
-
-                # trace_log_fd.write(json.dumps(message["payload"]) + "\n")
                 trace_log_fd.write(json.dumps(trace) + "\n")
             elif message["type"] == "error":
                 print(f"[ERROR] {message['stack']}")

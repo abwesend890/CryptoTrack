@@ -89,6 +89,13 @@ def do_parse_args():
         help="do not skip events which are triggered from within the provided library file",
     )
 
+    parser.add_argument(
+        "--add-argument-description",
+        action="store_true",
+        help="add a descriptive value to each argument within an event. "
+             "This additional value may confuse the SPECMON parser, thus it needs to be manually enabled",
+    )
+
     parser.add_argument("--print-function-trace", action="store_true", help="Print the trace of all called functions.")
 
     # Parse arguments

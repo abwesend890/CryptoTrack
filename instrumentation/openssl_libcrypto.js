@@ -97,9 +97,9 @@ function _add_meta_information(obj) {
     obj.meta = {}
     obj.meta.backtrace = _get_backtrace(obj.context)
     obj.meta.skip_internal_call = _skip_internal_call(obj.meta.backtrace)
-    const functionName = _get_function_name(obj.context)
-    obj.meta.functionNameOnEnter = functionName + functionNameSuffix.onEnter
-    obj.meta.functionNameOnLeave = functionName + functionNameSuffix.onLeave
+    obj.meta.functionName = _get_function_name(obj.context)
+    obj.meta.functionNameOnEnter = obj.meta.functionName + functionNameSuffix.onEnter
+    obj.meta.functionNameOnLeave = obj.meta.functionName + functionNameSuffix.onLeave
 }
 
 
@@ -208,7 +208,6 @@ const intercept_helpers = {
 
     },
     handleOnLeave_EVP_CipherInit: function (retval) {
-        _add_meta_information(this)
         if (this.meta.skip_internal_call) return
 
         const result = {
@@ -305,7 +304,6 @@ const intercept_helpers = {
         send(result)
     },
     handleOnLeave_EVP_CipherFinal: function (retval) {
-        _add_meta_information(this)
         if (this.meta.skip_internal_call) return
 
         const outlen = Memory.readUInt(this.outlen_ptr)
@@ -326,7 +324,61 @@ const intercept_helpers = {
         //     Cipher CTX PTR: ${this.evp_cipher_ctx_ptr}
         //     description: ${description.toUpperCase()}
         //     Output (length: ${outlen}, HEX): ${out_hex}`)
+    },
+    handleOnEnter_EVP_RAND_Bytes: function (args) {
+        _add_meta_information(this)
+        if (this.meta.skip_internal_call) return
+
+        if (this.meta.functionName === "RAND_bytes") {
+            // int RAND_bytes(unsigned char *buf, int num);
+            this.buf_ptr = args[0]
+            this.num = args[1].toInt32()
+        }
+        if (this.meta.functionName === "RAND_priv_bytes") {
+            // int RAND_priv_bytes(unsigned char *buf, int num);
+            this.buf_ptr = args[0]
+            this.num = args[1].toInt32()
+        }
+        if (this.meta.functionName === "RAND_bytes_ex") {
+            // int RAND_bytes_ex(OSSL_LIB_CTX *ctx, unsigned char *buf, size_t num, unsigned int strength);
+            this.buf_ptr = args[1]
+            this.num = args[2].toUInt32()
+            this.strength = args[3].toUInt32()
+        }
+        if (this.meta.functionName === "RAND_priv_bytes_ex") {
+            // int RAND_priv_bytes_ex(OSSL_LIB_CTX *ctx, unsigned char *buf, size_t num, unsigned int strength);
+            this.buf_ptr = args[1]
+            this.num = args[2].toUInt32()
+            this.strength = args[3].toUInt32()
+        }
+
+        if (this.buf_ptr == null || this.num == null) {
+            console.log(`[WARN] unexpected unable to read buf_ptr and num at ${this.meta.functionName}`)
+        }
+
+        const bufValue = intercept_helpers.readMemoryAsHexStringFromPtr(this.buf_ptr, this.num)
+        const result = {
+            backtrace: this.meta.backtrace,
+            functionName: this.meta.functionNameOnEnter,
+            bufValue,
+            num: this.num
+        }
+        send(result)
+    },
+    handleOnLeave_EVP_RAND_bytes: function (retval) {
+        if (this.meta.skip_internal_call) return
+
+        const bufValue = intercept_helpers.readMemoryAsHexStringFromPtr(this.buf_ptr, this.num)
+        const result = {
+            backtrace: this.meta.backtrace,
+            functionName: this.meta.functionNameOnLeave,
+            bufValue,
+            num: this.num
+        }
+        result.retval = retval
+        send(result)
     }
+
 }
 
 // const intercept_old = {
@@ -590,118 +642,72 @@ const intercept = {
         //                unsigned int strength, int prediction_resistance,
         //                const unsigned char *addin, size_t addin_len);
         onEnter: function (args) {
-            const backtrace = _get_backtrace(this.context)
-            if (_skip_internal_call(backtrace)) return
-            const functionName = _get_function_name(this.context, functionNameSuffix.onEnter)
+            _add_meta_information(this)
+            if (this.meta.skip_internal_call) return
 
             this.evp_rand_ctx_ptr = args[0]
             this.out_ptr = args[1]
 
             // todo: size_t needs to be retrieved differently?
-            this.outlen = args[2].toInt32()
+            this.outlen = args[2].toUInt32()
             this.strength = args[3]
             this.prediction_resistance = args[4]
             this.addin_ptr = args[5]
-            this.addin_len = args[6].toInt32()
+            this.addin_len = args[6].toUInt32()
 
             const out_hex = intercept_helpers.readMemoryAsHexStringFromPtr(this.out_ptr, this.outlen)
-            const invalue = intercept_helpers.readMemoryAsHexStringFromPtr(this.addin_ptr, this.addin_len)
+            this.invalue = intercept_helpers.readMemoryAsHexStringFromPtr(this.addin_ptr, this.addin_len)
 
             const result = {
-                backtrace,
-                functionName,
+                backtrace: this.meta.backtrace,
+                functionName: this.meta.functionNameOnEnter,
                 evp_rand_ctx_ptr: this.evp_cipher_ctx_ptr,
-                addinvalue: invalue,
+                addinvalue: this.invalue,
                 outvalue: out_hex,
                 strength: this.strength,
                 prediction_resistance: this.prediction_resistance,
-                retval: retval
             }
             send(result)
 
         },
         onLeave: function (retval) {
-            const backtrace = _get_backtrace(this.context)
-            if (_skip_internal_call(backtrace)) return
-            const functionName = _get_function_name(this.context, functionNameSuffix.onLeave)
+            if (this.meta.skip_internal_call) return
 
             const out_hex = intercept_helpers.readMemoryAsHexStringFromPtr(this.out_ptr, this.outlen)
-            const invalue = intercept_helpers.readMemoryAsHexStringFromPtr(this.addin_ptr, this.addin_len)
+
             const result = {
-                backtrace,
-                functionName,
+                backtrace: this.meta.backtrace,
+                functionName: this.meta.functionNameOnLeave,
                 evp_rand_ctx_ptr: this.evp_cipher_ctx_ptr,
-                addinvalue: invalue,
+                addinvalue: this.invalue,
                 outvalue: out_hex,
                 strength: this.strength,
                 prediction_resistance: this.prediction_resistance,
-                retval: retval
             }
+
+            result.retval = retval
             send(result)
         }
     },
     RAND_bytes: {
         // int RAND_bytes(unsigned char *buf, int num);
-        onEnter: function (args) {
-            const backtrace = _get_backtrace(this.context)
-            if (_skip_internal_call(backtrace)) return
-            const functionName = _get_function_name(this.context, functionNameSuffix.onEnter)
-
-            this.buf_ptr = args[0]
-            this.num = args[1]
-
-            const bufValue = intercept_helpers.readMemoryAsHexStringFromPtr(this.buf_ptr, this.num)
-            const result = {
-                backtrace,
-                functionName,
-                bufValue,
-                num: this.num
-            }
-            send(result)
-
-
-        },
-        onLeave: function (retval) {
-            const backtrace = _get_backtrace(this.context)
-            if (_skip_internal_call(backtrace)) return
-            const functionName = _get_function_name(this.context, functionNameSuffix.onEnter)
-
-            const bufValue = intercept_helpers.readMemoryAsHexStringFromPtr(this.buf_ptr, this.num)
-            const result = {
-                backtrace,
-                functionName,
-                bufValue,
-                num: this.num
-            }
-            send(result)
-        }
+        onEnter: intercept_helpers.handleOnEnter_EVP_RAND_Bytes,
+        onLeave: intercept_helpers.handleOnLeave_EVP_RAND_bytes
     },
     RAND_bytes_ex: {
         // int RAND_bytes_ex(OSSL_LIB_CTX *ctx, unsigned char *buf, size_t num, unsigned int strength);
-        onEnter: function (args) {
-
-        },
-        onLeave: function (retval) {
-
-        }
+        onEnter: intercept_helpers.handleOnEnter_EVP_RAND_Bytes,
+        onLeave: intercept_helpers.handleOnLeave_EVP_RAND_bytes
     },
     RAND_priv_bytes: {
         // int RAND_priv_bytes(unsigned char *buf, int num);
-        onEnter: function (args) {
-
-        },
-        onLeave: function (retval) {
-
-        }
+        onEnter: intercept_helpers.handleOnEnter_EVP_RAND_Bytes,
+        onLeave: intercept_helpers.handleOnLeave_EVP_RAND_bytes
     },
     RAND_priv_bytes_ex: {
         // int RAND_priv_bytes_ex(OSSL_LIB_CTX *ctx, unsigned char *buf, size_t num, unsigned int strength);
-        onEnter: function (args) {
-
-        },
-        onLeave: function (retval) {
-
-        }
+        onEnter: intercept_helpers.handleOnEnter_EVP_RAND_Bytes,
+        onLeave: intercept_helpers.handleOnLeave_EVP_RAND_bytes
     },
 }
 

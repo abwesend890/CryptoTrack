@@ -25,8 +25,10 @@ def _get_constant_argument(payload, arg_name):
     value = payload.get(arg_name)
     if value is None:
         return None
-    # return dict(type="constant", value=value)
-    return dict(argument_description=arg_name, type="constant", value=value)
+    result = dict(type="constant", value=value)
+    if args.add_argument_description:
+        result["argument_description"] = arg_name
+    return result
 
 
 def _build_trace(payload):

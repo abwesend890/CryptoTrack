@@ -33,9 +33,10 @@ def _build_trace(payload):
     # format function arguments
     # function_args = [_get_constant_argument(payload, arg_name) for arg_name in
     #                  ["cipher_ctx_ptr", "description", "iv", "key", "enc", "invalue", "outvalue", "backtrace"]]
-    skip_keys = ["retval", "functionName",
-                 # "backtrace"
-                 ]
+    skip_keys = ["retval", "functionName", ]
+    if not args.append_backtrace:
+        skip_keys.append("backtrace")
+
     function_args = [_get_constant_argument(payload, arg_name) for arg_name in
                      payload.keys() if arg_name not in skip_keys]
     function_args = list(filter(lambda x: x is not None, function_args))
@@ -92,6 +93,7 @@ def run():
         #
         # sslfuncs = script.exports_sync.getmodulefunctions(args.lib)
 
+        script.exports_sync.setprogramoptions(args.__dict__)
         script.exports_sync.hooksslfunctions(args.lib, args.print_function_names, args.print_function_trace)
 
         if args.print_function_names:

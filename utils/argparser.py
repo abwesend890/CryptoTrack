@@ -77,6 +77,18 @@ def do_parse_args():
         help="Print the names of the functions being hooked.",
     )
 
+    parser.add_argument(
+        "--append-backtrace",
+        action="store_true",
+        help="append backtrace information to the trace output.",
+    )
+
+    parser.add_argument(
+        "--do-not-skip-internal-events",
+        action="store_true",
+        help="do not skip events which are triggered from within the provided library file",
+    )
+
     parser.add_argument("--print-function-trace", action="store_true", help="Print the trace of all called functions.")
 
     # Parse arguments

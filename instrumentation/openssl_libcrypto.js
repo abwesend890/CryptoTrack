@@ -76,6 +76,23 @@ function _get_function_name(context, suffix) {
     return DebugSymbol.fromAddress(context.pc).name + suffix
 }
 
+function _get_encrypt_decrypt_human_readable_from_flag(flag) {
+    if (flag !== 1 && flag !== 0) {
+        console.log(`[WARN] Unexpected encrypt_flag received: ${flag}`)
+    }
+    return flag ? "encrypting" : "decrypting"
+}
+
+function _get_encrypt_decrypt_human_readable_from_ctx(cipher_ctx_ptr) {
+    const encrypt_flag_pointer = cipher_ctx_ptr.add(2 * Process.pointerSize)
+    const encrypt_flag = Memory.readInt(encrypt_flag_pointer)
+    if (encrypt_flag !== 0 && encrypt_flag !== 1) {
+        console.log(`[WARN] Unexpected encrypt_flag received from EVP_CIPHER_CTX: ${encrypt_flag}`)
+    }
+    return encrypt_flag ? "encrypting" : "decrypting"
+
+}
+
 function _add_meta_information(obj) {
     obj.meta = {}
     obj.meta.backtrace = _get_backtrace(obj.context)

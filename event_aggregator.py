@@ -91,7 +91,7 @@ def run():
         # sslfuncs = script.exports_sync.getmodulefunctions(args.lib)
 
         script.exports_sync.setprogramoptions(args.__dict__)
-        script.exports_sync.hooksslfunctions(args.lib, args.print_function_names, args.print_function_trace)
+        script.exports_sync.hooksslfunctions()
 
         if args.print_function_names:
             input("Press any key to continue...")

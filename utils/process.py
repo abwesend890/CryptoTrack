@@ -115,12 +115,16 @@ def _get_frida_session_by_spawning_process(device, args):
 
 
 def get_frida_session(args):
-    if os.geteuid() == 0:
+    uid = os.geteuid()
+
+    # get frida device
+    if uid == 0:
         device = frida.get_local_device()
     else:
         print("Warning: Not running as root. Assure frida server is running as root.")
         device = frida.get_remote_device()
 
+    # get frida session with process
     if args.exec is None:
         return _get_frida_session_by_name_or_pid(device, args)
 

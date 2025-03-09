@@ -65,7 +65,7 @@ function _is_internal_call(backtrace) {
 }
 
 function _skip_internal_call(backtrace) {
-    if (program_options.do_not_skip_internal_events === true) {
+    if (program_options.log_internal_events === true) {
         return false
     }
     return _is_internal_call(backtrace)
@@ -868,20 +868,20 @@ const intercept = {
         onEnter: intercept_helpers.handleOnEnter_EVP_DigestFinal,
         onLeave: intercept_helpers.handleOnLeave_EVP_DigestFinal
     },
-    EVP_PKEY_keygen: {},
-    EVP_PKEY_generate: {},
-    EVP_PKEY_CTX_new_from_name: {},
-    EVP_PKEY_CTX_new_from_pkey: {},
-    EVP_PKEY_paramgen_init: {},
-    EVP_PKEY_CTX_set_group_name: {},
-    EVP_PKEY_paramgen: {},
-    EVP_PKEY_set1_encoded_public_key: {},
-    EVP_KDF_derive: {},
-    EVP_EC_gen: {},
-    EVP_EC_gen: {},
-    EVP_PKEY_Q_keygen: {},
-    EVP_PKEY_keygen_init: {},
-    EVP_PKEY_keygen: {},
+    // EVP_PKEY_keygen: {},
+    // EVP_PKEY_generate: {},
+    // EVP_PKEY_CTX_new_from_name: {},
+    // EVP_PKEY_CTX_new_from_pkey: {},
+    // EVP_PKEY_paramgen_init: {},
+    // EVP_PKEY_CTX_set_group_name: {},
+    // EVP_PKEY_paramgen: {},
+    // EVP_PKEY_set1_encoded_public_key: {},
+    // EVP_KDF_derive: {},
+    // EVP_EC_gen: {},
+    // EVP_EC_gen: {},
+    // EVP_PKEY_Q_keygen: {},
+    // EVP_PKEY_keygen_init: {},
+    // EVP_PKEY_keygen: {},
     EC_KEY_generate_key: {
         onEnter: function (args) {
             _add_meta_information(this)

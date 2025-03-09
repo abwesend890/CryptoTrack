@@ -3,9 +3,14 @@ import json
 import os
 import time
 
+import frida.core
+import psutil
+
+import utils.helpers
 import utils.process as process_utils
 import utils.helpers as helpers
 import utils.argparser as argparse
+from instrumentation.eva_strace import do_strace
 
 from datetime import datetime
 
@@ -33,8 +38,6 @@ def _get_constant_argument(payload, arg_name):
 
 def _build_trace(payload):
     # format function arguments
-    # function_args = [_get_constant_argument(payload, arg_name) for arg_name in
-    #                  ["cipher_ctx_ptr", "description", "iv", "key", "enc", "invalue", "outvalue", "backtrace"]]
     skip_keys = ["retval", "functionName", ]
     if not args.append_backtrace:
         skip_keys.append("backtrace")
@@ -62,6 +65,9 @@ def _build_trace(payload):
 
 def run():
     processes = process_utils.get_frida_session(args)
+    process: psutil.Process
+    session: frida.core.Session
+    device: frida.core.Device
     for device, process, session in processes:
         # Define a message handler to process log messages
         def on_message(message, data):
@@ -75,6 +81,9 @@ def run():
             script = session.create_script(file.read())
             script.load()
             script.on("message", on_message)
+
+        if not args.skip_strace_logging:
+            do_strace(process)
         #
         # with open("instrumentation/openssl.js", "r") as file:
         #     script_send_recv = session.create_script(file.read())
@@ -110,12 +119,14 @@ def run():
         #     print(f"Process {process} resumed.")
 
     if args.process_name is not None or args.pid or process.poll() is not None:
-        helpers.keep_script_running()
+        helpers.keep_script_running(process)
     print("> Finished. Exiting event aggregator.")
 
 
 if __name__ == "__main__":
     args = argparse.do_parse_args()
+    if not args.skip_strace_logging:
+        helpers.check_and_elevate()
     trace_log_fd = get_trace_file_descriptor(args)
     run()
     trace_log_fd.close()

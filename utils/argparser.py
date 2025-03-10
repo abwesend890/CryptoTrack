@@ -101,6 +101,12 @@ def do_parse_args():
         help="do not log write, sendto, read and recvfrom which are retrieved via strace"
     )
 
+    parser.add_argument(
+        "--use-frida-remote-device",
+        action="store_true",
+        help="use the frida remote device even if the program is executed as root"
+    )
+
     parser.add_argument("--print-function-trace", action="store_true", help="Print the trace of all called functions.")
 
     # Parse arguments

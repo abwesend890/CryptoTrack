@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+import asyncio
 import json
 import os
 import time
@@ -63,27 +64,35 @@ def _build_trace(payload):
     return trace
 
 
-def run():
+async def run():
     processes = process_utils.get_frida_session(args)
+
+    # Define a message handler to process log messages
+    def on_message(message, data):
+        if message["type"] == "send":
+            trace = _build_trace(message["payload"])
+            trace_log_fd.write(json.dumps(trace) + "\n")
+        elif message["type"] == "error":
+            print(f"[ERROR] {message['stack']}")
+
     process: psutil.Process
     session: frida.core.Session
     device: frida.core.Device
-    for device, process, session in processes:
-        # Define a message handler to process log messages
-        def on_message(message, data):
-            if message["type"] == "send":
-                trace = _build_trace(message["payload"])
-                trace_log_fd.write(json.dumps(trace) + "\n")
-            elif message["type"] == "error":
-                print(f"[ERROR] {message['stack']}")
 
+    loop = asyncio.get_running_loop()
+    tasks = []
+
+    for device, process, session in processes:
         with open("instrumentation/openssl_libcrypto.js", "r") as file:
             script = session.create_script(file.read())
             script.load()
             script.on("message", on_message)
 
         if not args.skip_strace_logging:
-            do_strace(process)
+            tasks.append(loop.create_task(do_strace(process), name=f"strace_pid_{process.pid}"))
+
+        # if not args.skip_strace_logging:
+        #     asyncio.gather(*[do_strace(process)])
         #
         # with open("instrumentation/openssl.js", "r") as file:
         #     script_send_recv = session.create_script(file.read())
@@ -118,15 +127,18 @@ def run():
         #     device.resume(pid)
         #     print(f"Process {process} resumed.")
 
+    print(tasks)
+    await asyncio.gather(*tasks)
+
     if args.process_name is not None or args.pid or process.poll() is not None:
-        helpers.keep_script_running(process)
-    print("> Finished. Exiting event aggregator.")
+        await helpers.keep_script_running(process)
+    print("[+] Finished. Exiting event aggregator.")
 
 
 if __name__ == "__main__":
     args = argparse.do_parse_args()
     if not args.skip_strace_logging:
-        helpers.check_and_elevate()
+        helpers.check_for_root()
     trace_log_fd = get_trace_file_descriptor(args)
-    run()
+    asyncio.run(run())
     trace_log_fd.close()

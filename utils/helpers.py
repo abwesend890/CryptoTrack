@@ -1,3 +1,4 @@
+import asyncio
 import time
 import os
 import sys
@@ -7,10 +8,10 @@ import subprocess
 import psutil
 
 
-def keep_script_running(process: psutil.Process):
+async def keep_script_running(process: psutil.Process):
     try:
         while process.is_running():
-            time.sleep(2)
+            await asyncio.sleep(2)
         # sys.stdin.read()  # Keeps the script running
     except KeyboardInterrupt:
         print("Exiting...")
@@ -21,6 +22,14 @@ def exit_error(reason):
     sys.exit(1)
 
 
+def check_for_root():
+    if os.geteuid() != 0:
+        print("This script must be run as root.", file=sys.stderr)
+        exit(1)
+    return True
+
+
+# this function seems to work fine only when used on the terminal, but not in the pycharm IDE
 def check_and_elevate():
     """
     Checks if the script has root access. If not, prompts the user for sudo password.

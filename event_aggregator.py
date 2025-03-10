@@ -8,10 +8,7 @@ from typing import List
 import frida.core
 import psutil
 
-from functools import reduce
-
 from utils.helpers import C_GREEN, C_FAIL, C_WARNING, C_END, C_ORANGE
-import utils.helpers
 import utils.process as process_utils
 import utils.helpers as helpers
 import utils.argparser as argparse
@@ -77,7 +74,7 @@ def _on_message(message, data):
         print(f"[ERROR] {message['stack']}")
 
 
-def _attach_frida(processes):
+async def _attach_frida(processes):
     for device, process, session in processes:
         with open("instrumentation/openssl_libcrypto.js", "r") as file:
             script = session.create_script(file.read())
@@ -94,7 +91,7 @@ def _attach_frida(processes):
             process.stdin.write(args.stdin)
 
         print(
-            f"{C_GREEN}[+] Attached to {C_ORANGE}{number_hooked}{C_GREEN} function calls ({C_ORANGE}{module_name_hooked}{C_GREEN}) on {C_ORANGE}{process.name()} ({process.pid}) {C_GREEN}... {C_END}")
+            f"{C_GREEN}[+] Frida attached to {C_ORANGE}{number_hooked}{C_GREEN} function calls ({C_ORANGE}{module_name_hooked}{C_GREEN}) on {C_ORANGE}{process.name()} ({process.pid}) {C_GREEN}... {C_END}")
 
         if args.exec:
             stdout, stderr = process.communicate()
@@ -110,8 +107,9 @@ async def _attach_strace(processes):
     tasks = []
     for device, process, session in processes:
         tasks.append(loop.create_task(do_strace(process), name=f"strace_pid_{process.pid}"))
+        # asyncio.create_task(do_strace(process), name=f"strace_pid_{process.pid}")
 
-    await asyncio.gather(*tasks)
+    # await asyncio.gather(*tasks)
 
 
 async def run():
@@ -121,9 +119,10 @@ async def run():
     session: frida.core.Session
     device: frida.core.Device
 
-    _attach_frida(processes)
-    # await _attach_strace(processes)
-
+    await _attach_frida(processes)
+    strace_task = asyncio.create_task(_attach_strace(processes))
+    # await asyncio.gather(*[frida_task, strace_task])
+    await strace_task
     if args.process_name is not None or args.pid:
         await helpers.keep_script_running(processes)
 
@@ -137,4 +136,5 @@ if __name__ == "__main__":
     trace_log_fd = get_trace_file_descriptor(args)
     asyncio.run(run())
     # run()
+    print("FINISHED")
     trace_log_fd.close()

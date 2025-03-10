@@ -1,5 +1,6 @@
 import asyncio
 import re
+import select
 import threading
 
 import psutil
@@ -100,14 +101,23 @@ def _format_stream(line):
 strace_log = open("out/test_log.strace", "a")
 
 
+# def _receive_stream(stream, label):
+#     """Reads a stream line-by-line and reacts to output."""
+#     for line in iter(stream.readline, ''):
+#         print(f"{label} {C_GREEN} Processing: {C_END} " + line[:40].strip())
+#         strace_log.write(line)
+#         return
+#         # _format_stream(line)
+
 def _receive_stream(stream, label):
     """Reads a stream line-by-line and reacts to output."""
-    for line in iter(stream.readline, ''):
-        # print(f"[{label}] {line.strip()}")
-        print(f"{C_GREEN} Processing: {C_END} " + line[:20])
-        strace_log.write(line)
-        return
-        # _format_stream(line)
+    while True:
+        rlist, _, _ = select.select([stream], [], [], 0.1)  # Check if there is data to read
+        if rlist:
+            line = stream.readline()
+            if not line:  # End of stream
+                break
+            print(f"{label} Processing: " + line.replace("\\x", "").strip())
 
 
 async def _spawn_strace_process(pid):
@@ -117,28 +127,46 @@ async def _spawn_strace_process(pid):
     # args = f"strace -p {pid} -e trace=all -xx -s 65535".split(" ")
     # args = f"strace -p {pid} -e trace=sendto,recvfrom,send,recv,read,write,close,open,socket,bind,listen,accept,connect -xx -s 65535".split(" ")
     try:
-        print(f"{C_GREEN} [+] Starting strace for {pid} {C_END}")
+        print(f"{C_GREEN} [+] strace attached to {pid} {C_END}")
         process = subprocess.Popen(
             args,
             stderr=subprocess.PIPE,
             stdout=subprocess.PIPE,
-            text=True
+            text=True,
+            bufsize=1,  # Line-buffered
+            universal_newlines=True
         )
 
-        stderr_thread = threading.Thread(target=_receive_stream, args=(process.stderr, "STDERR"))
+        # stdout, stderr = await asyncio.to_thread(process.communicate)
+        # print(stdout, stderr)
+        # #
+        stderr_thread = threading.Thread(target=_receive_stream, args=(process.stderr, "STDERR1"))
         stdout_thread = threading.Thread(target=_receive_stream, args=(process.stdout, "STDOUT"))
         stderr_thread.start()
         stdout_thread.start()
 
-        while process.poll() is None:
-            await asyncio.sleep(5)
+        await asyncio.gather(
+            asyncio.to_thread(stderr_thread.join),
+            asyncio.to_thread(stdout_thread.join)
+        )
 
-        stderr_thread.join()
-        stdout_thread.join()
+        # print("Before join")
+        # while not stderr_thread.join(timeout=0.1):
+        #     print("during join")
+        #     await asyncio.sleep(1)
+        # while not stderr_thread.join(timeout=0.1):
+        #     await asyncio.sleep(1)
+        #
+        # print("After join")
+
 
     finally:
+        print(f"[+] Closing stderr stream for {pid}")
         process.stderr.close()  # Ensure we close the stream
+        print(f"[+] Closing stdout stream for {pid}")
         process.stdout.close()
+
+        print(f"[+] waiting for process {pid}")
         process.wait()  # Wait for process to finish
         print(f"[+] Exited strace for for {pid} with exitcode {process.returncode}")
         strace_log.close()

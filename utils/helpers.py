@@ -4,27 +4,35 @@ import os
 import sys
 import getpass
 import subprocess
+from typing import List
 
 import psutil
 
+C_GREEN = '\033[92m'
+C_ORANGE = '\033[33m'
+C_WARNING = '\033[93m'
+C_FAIL = '\033[91m'
+C_END = '\033[0m'
 
-async def keep_script_running(process: psutil.Process):
-    try:
-        while process.is_running():
-            await asyncio.sleep(2)
-        # sys.stdin.read()  # Keeps the script running
-    except KeyboardInterrupt:
-        print("Exiting...")
+
+async def keep_script_running(processes: List[psutil.Process]):
+    for device, process, session in processes:
+        try:
+            while process.is_running():
+                await asyncio.sleep(2)
+            # sys.stdin.read()  # Keeps the script running
+        except KeyboardInterrupt:
+            print("Exiting...")
 
 
 def exit_error(reason):
-    print(f"\033[031mERROR:\033[0m {reason}")
+    print(C_FAIL + f"ERROR: {C_END} {reason}")
     sys.exit(1)
 
 
 def check_for_root():
     if os.geteuid() != 0:
-        print("This script must be run as root.", file=sys.stderr)
+        print(C_FAIL + "[-] This script must be executed as root." + C_END, file=sys.stderr)
         exit(1)
     return True
 

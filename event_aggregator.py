@@ -3,10 +3,14 @@ import asyncio
 import json
 import os
 import time
+from typing import List
 
 import frida.core
 import psutil
 
+from functools import reduce
+
+from utils.helpers import C_GREEN, C_FAIL, C_WARNING, C_END, C_ORANGE
 import utils.helpers
 import utils.process as process_utils
 import utils.helpers as helpers
@@ -64,52 +68,24 @@ def _build_trace(payload):
     return trace
 
 
-async def run():
-    processes = process_utils.get_frida_session(args)
+# Define a message handler to process log messages
+def _on_message(message, data):
+    if message["type"] == "send":
+        trace = _build_trace(message["payload"])
+        trace_log_fd.write(json.dumps(trace) + "\n")
+    elif message["type"] == "error":
+        print(f"[ERROR] {message['stack']}")
 
-    # Define a message handler to process log messages
-    def on_message(message, data):
-        if message["type"] == "send":
-            trace = _build_trace(message["payload"])
-            trace_log_fd.write(json.dumps(trace) + "\n")
-        elif message["type"] == "error":
-            print(f"[ERROR] {message['stack']}")
 
-    process: psutil.Process
-    session: frida.core.Session
-    device: frida.core.Device
-
-    loop = asyncio.get_running_loop()
-    tasks = []
-
+def _attach_frida(processes):
     for device, process, session in processes:
         with open("instrumentation/openssl_libcrypto.js", "r") as file:
             script = session.create_script(file.read())
             script.load()
-            script.on("message", on_message)
-
-        if not args.skip_strace_logging:
-            tasks.append(loop.create_task(do_strace(process), name=f"strace_pid_{process.pid}"))
-
-        # if not args.skip_strace_logging:
-        #     asyncio.gather(*[do_strace(process)])
-        #
-        # with open("instrumentation/openssl.js", "r") as file:
-        #     script_send_recv = session.create_script(file.read())
-        #     script_send_recv.load()
-        #     script_send_recv.on("message", on_message)
-
-        # Maybe this was used once, but as the variables do not seem to be used currently... commenting out
-        # try:
-        #     # pprint.pprint(script.exports_sync.enumerate_modules())
-        #     ssllib = script.exports_sync.getssllib(args.lib)
-        # except frida.core.RPCException as e:
-        #     helpers.exit_error(str(e).split("\n")[0])
-        #
-        # sslfuncs = script.exports_sync.getmodulefunctions(args.lib)
+            script.on("message", _on_message)
 
         script.exports_sync.setprogramoptions(args.__dict__)
-        script.exports_sync.hooksslfunctions()
+        number_hooked, module_name_hooked = script.exports_sync.hook_ssl_functions()
 
         if args.print_function_names:
             input("Press any key to continue...")
@@ -117,21 +93,40 @@ async def run():
         if args.stdin is not None:
             process.stdin.write(args.stdin)
 
-        print("> Listening for function calls...")
+        print(
+            f"{C_GREEN}[+] Attached to {C_ORANGE}{number_hooked}{C_GREEN} function calls ({C_ORANGE}{module_name_hooked}{C_GREEN}) on {C_ORANGE}{process.name()} ({process.pid}) {C_GREEN}... {C_END}")
 
         if args.exec:
             stdout, stderr = process.communicate()
             print(f"stdout: {stdout}")
             print(f"stderr: {stderr}")
-        # if args.exec is not None:
-        #     device.resume(pid)
-        #     print(f"Process {process} resumed.")
 
-    print(tasks)
+
+async def _attach_strace(processes):
+    if args.skip_strace_logging:
+        return
+
+    loop = asyncio.get_running_loop()
+    tasks = []
+    for device, process, session in processes:
+        tasks.append(loop.create_task(do_strace(process), name=f"strace_pid_{process.pid}"))
+
     await asyncio.gather(*tasks)
 
-    if args.process_name is not None or args.pid or process.poll() is not None:
-        await helpers.keep_script_running(process)
+
+async def run():
+    processes = process_utils.get_frida_session(args)
+
+    processes: List[psutil.Process]
+    session: frida.core.Session
+    device: frida.core.Device
+
+    _attach_frida(processes)
+    # await _attach_strace(processes)
+
+    if args.process_name is not None or args.pid:
+        await helpers.keep_script_running(processes)
+
     print("[+] Finished. Exiting event aggregator.")
 
 
@@ -141,4 +136,5 @@ if __name__ == "__main__":
         helpers.check_for_root()
     trace_log_fd = get_trace_file_descriptor(args)
     asyncio.run(run())
+    # run()
     trace_log_fd.close()

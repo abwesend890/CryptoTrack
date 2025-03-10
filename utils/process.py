@@ -45,9 +45,9 @@ def _attach_process(device, pid):
     try:
         session = device.attach(pid)
         process = psutil.Process(pid)
-        print(
-            f"Attached to process \033[33m{process.name()}\033[0m with PID \033[33m{pid}\033[0m"
-        )
+        # print(
+        #     f"[+] Attached to process \033[33m{process.name()}\033[0m with PID \033[33m{pid}\033[0m"
+        # )
         return device, process, session
     except frida.ProcessNotFoundError as e:
         helpers.exit_error(e)

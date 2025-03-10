@@ -21,6 +21,7 @@ let program_options = null
 let hooked_library = null
 
 rpc.exports.setprogramoptions = (args) => {
+    // console.log(`Script injected with args ${JSON.stringify(args)}`)
     program_options = args
 }
 
@@ -77,9 +78,10 @@ function _get_function_name(context, suffix) {
 }
 
 function _get_encrypt_decrypt_human_readable_from_flag(flag) {
-    if (flag !== 1 && flag !== 0) {
+    if (flag !== 1 && flag !== 0 && flag !== -1) {
         console.log(`[WARN] Unexpected encrypt_flag received: ${flag}`)
     }
+    if (flag === -1) return "unchanged"
     return flag ? "encrypting" : "decrypting"
 }
 
@@ -152,11 +154,27 @@ const libcrypto_functions = {
         'pointer', // Return type: BIGNUM
         ['pointer'] // Argument type: pointer (const EC_KEY*)
     ),
-    EVP_MD_CTX_get_size_ex: new NativeFunction(
-        Module.findExportByName("libcrypto.so.3", 'EVP_MD_CTX_get_size_ex'),
-        'int',
-        ['pointer']
-    )
+    // EVP_MD_CTX_get_size_ex: new NativeFunction(
+    //     Module.findExportByName("libcrypto.so.3", 'EVP_MD_CTX_get_size_ex'),
+    //     'int',
+    //     ['pointer']
+    // )
+    // EVP_MD_CTX_get_params: new NativeFunction(
+    //     // int EVP_MD_CTX_get_params(EVP_MD_CTX *ctx, OSSL_PARAM params[]);
+    //     Module.findExportByName("libcrypto.so.3", 'EVP_MD_CTX_get_params'),
+    //     'int',
+    //     ['pointer', 'pointer'] //
+    // )
+    EVP_MD_CTX_get0_md: new NativeFunction(
+        Module.findExportByName("libcrypto.so.3", 'EVP_MD_CTX_get0_md'),
+        'pointer', // Return type
+        ['pointer'] // Argument type: pointer
+    ),
+    EVP_MD_get_size: new NativeFunction(
+        Module.findExportByName("libcrypto.so.3", 'EVP_MD_get_size'),
+        'int', // Return type: BIGNUM
+        ['pointer'] // Argument type: pointer (const EC_KEY*)
+    ),
 }
 
 // const general helper functions to be used by the interceptors
@@ -206,12 +224,18 @@ const intercept_helpers = {
     },
     handleOnEnter_noarg_EVP_CipherInit: function (obj) {
         // retrieve key info
-        const key_length = intercept_helpers.getKeyLengthByCipherCtx(obj.evp_cipher_ctx_ptr)
-        obj.hexStringKey = intercept_helpers.readMemoryAsHexStringFromPtr(obj.key_ptr, key_length)
+        obj.hexStringKey = null
+        if (!obj.key_ptr.isNull()) {
+            const key_length = intercept_helpers.getKeyLengthByCipherCtx(obj.evp_cipher_ctx_ptr)
+            obj.hexStringKey = intercept_helpers.readMemoryAsHexStringFromPtr(obj.key_ptr, key_length)
+        }
 
         // retrieve iv info
-        const iv_length = intercept_helpers.getIVLengthByCipherCtx(obj.evp_cipher_ctx_ptr)
-        obj.hexStringIV = intercept_helpers.readMemoryAsHexStringFromPtr(obj.iv_ptr, iv_length)
+        obj.hexStringIV = null
+        if (!obj.key_ptr.isNull()) {
+            const iv_length = intercept_helpers.getIVLengthByCipherCtx(obj.evp_cipher_ctx_ptr)
+            obj.hexStringIV = intercept_helpers.readMemoryAsHexStringFromPtr(obj.iv_ptr, iv_length)
+        }
 
         // tells sth about if the context is decrypting (0), encrypting (1) or if it should stay unchanged (-1)
         obj.enc = _get_encrypt_decrypt_human_readable_from_flag(obj.enc?.toInt32())
@@ -457,12 +481,13 @@ const intercept_helpers = {
         if (this.meta.skip_internal_call) return
 
         this.evp_md_ctx_ptr = args[0]
-        this.md_ptr = args[1]
+        this.md_char_ptr = args[1]
         this.s_ptr = args[2]
         this.svalue = this.s_ptr.isNull() ? null : Memory.readUInt(this.s_ptr)
-        this.md_size = libcrypto_functions.EVP_MD_CTX_get_size_ex(this.evp_md_ctx_ptr)
 
-        this.mdvalue = intercept_helpers.readMemoryAsHexStringFromPtr(this.md_ptr, this.md_size)
+        this.md_ptr = libcrypto_functions.EVP_MD_CTX_get0_md(this.evp_md_ctx_ptr)
+        this.md_size = libcrypto_functions.EVP_MD_get_size(this.md_ptr)
+        this.mdvalue = intercept_helpers.readMemoryAsHexStringFromPtr(this.md_char_ptr, this.md_size)
 
 
         const result = {
@@ -479,10 +504,9 @@ const intercept_helpers = {
         if (this.meta.skip_internal_call) return
 
         this.svalue = this.s_ptr.isNull() ? null : Memory.readUInt(this.s_ptr)
-        this.md_size = libcrypto_functions.EVP_MD_CTX_get_size_ex(this.evp_md_ctx_ptr)
 
-        this.mdvalue = intercept_helpers.readMemoryAsHexStringFromPtr(this.md_ptr, this.md_size)
 
+        this.mdvalue = intercept_helpers.readMemoryAsHexStringFromPtr(this.md_char_ptr, this.md_size)
 
         const result = {
             functionName: this.meta.functionNameOnLeave,
@@ -889,19 +913,17 @@ const intercept = {
             console.log(this.meta.functionNameOnEnter)
 
             this.ec_key_ptr = args[0]
-            console.log("DEBUGE")
-            console.log(libcrypto_functions.EC_KEY_get0_private_key(this.ec_key_ptr))
         },
         onLeave: function (retval) {
             if (this.meta.skip_internal_call) return
         }
-    },
+    }
 
 
 }
 
 
-rpc.exports.hooksslfunctions = () => {
+rpc.exports.hookSslFunctions = () => {
     const module = Process.getModuleByName(program_options.lib);
     hooked_library = program_options.lib
     const exports = module.enumerateExports();
@@ -926,12 +948,10 @@ rpc.exports.hooksslfunctions = () => {
 
     }
 
-    console.log(
-        `Hooked \x1b[33m${hooked_functions.length}\x1b[0m functions in \x1b[33m${module.name}\x1b[0m`,
-    );
 
     if (program_options.print_function_names) console.log(hooked_functions.sort().join("\n"))
 
+    return [hooked_functions.length, module.name]
 
 };
 

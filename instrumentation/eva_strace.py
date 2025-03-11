@@ -106,11 +106,14 @@ def _receive_stream(stream, label, cancel_context):
     while not cancel_context.is_canceled():
         try:
             rlist, _, _ = select.select([stream], [], [], 0.1)  # Check if there is data to read
-            if rlist:
-                line = stream.readline()
-                if not line:  # End of stream
-                    break
-                print(f"{label} Processing: " + line.replace("\\x", "").strip())
+            if not rlist:
+                continue
+            line = stream.readline()
+            if not line:  # End of stream
+                break
+            cleaned_line = line.replace("\\x", "").strip()
+            # print(f"{label} Processing: " + cleaned_line)
+            strace_log.write(cleaned_line + "\n")
         except ValueError:
             if cancel_context.is_canceled():
                 break

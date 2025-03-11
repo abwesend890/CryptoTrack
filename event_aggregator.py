@@ -12,7 +12,7 @@ from utils.helpers import C_GREEN, C_FAIL, C_WARNING, C_END, C_ORANGE
 import utils.process as process_utils
 import utils.helpers as helpers
 import utils.argparser as argparse
-from instrumentation.eva_strace import do_strace
+from instrumentation.eva_strace import do_strace, CancellationContext
 
 from datetime import datetime
 
@@ -99,17 +99,14 @@ async def _attach_frida(processes):
             print(f"stderr: {stderr}")
 
 
-async def _attach_strace(processes):
+async def _attach_strace(processes, cancel_context):
     if args.skip_strace_logging:
         return
 
     loop = asyncio.get_running_loop()
     tasks = []
     for device, process, session in processes:
-        tasks.append(loop.create_task(do_strace(process), name=f"strace_pid_{process.pid}"))
-        # asyncio.create_task(do_strace(process), name=f"strace_pid_{process.pid}")
-
-    # await asyncio.gather(*tasks)
+        tasks.append(loop.create_task(do_strace(process, cancel_context), name=f"strace_pid_{process.pid}"))
 
 
 async def run():
@@ -119,22 +116,28 @@ async def run():
     session: frida.core.Session
     device: frida.core.Device
 
-    await _attach_frida(processes)
-    strace_task = asyncio.create_task(_attach_strace(processes))
-    # await asyncio.gather(*[frida_task, strace_task])
-    await strace_task
-    if args.process_name is not None or args.pid:
-        await helpers.keep_script_running(processes)
+    cancel_context = CancellationContext()
 
-    print("[+] Finished. Exiting event aggregator.")
+    try:
+        await asyncio.create_task(_attach_frida(processes))
+        await asyncio.create_task(_attach_strace(processes, cancel_context))
+
+        if args.process_name is not None or args.pid:
+            await helpers.keep_script_running(processes)
+    except asyncio.CancelledError:
+        cancel_context.set()
+        print(f"{C_GREEN}[+] Stopping event aggregator...{C_END}")
 
 
 if __name__ == "__main__":
     args = argparse.do_parse_args()
     if not args.skip_strace_logging:
         helpers.check_for_root()
+
     trace_log_fd = get_trace_file_descriptor(args)
-    asyncio.run(run())
-    # run()
-    print("FINISHED")
+    try:
+        asyncio.run(run())
+    except KeyboardInterrupt:
+        print("[!] Received CTRL-C, exiting event aggregator.")
+
     trace_log_fd.close()

@@ -134,13 +134,23 @@ const libcrypto_functions = {
         'int', // Return type: int (key length in bytes)
         ['pointer'] // Argument type: pointer (const EVP_CIPHER*)
     ),
+    EVP_CIPHER_get_iv_length: new NativeFunction(
+        Module.findExportByName("libcrypto.so.3", 'EVP_CIPHER_get_iv_length'),
+        'int', // Return type: int (key length in bytes)
+        ['pointer'] // Argument type: pointer (const EVP_CIPHER*)
+    ),
     EVP_CIPHER_CTX_get0_cipher: new NativeFunction(
         Module.findExportByName("libcrypto.so.3", 'EVP_CIPHER_CTX_get0_cipher'),
         'pointer', // Return type: int (key length in bytes)
         ['pointer'] // Argument type: pointer (const EVP_CIPHER_CTX*)
     ),
-    EVP_CIPHER_key_length: new NativeFunction(
+    EVP_CIPHER_CTX_key_length: new NativeFunction(
         Module.findExportByName("libcrypto.so.3", 'EVP_CIPHER_CTX_get_key_length'),
+        'int', // Return type: int (key length in bytes)
+        ['pointer'] // Argument type: pointer (const EVP_CIPHER_CTX*)
+    ),
+    EVP_CIPHER_key_length: new NativeFunction(
+        Module.findExportByName("libcrypto.so.3", 'EVP_CIPHER_get_key_length'),
         'int', // Return type: int (key length in bytes)
         ['pointer'] // Argument type: pointer (const EVP_CIPHER_CTX*)
     ),
@@ -179,11 +189,36 @@ const libcrypto_functions = {
 
 // const general helper functions to be used by the interceptors
 const intercept_helpers = {
-    getKeyLengthByCipherCtx: function (cipher_ctx_ptr) {
-        return libcrypto_functions.EVP_CIPHER_key_length(cipher_ctx_ptr)
+    getKeyLength: function (cipher_ctx_ptr, cipher_ptr) {
+        try {
+            let key_length = libcrypto_functions.EVP_CIPHER_CTX_key_length(cipher_ctx_ptr)
+            if (key_length < 0) {
+                console.log(`[WARN] Unable to retrieve key length by CTX (key length = ${key_length})`)
+                key_length = libcrypto_functions.EVP_CIPHER_key_length(cipher_ptr)
+            }
+            return key_length
+        } catch (e) {
+            console.log(`[WARN] Unable to retrieve key length by CTX (access violation)`)
+            let key_length = libcrypto_functions.EVP_CIPHER_key_length(cipher_ptr)
+            console.log(`[WARN] CIPHER key length: ${key_length}`)
+            return key_length
+        }
     },
-    getIVLengthByCipherCtx: function (cipher_ctx_ptr) {
-        return libcrypto_functions.EVP_CIPHER_CTX_get_iv_length(cipher_ctx_ptr)
+    getIVLength: function (cipher_ctx_ptr, cipher_ptr) {
+        try {
+            let iv = libcrypto_functions.EVP_CIPHER_CTX_get_iv_length(cipher_ctx_ptr)
+            if (iv < 0) {
+                console.log(`[WARN] Unable to retrieve IV length by CTX (iv = ${iv})`)
+                iv = libcrypto_functions.EVP_CIPHER_CTX_get_iv_length(cipher_ptr)
+            }
+            return iv
+        } catch (e) {
+            console.log(`[WARN] Unable to retrieve IV length by CTX (access violation)`)
+            let key_length = libcrypto_functions.EVP_CIPHER_get_iv_length(cipher_ptr)
+            console.log(`[WARN] CIPHER key length: ${key_length}`)
+            return key_length
+        }
+
     },
     readMemoryAsStringFromPtr: function (key_ptr, key_length) {
         return String.fromCharCode(...new Uint8Array(Memory.readByteArray(key_ptr, key_length)))
@@ -210,39 +245,41 @@ const intercept_helpers = {
         this.iv_ptr = args[3]
         this.enc = args[4]
 
-        intercept_helpers.handleOnEnter_noarg_EVP_CipherInit(this)
+        // intercept_helpers.EVP_CipherInit_update_key_iv_enc(this)
 
         const result = {
             backtrace: this.meta.backtrace,
             functionName: this.meta.functionNameOnEnter,
             cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
-            iv: this.hexStringIV,
-            key: this.hexStringKey,
-            enc: this.enc,
+            // iv: this.hexStringIV,
+            // key: this.hexStringKey,
+            // enc_readable: this.enc_readable,
         }
         send(result)
     },
-    handleOnEnter_noarg_EVP_CipherInit: function (obj) {
+    EVP_CipherInit_update_key_iv_enc: function (obj) {
         // retrieve key info
         obj.hexStringKey = null
         if (!obj.key_ptr.isNull()) {
-            const key_length = intercept_helpers.getKeyLengthByCipherCtx(obj.evp_cipher_ctx_ptr)
+            const key_length = intercept_helpers.getKeyLength(obj.evp_cipher_ctx_ptr, obj.evp_cipher_ptr)
             obj.hexStringKey = intercept_helpers.readMemoryAsHexStringFromPtr(obj.key_ptr, key_length)
         }
 
         // retrieve iv info
         obj.hexStringIV = null
         if (!obj.key_ptr.isNull()) {
-            const iv_length = intercept_helpers.getIVLengthByCipherCtx(obj.evp_cipher_ctx_ptr)
+            const iv_length = intercept_helpers.getIVLength(obj.evp_cipher_ctx_ptr, obj.evp_cipher_ptr)
             obj.hexStringIV = intercept_helpers.readMemoryAsHexStringFromPtr(obj.iv_ptr, iv_length)
         }
 
         // tells sth about if the context is decrypting (0), encrypting (1) or if it should stay unchanged (-1)
-        obj.enc = _get_encrypt_decrypt_human_readable_from_flag(obj.enc?.toInt32())
+        obj.enc_readable = _get_encrypt_decrypt_human_readable_from_flag(obj.enc?.toInt32())
 
     },
     handleOnLeave_EVP_CipherInit: function (retval) {
         if (this.meta.skip_internal_call) return
+
+        intercept_helpers.EVP_CipherInit_update_key_iv_enc(this)
 
         const result = {
             backtrace: this.meta.backtrace,
@@ -250,7 +287,7 @@ const intercept_helpers = {
             cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
             iv: this.hexStringIV,
             key: this.hexStringKey,
-            enc: this.enc,
+            enc_readable: this.enc_readable,
         }
         result.retval = retval
 
@@ -713,15 +750,15 @@ const intercept = {
             this.iv_ptr = args[4]
             this.enc = args[5]
 
-            intercept_helpers.handleOnEnter_noarg_EVP_CipherInit(this)
+            // intercept_helpers.EVP_CipherInit_update_key_iv_enc(this)
 
             const result = {
                 backtrace: this.meta.backtrace,
                 functionName: this.meta.functionNameOnEnter,
                 cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
-                iv: this.hexStringIV,
-                key: this.hexStringKey,
-                enc: this.enc,
+                // iv: this.hexStringIV,
+                // key: this.hexStringKey,
+                // enc_readable: this.enc_readable,
             }
             send(result)
         },

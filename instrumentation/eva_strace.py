@@ -105,8 +105,8 @@ def _receive_stream(stream, label, cancel_context):
     """Reads a stream line-by-line and reacts to output."""
     while not cancel_context.is_canceled():
         try:
-            rlist, _, _ = select.select([stream], [], [], 0.1)  # Check if there is data to read
-            if not rlist:
+            rlist, _, _ = select.select([stream], [], [], 1)  # Check if there is data to read
+            if len(rlist) == 0:
                 continue
             line = stream.readline()
             if not line:  # End of stream
@@ -115,9 +115,10 @@ def _receive_stream(stream, label, cancel_context):
             # print(f"{label} Processing: " + cleaned_line)
             strace_log.write(cleaned_line + "\n")
         except ValueError:
+            # in on closed
             if cancel_context.is_canceled():
                 break
-            raise Exception("[-] Unexpected branch")
+            print(f"{C_FAIL}[-] Unexpected branch{C_END}")
 
 
 class CancellationContext:
@@ -132,11 +133,17 @@ class CancellationContext:
 
 
 async def _spawn_strace_process(process_name, pid, cancel_context):
-    args = f"strace -p {pid} -e trace=read,write -xx -s 65535".split(" ")
+    # args = f"strace -p {pid} -e trace=read,write,network,sendto,recvfrom -xx -s 65535".split(" ")
+    # args = f"strace -p {pid} -e trace=desc,network,sendto,recvfrom -xx -s 65535".split(" ")
+    # args = f"strace -p {pid} -e trace=read,write -xx -s 65535".split(" ")
     # args = f"strace -p {pid} -e trace=sendto,recvfrom,read,write -xx -s 65535".split(" ")
     # args = f"strace -p {pid} -e trace=all -xx -s 65535".split(" ")
     # args = f"strace -p {pid} -e trace=all -xx -s 65535".split(" ")
-    # args = f"strace -p {pid} -e trace=sendto,recvfrom,send,recv,read,write,close,open,socket,bind,listen,accept,connect -xx -s 65535".split(" ")
+    # args = f"strace -p {pid} -e trace=sendto,recvfrom,send,recv,read,write,close,open,socket,bind,listen,accept,connect -xx -s 65535".split(
+    # args = f"strace -p {pid} -e trace=sendto,recvfrom,send,sendto,sendmsg,recv,read,write,close,desc,open,socket,bind,listen,accept,connect -xx -s 200".split(" ")
+    # args = f"strace -p {pid} -xx -s 200".split(" ")
+    args = f"strace -p {pid} -s 3000 -f -e trace=read,write,recvfrom -xx".split(
+        " ")
     try:
         print(f"{C_GREEN}[+] strace attached to {C_ORANGE}{pid} ({process_name}) {C_END}")
         process = subprocess.Popen(

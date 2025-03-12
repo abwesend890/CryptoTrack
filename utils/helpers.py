@@ -1,12 +1,12 @@
+import setproctitle
 import asyncio
-import time
 import os
 import sys
-import getpass
-import subprocess
 from typing import List
 
 import psutil
+
+PROGRAM_TITLE_NAME = "Awesome Event Aggregator"
 
 C_GREEN = '\033[92m'
 C_ORANGE = '\033[33m'
@@ -37,31 +37,23 @@ def check_for_root():
     return True
 
 
-# this function seems to work fine only when used on the terminal, but not in the pycharm IDE
-def check_and_elevate():
+def check_and_abort_if_running():
     """
-    Checks if the script has root access. If not, prompts the user for sudo password.
+    Retrieves the current script name, infers the process name,
+    checks if the process is already running, and aborts if so (Linux version).
     """
-    if os.geteuid() == 0:
-        print("[+] Running as root.")
-        return True
+    script_name = os.path.basename(sys.argv[0])
+    process_name = os.path.splitext(script_name)[0]
+    current_pid = os.getpid()
 
-    print("[-] Root privileges required.")
-    choice = input("Would you like to enter your sudo password to continue? (y/n): ")
-    if choice.lower() == 'y':
-        sudo_password = getpass.getpass("Enter your sudo password: ")
-        command = ["sudo", "-S", sys.executable] + sys.argv
-        print(f"re-executing command: {' '.join(command)}")
-        try:
-            process = subprocess.Popen(command, stdin=subprocess.PIPE, text=True)
-            process.stdin.write(sudo_password + "\n")
-            process.stdin.flush()
-        except Exception as e:
-            print(f"[!] Elevation failed: {e}")
-        finally:
-            process.communicate()
-            process.stdin.close()
-            exit(process.wait())
-    else:
-        print("[!] Exiting. Please run the script with sudo.")
+    process_list = list(
+        filter(lambda x: x.name() == PROGRAM_TITLE_NAME and x.pid != current_pid, psutil.process_iter()))
+    if len(process_list) > 0:
+        print(
+            f"{C_FAIL}[-] Process '{PROGRAM_TITLE_NAME}' is already running (PID: {current_pid}). Aborting.{C_END}",
+            file=sys.stderr)
         sys.exit(1)
+
+
+def set_title():
+    setproctitle.setproctitle(PROGRAM_TITLE_NAME)

@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+
 import asyncio
 import json
 import os
@@ -130,6 +131,8 @@ async def run():
 
 
 if __name__ == "__main__":
+    helpers.set_title()
+    helpers.check_and_abort_if_running()
     args = argparse.do_parse_args()
     if not args.skip_strace_logging:
         helpers.check_for_root()

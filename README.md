@@ -1,5 +1,18 @@
 # Root Priviledges
-Either one needs to start the frida server with root privileges or the event aggregator itself.
+- Either one needs to start the frida server with root privileges or the event aggregator itself.
+- For strace to work correctly, root priviledges are also required.
+
+# Requirements
+## Pipenv
+Shell can be activated by using `pipenv shell`
+### sudo with pipenv
+If we use sudo to execute python, the python path changes.
+This can by circumvented by using `sudo env PATH=$PATH`.
+That way the correct python interpreter is used when then pipenv shell is activated.
+
+## Packages
+My system also required the following packets to be installed:
+TODO
 
 # Further Notes on System Changes
 The frida docs states that one should change

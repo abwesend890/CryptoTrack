@@ -943,6 +943,17 @@ const intercept = {
     // EVP_PKEY_Q_keygen: {},
     // EVP_PKEY_keygen_init: {},
     // EVP_PKEY_keygen: {},
+    EVP_KDF_derive: {
+        // int EVP_KDF_derive(EVP_KDF_CTX *ctx, unsigned char *key, size_t keylen, const OSSL_PARAM params[]);
+        onEnter: function (args) {
+            this.evp_kdf_ctx = args[0]
+            this.key_ptr = args[1]
+            this.keylen = args[2].toInt32()
+        },
+        onLeave: function (retval) {
+
+        }
+    },
     EC_KEY_generate_key: {
         onEnter: function (args) {
             _add_meta_information(this)

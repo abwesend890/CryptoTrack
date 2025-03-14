@@ -112,8 +112,9 @@ def _receive_stream(stream, label, cancel_context):
             if not line:  # End of stream
                 break
             cleaned_line = line.replace("\\x", "").strip()
-            # print(f"{label} Processing: " + cleaned_line)
-            strace_log.write(cleaned_line + "\n")
+            formatted_line = _format_stream(cleaned_line)
+            if formatted_line is not None:
+                strace_log.write(formatted_line + "\n")
         except ValueError:
             # in on closed
             if cancel_context.is_canceled():
@@ -135,36 +136,32 @@ class CancellationContext:
 async def _spawn_strace_process(process_name, pid, cancel_context):
     # args = f"strace -p {pid} -e trace=read,write,network,sendto,recvfrom -xx -s 65535".split(" ")
     # args = f"strace -p {pid} -e trace=desc,network,sendto,recvfrom -xx -s 65535".split(" ")
-    # args = f"strace -p {pid} -e trace=read,write -xx -s 65535".split(" ")
     # args = f"strace -p {pid} -e trace=sendto,recvfrom,read,write -xx -s 65535".split(" ")
     # args = f"strace -p {pid} -e trace=all -xx -s 65535".split(" ")
-    # args = f"strace -p {pid} -e trace=all -xx -s 65535".split(" ")
-    # args = f"strace -p {pid} -e trace=sendto,recvfrom,send,recv,read,write,close,open,socket,bind,listen,accept,connect -xx -s 65535".split(
     # args = f"strace -p {pid} -e trace=sendto,recvfrom,send,sendto,sendmsg,recv,read,write,close,desc,open,socket,bind,listen,accept,connect -xx -s 200".split(" ")
-    # args = f"strace -p {pid} -xx -s 200".split(" ")
-    args = f"strace -p {pid} -s 3000 -f -e trace=read,write,recvfrom -xx".split(
-        " ")
+    args = f"strace -p {pid} -s 65535 -f -e trace=read,write,recvfrom -xx".split(" ")
+
     try:
-        print(f"{C_GREEN}[+] strace attached to {C_ORANGE}{pid} ({process_name}) {C_END}")
+
         process = subprocess.Popen(
             args,
             stderr=subprocess.PIPE,
             stdout=subprocess.PIPE,
             text=True,
-            bufsize=1,  # Line-buffered
+            bufsize=1,
             universal_newlines=True
         )
 
         # create threads
-        stderr_thread = threading.Thread(target=_receive_stream, args=(process.stderr, "STDERR1", cancel_context))
+        stderr_thread = threading.Thread(target=_receive_stream, args=(process.stderr, "STDERR", cancel_context))
         stdout_thread = threading.Thread(target=_receive_stream, args=(process.stdout, "STDOUT", cancel_context))
 
         # start threads
         stderr_thread.start()
         stdout_thread.start()
 
+        print(f"{C_GREEN}[+] strace attached to {C_ORANGE}{pid} ({process_name}) {C_END}")
         # wait for threads
-
         await asyncio.gather(
             asyncio.to_thread(stderr_thread.join),
             asyncio.to_thread(stdout_thread.join)

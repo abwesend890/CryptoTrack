@@ -9,7 +9,7 @@ import psutil
 import utils.argparser as argparse
 import utils.helpers as helpers
 import utils.process as process_utils
-from instrumentation.eva_strace import do_strace, CancellationContext
+from instrumentation.eva_strace import CancellationContext, attach_strace
 from utils.helpers import C_GREEN, C_END, C_ORANGE
 from utils.trace_builder import TraceBuilder
 
@@ -47,16 +47,6 @@ async def _attach_frida(processes):
             print(f"stderr: {stderr}")
 
 
-async def _attach_strace(processes, cancel_context):
-    if args.skip_strace_logging:
-        return
-
-    loop = asyncio.get_running_loop()
-    tasks = []
-    for device, process, session in processes:
-        tasks.append(loop.create_task(do_strace(process, cancel_context), name=f"strace_pid_{process.pid}"))
-
-
 async def run():
     processes = process_utils.get_frida_session(args)
 
@@ -68,7 +58,7 @@ async def run():
 
     try:
         await asyncio.create_task(_attach_frida(processes))
-        await asyncio.create_task(_attach_strace(processes, cancel_context))
+        await asyncio.create_task(attach_strace(args, processes, cancel_context))
 
         if args.process_name is not None or args.pid:
             await helpers.keep_script_running(processes)

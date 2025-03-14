@@ -140,7 +140,7 @@ async def _spawn_strace_process(process_name, pid, cancel_context):
     # args = f"strace -p {pid} -e trace=all -xx -s 65535".split(" ")
     # args = f"strace -p {pid} -e trace=sendto,recvfrom,send,sendto,sendmsg,recv,read,write,close,desc,open,socket,bind,listen,accept,connect -xx -s 200".split(" ")
     args = f"strace -p {pid} -s 65535 -f -e trace=read,write,recvfrom -xx".split(" ")
-
+    process = None
     try:
 
         process = subprocess.Popen(
@@ -168,16 +168,21 @@ async def _spawn_strace_process(process_name, pid, cancel_context):
         )
 
     finally:
-        # print(f"{C_GREEN}[+] Closing stderr stream for {C_ORANGE}{pid}{C_END}")
-        process.stderr.close()  # Ensure we close the stream
-        # print(f"{C_GREEN}[+] Closing stdout stream for {C_ORANGE}{pid}{C_END}")
-        process.stdout.close()
-        # print(f"{C_GREEN}[+] waiting for process {C_ORANGE}{pid}{C_END}")
-        process.wait()  # Wait for process to finish
-        print(
-            f"{C_GREEN}[+] Exited strace for for {C_ORANGE}{pid}{C_GREEN} with exitcode {C_ORANGE}{process.returncode}{C_END}")
+        if process is not None:
+            process.stderr.close()  # Ensure we close the stream
+            process.stdout.close()
+            process.wait()  # Wait for process to finish
+            print(
+                f"{C_GREEN}[+] Exited strace for for {C_ORANGE}{pid}{C_GREEN} with exitcode {C_ORANGE}{process.returncode}{C_END}")
         strace_log.close()
 
 
-async def do_strace(process: psutil.Process, cancel_context):
-    await _spawn_strace_process(process.name(), process.pid, cancel_context)
+async def attach_strace(args, processes, cancel_context):
+    if args.skip_strace_logging:
+        return
+
+    loop = asyncio.get_running_loop()
+    tasks = []
+    for device, process, session in processes:
+        tasks.append(loop.create_task(_spawn_strace_process(process.name(), process.pid, cancel_context),
+                                      name=f"strace_pid_{process.pid}"))

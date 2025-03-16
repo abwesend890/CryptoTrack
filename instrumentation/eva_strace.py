@@ -228,11 +228,10 @@ def _get_formatted_line_as_dict(line, do_relevance_rests=True) -> dict | None:
     if short_line.startswith("write("):
         return __parse_write(short_line)
 
-    raise Exception("Unexpected branch")
-    return
+    raise NotImplementedError(f"Unexpected branch, unknown line start {short_line}")
 
 
-strace_log = open("out/test_log.strace", "w")
+# strace_debug_log = open("out/test_log.strace", "w")
 
 
 def _receive_stream(stream, label, cancel_context: CancellationContext, builder: TraceBuilder):
@@ -247,14 +246,15 @@ def _receive_stream(stream, label, cancel_context: CancellationContext, builder:
                 break
             cleaned_line = line.replace("\\x", "").strip()
             data = _get_formatted_line_as_dict(cleaned_line)
+            # strace_debug_log.write(cleaned_line + "\n")
+            # strace_debug_log.flush()
             if data is None:
                 # print(f"[-] Skipped line {line[:50].strip() + "..."}")
                 pass
             if data is not None:
                 # to_print = json.dumps(data) + "\n"
                 builder.write_trace(data)
-                # strace_log.write(to_print)
-                # strace_log.flush()
+
                 # print(f"[+] {type(to_print)} {to_print}")
         except ValueError:
             # in on closed
@@ -308,9 +308,9 @@ async def _spawn_strace_process(process_name: psutil.Process, pid: str, builder:
             process.wait()  # Wait for process to finish
             print(
                 f"{C_GREEN}[+] Exited strace for for {C_ORANGE}{pid}{C_GREEN} with exitcode {C_ORANGE}{process.returncode}{C_END}")
-        if not strace_log.closed:
-            strace_log.flush()
-            strace_log.close()
+        # if not strace_debug_log.closed:
+        #     strace_debug_log.flush()
+        #     strace_debug_log.close()
 
 
 async def attach_strace(args: Namespace, processes: List[psutil.Process], trace_builder: TraceBuilder,

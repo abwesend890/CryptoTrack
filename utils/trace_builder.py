@@ -1,5 +1,6 @@
 import json
 import os
+import threading
 import typing
 from argparse import Namespace
 import time
@@ -10,6 +11,7 @@ class TraceBuilder:
     def __init__(self, args):
         self._args: Namespace = args
         self._file_descriptor: typing.TextIO = self._get_trace_file_descriptor()
+        self._lock = threading.Lock()
 
     def __del__(self):
         self._file_descriptor.close()
@@ -61,4 +63,6 @@ class TraceBuilder:
 
     def write_trace(self, payload):
         trace = self._build_trace(payload)
-        self._file_descriptor.write(json.dumps(trace) + "\n")
+        with self._lock:
+            self._file_descriptor.write(json.dumps(trace) + "\n")
+            self._file_descriptor.flush()

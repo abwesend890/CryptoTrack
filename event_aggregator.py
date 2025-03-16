@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 
 import asyncio
+import threading
 from typing import List
 
 import frida.core
@@ -58,7 +59,7 @@ async def run():
 
     try:
         await asyncio.create_task(_attach_frida(processes))
-        await asyncio.create_task(attach_strace(args, processes, cancel_context))
+        await asyncio.create_task(attach_strace(args, processes, trace_builder, cancel_context))
 
         if args.process_name is not None or args.pid:
             await helpers.keep_script_running(processes)

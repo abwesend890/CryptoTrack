@@ -4,10 +4,25 @@ import re
 import select
 import subprocess
 import threading
+from argparse import Namespace
 from datetime import datetime
-from typing import Tuple
+from typing import Tuple, List
+
+import psutil
 
 from utils.helpers import C_GREEN, C_END, C_FAIL, C_ORANGE
+from utils.trace_builder import TraceBuilder
+
+
+class CancellationContext:
+    def __init__(self):
+        self._event = threading.Event()
+
+    def set(self):
+        self._event.set()
+
+    def is_canceled(self):
+        return self._event.is_set()
 
 
 def __test_prelude(line):
@@ -84,7 +99,7 @@ def __resume_unfinished(line):
         print(f"WARN: resumed unfinished {res}")
     except KeyError:
         return None
-    return _get_formatted_line(res, False)
+    return _get_formatted_line_as_dict(res, False)
 
 
 def __parse_sendto(line):
@@ -119,7 +134,6 @@ def __test_error_match(line):
 
 def __parse_read(line):
     _read_fmt_s = r'(read)\((\d+),\s*\"([0-9A-Fa-f]*)\",\s*(\d+)\).+'
-    # _read_fmt_s = r'(read)\((\d+<[a-fA-F0-9]+>), ([\w"\\]+), (\d+)\).+'
     match = re.match(_read_fmt_s, line)
     if match is None:
         if __test_error_match(line):
@@ -158,7 +172,7 @@ def __mismatch(line):
 
 
 def __remove_pid_and_time_prefix(line):
-    # we still added the time to prevent parial syscall logs
+    # we still added the time within strace command to prevent partial syscall logs
     strip_pid_regex = r"^(\[pid\s+\d+\]\s[\d:\s]+)(.*)$"
     match = re.match(strip_pid_regex, line)
     try:
@@ -190,7 +204,7 @@ def __test_is_relevant(line) -> bool:
     return not file_descriptors.get(fd) is None
 
 
-def _get_formatted_line(line, do_relevance_rests=True):
+def _get_formatted_line_as_dict(line, do_relevance_rests=True) -> dict | None:
     if do_relevance_rests:
         if not __test_is_relevant(line):
             return None
@@ -199,11 +213,12 @@ def _get_formatted_line(line, do_relevance_rests=True):
             return __store_unfinished(line)
         if __test_resumed(line):
             resumed_line = __resume_unfinished(line)
-            print("WARN resumed line: ", resumed_line)
+            if resumed_line is not None:
+                print("[DEBUG] resumed line: ", resumed_line)
             return resumed_line
 
         if __test_prelude(line):
-            return
+            return None
 
     short_line = __remove_pid_and_time_prefix(line)
     if short_line.startswith("recvfrom("):
@@ -220,7 +235,7 @@ def _get_formatted_line(line, do_relevance_rests=True):
 strace_log = open("out/test_log.strace", "w")
 
 
-def _receive_stream(stream, label, cancel_context, lock):
+def _receive_stream(stream, label, cancel_context: CancellationContext, builder: TraceBuilder):
     """Reads a stream line-by-line and reacts to output."""
     while not cancel_context.is_canceled():
         try:
@@ -231,16 +246,16 @@ def _receive_stream(stream, label, cancel_context, lock):
             if not line:  # End of stream
                 break
             cleaned_line = line.replace("\\x", "").strip()
-            formatted_line = _get_formatted_line(cleaned_line)
-            if formatted_line is None:
+            data = _get_formatted_line_as_dict(cleaned_line)
+            if data is None:
                 # print(f"[-] Skipped line {line[:50].strip() + "..."}")
                 pass
-            if formatted_line is not None:
-                to_print = json.dumps(formatted_line) + "\n"
-                with lock:
-                    strace_log.write(to_print)
-                    strace_log.flush()
-                    # print(f"[+] {type(to_print)} {to_print}")
+            if data is not None:
+                # to_print = json.dumps(data) + "\n"
+                builder.write_trace(data)
+                # strace_log.write(to_print)
+                # strace_log.flush()
+                # print(f"[+] {type(to_print)} {to_print}")
         except ValueError:
             # in on closed
             if cancel_context.is_canceled():
@@ -248,18 +263,10 @@ def _receive_stream(stream, label, cancel_context, lock):
             print(f"{C_FAIL}[-] Unexpected branch{C_END}")
 
 
-class CancellationContext:
-    def __init__(self):
-        self._event = threading.Event()
-
-    def set(self):
-        self._event.set()
-
-    def is_canceled(self):
-        return self._event.is_set()
-
-
-async def _spawn_strace_process(process_name, pid, cancel_context, lock):
+# tasks.append(loop.create_task(_spawn_strace_process(process.name(), process.pid, trace_builder, lock, cancel_context),
+#                                       name=f"strace_pid_{process.pid}"))
+async def _spawn_strace_process(process_name: psutil.Process, pid: str, builder: TraceBuilder,
+                                cancel_context: CancellationContext):
     # -s: print all data and do not abbreviate the data
     # -f: also follow subprocesses
     # -t: we need to add time in order to prevent logging of partial syscalls
@@ -278,8 +285,10 @@ async def _spawn_strace_process(process_name, pid, cancel_context, lock):
         )
 
         # create threads
-        stderr_thread = threading.Thread(target=_receive_stream, args=(process.stderr, "STDERR", cancel_context, lock))
-        stdout_thread = threading.Thread(target=_receive_stream, args=(process.stdout, "STDOUT", cancel_context, lock))
+        stderr_thread = threading.Thread(target=_receive_stream,
+                                         args=(process.stderr, "STDERR", cancel_context, builder))
+        stdout_thread = threading.Thread(target=_receive_stream,
+                                         args=(process.stdout, "STDOUT", cancel_context, builder))
 
         # start threads
         stderr_thread.start()
@@ -304,13 +313,14 @@ async def _spawn_strace_process(process_name, pid, cancel_context, lock):
             strace_log.close()
 
 
-async def attach_strace(args, processes, cancel_context):
+async def attach_strace(args: Namespace, processes: List[psutil.Process], trace_builder: TraceBuilder,
+                        cancel_context: CancellationContext):
     if args.skip_strace_logging:
         return
 
     loop = asyncio.get_running_loop()
     tasks = []
-    output_lock = threading.Lock()
     for device, process, session in processes:
-        tasks.append(loop.create_task(_spawn_strace_process(process.name(), process.pid, cancel_context, output_lock),
-                                      name=f"strace_pid_{process.pid}"))
+        tasks.append(
+            loop.create_task(_spawn_strace_process(process.name(), process.pid, trace_builder, cancel_context),
+                             name=f"strace_pid_{process.pid}"))

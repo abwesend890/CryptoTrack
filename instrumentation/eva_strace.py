@@ -2,14 +2,12 @@ import asyncio
 import json
 import re
 import select
+import subprocess
 import threading
 from datetime import datetime
-from typing import Any, Tuple
+from typing import Tuple
 
-import psutil
-import subprocess
-
-from utils.helpers import C_GREEN, C_END, C_FAIL, C_WARNING, C_ORANGE
+from utils.helpers import C_GREEN, C_END, C_FAIL, C_ORANGE
 
 
 def __test_prelude(line):
@@ -45,7 +43,7 @@ def __test_resumed(line):
 
 
 def __get_function_name_and_rest_from_unfinished(line):
-    match = re.match(r"^\[pid \d+\] \d+:\d+:\d+.?\d* (\w+)(.*)<unfinished ...>$", line)
+    match = re.match(r"^\[pid\s*\d+\]\s*\d+:\d+:\d+.?\d*\s*(\w+)(.*)<unfinished\s*\.\.\.>$", line)
     if match is None:
         raise Exception(f"debugging {line}")
     function_name = match.group(1)
@@ -54,7 +52,7 @@ def __get_function_name_and_rest_from_unfinished(line):
 
 
 def __get_function_name_and_rest_from_resumed(line):
-    match = re.match(r"^\[pid \d+\] \d+:\d+:\d+.?\d* <... (\w+) resumed>(.*)$", line)
+    match = re.match(r"^\[pid\s*\d+\]\s*\d+:\d+:\d+.?\d*\s*<\.\.\.\s*(\w+)\s*resumed>(.*)$", line)
     if match is None:
         raise Exception(f"debugging {line}")
     function_name = match.group(1)
@@ -115,7 +113,7 @@ def __parse_recvfrom(line):
 
 def __test_error_match(line):
     # there may be syscalls which fail and should be repeated, these can be ignored
-    error_match = re.match(r"^\w+\(\d+,\s*0x[0-9A-Fa-f]+, \d+\) = -1 EAGAIN.*$", line)
+    error_match = re.match(r"^\w+\(\d+,\s*0x[0-9A-Fa-f]+,\s*\d+\)\s*=\s*-1\s*EAGAIN.*$", line)
     return error_match is not None
 
 
@@ -161,7 +159,7 @@ def __mismatch(line):
 
 def __remove_pid_and_time_prefix(line):
     # we still added the time to prevent parial syscall logs
-    strip_pid_regex = r"^(\[pid \d+\]\s[\d:\s]+)(.*)$"
+    strip_pid_regex = r"^(\[pid\s+\d+\]\s[\d:\s]+)(.*)$"
     match = re.match(strip_pid_regex, line)
     try:
         return match.group(2)

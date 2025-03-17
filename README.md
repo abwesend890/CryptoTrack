@@ -40,14 +40,17 @@ sudo sysctl kernel.yama.ptrace_scope=1
 The log level can be configured using the environment variable LOG_LEVEL. By default, it is set to "INFO". The following
 log levels are available:
 
-[//]: # (- TRACE)
-
+- TRACE
 - DEBUG
 - INFO (default)
+- WARNING
+
+[//]: # (- between info and warning)
 
 [//]: # (- SUCCESS)
 
-[//]: # (- WARNING)
+
+[//]: # (after warning)
 
 [//]: # (- ERROR)
 

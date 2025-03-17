@@ -1,5 +1,5 @@
 import asyncio
-import json
+from loguru import logger
 import re
 import select
 import subprocess
@@ -60,7 +60,7 @@ def __test_resumed(line):
 def __get_function_name_and_rest_from_unfinished(line):
     match = re.match(r"^\[pid\s*\d+\]\s*\d+:\d+:\d+.?\d*\s*(\w+)(.*)<unfinished\s*\.\.\.>$", line)
     if match is None:
-        raise Exception(f"debugging {line}")
+        raise Exception(f"no match found, unexpected {line}")
     function_name = match.group(1)
     rest = match.group(2)
     return function_name, rest
@@ -69,7 +69,7 @@ def __get_function_name_and_rest_from_unfinished(line):
 def __get_function_name_and_rest_from_resumed(line):
     match = re.match(r"^\[pid\s*\d+\]\s*\d+:\d+:\d+.?\d*\s*<\.\.\.\s*(\w+)\s*resumed>(.*)$", line)
     if match is None:
-        raise Exception(f"debugging {line}")
+        raise Exception(f"no match found, unexpected {line}")
     function_name = match.group(1)
     rest = match.group(2)
     return function_name, rest
@@ -81,7 +81,8 @@ def __store_unfinished(line):
         unfinished_storage[pid] = dict()
     function_name, rest = __get_function_name_and_rest_from_unfinished(line)
     unfinished_storage[pid][function_name] = rest
-    print(f"WARN: store unfinished line {line}")
+    logger.trace(f"store unfinished {line}")
+    # print(f"WARN: store unfinished line {line}")
     return None
 
 
@@ -96,7 +97,8 @@ def __resume_unfinished(line):
 
         timestamp = datetime.now().strftime("%H:%M:%S")
         res = f"[pid {pid}] {timestamp} {function_name}{start}{rest}"
-        print(f"WARN: resumed unfinished {res}")
+        logger.trace(f"resumed unfinished {res}")
+        # print(f"WARN: resumed unfinished {res}")
     except KeyError:
         return None
     return _get_formatted_line_as_dict(res, False)
@@ -122,7 +124,7 @@ def __parse_recvfrom(line):
 
     file_descriptor_socket = int(match.group(1))
     file_descriptors[file_descriptor_socket] = "recvfrom"
-    print("relevant file descriptor: ", file_descriptor_socket)
+    logger.debug(f"Found relevant file descriptor number: {file_descriptor_socket}", )
     return dict(functionName="recvfrom", src_fd=file_descriptor_socket)
 
 
@@ -166,9 +168,10 @@ def __parse_write(line):
     return dict(functionName="write", src_fd=src, data=write_bytes)
 
 
-def __mismatch(line):
-    print(f"{C_FAIL}ERROR:{C_END} unrecognized {line}")
-    return True
+# def __mismatch(line):
+#     logger.error("unrecognized line: ", line)
+#     # print(f"{C_FAIL}ERROR:{C_END} unrecognized {line}")
+#     return True
 
 
 def __remove_pid_and_time_prefix(line):
@@ -214,7 +217,8 @@ def _get_formatted_line_as_dict(line, do_relevance_rests=True) -> dict | None:
         if __test_resumed(line):
             resumed_line = __resume_unfinished(line)
             if resumed_line is not None:
-                print("[DEBUG] resumed line: ", resumed_line)
+                logger.trace(f"resumed line {resumed_line}")
+                # print("[DEBUG] resumed line: ", resumed_line)
             return resumed_line
 
         if __test_prelude(line):
@@ -294,7 +298,8 @@ async def _spawn_strace_process(process_name: psutil.Process, pid: str, builder:
         stderr_thread.start()
         stdout_thread.start()
 
-        print(f"{C_GREEN}[+] strace attached to {C_ORANGE}{pid} ({process_name}) {C_END}")
+        logger.info(f"strace attached to {pid} ({process_name})")
+        # print(f"{C_GREEN}[+] strace attached to {C_ORANGE}{pid} ({process_name}) {C_END}")
         # wait for threads
         await asyncio.gather(
             asyncio.to_thread(stderr_thread.join),
@@ -306,8 +311,10 @@ async def _spawn_strace_process(process_name: psutil.Process, pid: str, builder:
             process.stderr.close()  # Ensure we close the stream
             process.stdout.close()
             process.wait()  # Wait for process to finish
-            print(
-                f"{C_GREEN}[+] Exited strace for for {C_ORANGE}{pid}{C_GREEN} with exitcode {C_ORANGE}{process.returncode}{C_END}")
+
+            logger.info(f"Exited strace for for {pid} with exitcode {process.returncode}")
+            # print(
+            #     f"{C_GREEN}[+] Exited strace for for {C_ORANGE}{pid}{C_GREEN} with exitcode {C_ORANGE}{process.returncode}{C_END}")
         # if not strace_debug_log.closed:
         #     strace_debug_log.flush()
         #     strace_debug_log.close()

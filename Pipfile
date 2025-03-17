@@ -13,6 +13,7 @@ cryptography = "*"
 pyclibrary = "*"
 pygdbmi = "*"
 setproctitle = "*"
+loguru = "*"
 
 [requires]
 python_version = "3.13"

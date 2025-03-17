@@ -77,9 +77,10 @@ function _get_function_name(context, suffix) {
     return DebugSymbol.fromAddress(context.pc).name + suffix
 }
 
-function _get_encrypt_decrypt_human_readable_from_flag(flag) {
+function _get_encrypt_decrypt_human_readable_from_flag(flag, self) {
     if (flag !== 1 && flag !== 0 && flag !== -1) {
-        console.log(`[WARN] Unexpected encrypt_flag received: ${flag}`)
+        send(["LOG", "WARNING", `Unexpected encrypt_flag received: ${flag} in function ${self.meta.functionName}`])
+        // console.log(`[WARN] Unexpected encrypt_flag received: ${flag}`)
     }
     if (flag === -1) return "unchanged"
     return flag ? "encrypting" : "decrypting"
@@ -273,7 +274,7 @@ const intercept_helpers = {
         }
 
         // tells sth about if the context is decrypting (0), encrypting (1) or if it should stay unchanged (-1)
-        obj.enc_readable = _get_encrypt_decrypt_human_readable_from_flag(obj.enc?.toInt32())
+        obj.enc_readable = _get_encrypt_decrypt_human_readable_from_flag(obj.enc?.toInt32(), obj)
 
     },
     handleOnLeave_EVP_CipherInit: function (retval) {
@@ -424,7 +425,7 @@ const intercept_helpers = {
         }
 
         if (this.buf_ptr == null || this.num == null) {
-            console.log(`[WARN] unexpected unable to read buf_ptr and num at ${this.meta.functionName}`)
+            send(["LOG", "WARNING", `unexpected unable to read buf_ptr and num at ${this.meta.functionName}`])
         }
 
         const bufValue = intercept_helpers.readMemoryAsHexStringFromPtr(this.buf_ptr, this.num)

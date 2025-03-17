@@ -1,7 +1,8 @@
 #!/usr/bin/env python
 
 import asyncio
-import threading
+import utils.logging_config  # noqa: F401
+from loguru import logger
 from typing import List
 
 import frida.core
@@ -18,9 +19,20 @@ from utils.trace_builder import TraceBuilder
 # Define a message handler to process log messages
 def _on_message(message, data):
     if message["type"] == "send":
-        trace_builder.write_trace(message["payload"])
+        logger.trace(f"received message of type {type(message["payload"])}")
+        if type(message["payload"]) is dict:
+            trace_builder.write_trace(message["payload"])
+            return
+        if type(message["payload"]) is list:
+            custom_message_type = message["payload"][0]
+            if custom_message_type == "LOG":
+                loglevel = message["payload"][1]
+                payload = message["payload"][2]
+                logger.log(loglevel, payload)
+            return
+        raise NotImplementedError("Unexpected message type")
     elif message["type"] == "error":
-        print(f"[ERROR] {message['stack']}")
+        logger.error(message["stack"])
 
 
 async def _attach_frida(processes):
@@ -38,10 +50,11 @@ async def _attach_frida(processes):
 
         if args.stdin is not None:
             process.stdin.write(args.stdin)
-
-        print(
-            f"{C_GREEN}[+] Frida attached to {C_ORANGE}{number_hooked}{C_GREEN} function calls ({C_ORANGE}{module_name_hooked}{C_GREEN}) on {C_ORANGE}{process.name()} ({process.pid}) {C_GREEN}... {C_END}")
-
+        #
+        # print(
+        #     f"{C_GREEN}[+] Frida attached to {C_ORANGE}{number_hooked}{C_GREEN} function calls ({C_ORANGE}{module_name_hooked}{C_GREEN}) on {C_ORANGE}{process.name()} ({process.pid}) {C_GREEN}... {C_END}")
+        logger.info(
+            f"Frida attached to {number_hooked} function calls ({module_name_hooked}) on {process.name()} ({process.pid}) ...")
         if args.exec:
             stdout, stderr = process.communicate()
             print(f"stdout: {stdout}")
@@ -65,7 +78,8 @@ async def run():
             await helpers.keep_script_running(processes)
     except asyncio.CancelledError:
         cancel_context.set()
-        print(f"{C_GREEN}[+] Stopping event aggregator...{C_END}")
+        logger.info(f"Stopping event aggregator.")
+        # print(f"{C_GREEN}[+] Stopping event aggregator...{C_END}")
 
 
 if __name__ == "__main__":
@@ -78,4 +92,5 @@ if __name__ == "__main__":
     try:
         asyncio.run(run())
     except KeyboardInterrupt:
-        print("[!] Received CTRL-C, exiting event aggregator.")
+        logger.info(f"Received CTRL-C, exiting event aggregator.")
+        # print("[!] Received CTRL-C, exiting event aggregator.")

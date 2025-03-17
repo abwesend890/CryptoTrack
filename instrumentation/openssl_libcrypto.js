@@ -709,6 +709,7 @@ const intercept_helpers = {
 // }
 
 const intercept_todo_but_no_test_case = {
+    // functions found here are likely not tested, but as they may be used at some point we leave them here.
     RSA_get0_key: {
         onEnter: function (args) {
             _add_meta_information(this)

@@ -12,24 +12,26 @@ import utils.argparser as argparse
 import utils.helpers as helpers
 import utils.process as process_utils
 from instrumentation.eva_strace import CancellationContext, attach_strace
-from utils.helpers import C_GREEN, C_END, C_ORANGE
 from utils.trace_builder import TraceBuilder
 
 
-# Define a message handler to process log messages
-def _on_message(message, data):
+def _on_message_logging(message):
+    custom_message_type = message["payload"][0]
+    if custom_message_type == "LOG":
+        loglevel = message["payload"][1]
+        payload = message["payload"][2]
+        logger.log(loglevel, payload)
+
+
+# Entry point for messages received by the javascript api
+def _on_message(message: dict | list, data) -> None:
     if message["type"] == "send":
         logger.trace(f"received message of type {type(message["payload"])}")
         if type(message["payload"]) is dict:
             trace_builder.write_trace(message["payload"])
-            return
+            return None
         if type(message["payload"]) is list:
-            custom_message_type = message["payload"][0]
-            if custom_message_type == "LOG":
-                loglevel = message["payload"][1]
-                payload = message["payload"][2]
-                logger.log(loglevel, payload)
-            return
+            return _on_message_logging(message)
         raise NotImplementedError("Unexpected message type")
     elif message["type"] == "error":
         logger.error(message["stack"])
@@ -50,9 +52,7 @@ async def _attach_frida(processes):
 
         if args.stdin is not None:
             process.stdin.write(args.stdin)
-        #
-        # print(
-        #     f"{C_GREEN}[+] Frida attached to {C_ORANGE}{number_hooked}{C_GREEN} function calls ({C_ORANGE}{module_name_hooked}{C_GREEN}) on {C_ORANGE}{process.name()} ({process.pid}) {C_GREEN}... {C_END}")
+
         logger.info(
             f"Frida attached to {number_hooked} function calls ({module_name_hooked}) on {process.name()} ({process.pid}) ...")
         if args.exec:
@@ -93,4 +93,3 @@ if __name__ == "__main__":
         asyncio.run(run())
     except KeyboardInterrupt:
         logger.info(f"Received CTRL-C, exiting event aggregator.")
-        # print("[!] Received CTRL-C, exiting event aggregator.")

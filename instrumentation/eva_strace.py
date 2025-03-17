@@ -124,7 +124,7 @@ def __parse_recvfrom(line):
 
     file_descriptor_socket = int(match.group(1))
     file_descriptors[file_descriptor_socket] = "recvfrom"
-    logger.debug(f"Found relevant file descriptor number: {file_descriptor_socket}", )
+    logger.debug(f"Found relevant file descriptor number for network communication: {file_descriptor_socket}", )
     return dict(functionName="recvfrom", src_fd=file_descriptor_socket)
 
 

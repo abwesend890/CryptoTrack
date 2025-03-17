@@ -720,6 +720,29 @@ const intercept_todo_but_no_test_case = {
             console.log(this.meta.functionNameOnEnter)
         }
     },
+    EVP_KDF_derive: {
+        // int EVP_KDF_derive(EVP_KDF_CTX *ctx, unsigned char *key, size_t keylen, const OSSL_PARAM params[]);
+        onEnter: function (args) {
+            this.evp_kdf_ctx = args[0]
+            this.key_ptr = args[1]
+            this.keylen = args[2].toInt32()
+        },
+        onLeave: function (retval) {
+
+        }
+    },
+    EC_KEY_generate_key: {
+        onEnter: function (args) {
+            _add_meta_information(this)
+            if (this.meta.skip_internal_call) return
+            console.log(this.meta.functionNameOnEnter)
+
+            this.ec_key_ptr = args[0]
+        },
+        onLeave: function (retval) {
+            if (this.meta.skip_internal_call) return
+        }
+    }
 }
 
 // intercept object, holding an object for each function to be hooked
@@ -830,6 +853,98 @@ const intercept = {
             }
             result.retval = retval
             send(result)
+        }
+    },
+    EVP_CIPHER_CTX_ctrl: {
+        onEnter: function (args) {
+            // int EVP_CIPHER_CTX_ctrl(EVP_CIPHER_CTX *ctx, int cmd, int p1, void *p2);
+            // EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_AEAD_GET_TAG, taglen, tag)
+            _add_meta_information(this)
+            if (this.meta.skip_internal_call) return
+
+            this.evp_cipher_ctx_ptr = args[0]
+            this.cmd = args[1].toInt32()
+
+
+            // if (this.cmd !== 0x10) {
+            //     // for not we only try to see the TAG retrieved
+            //     return
+            // }
+
+            this.p1 = args[2].toInt32()
+            this.p2_ptr = args[3]
+
+            this.p2value = intercept_helpers.readMemoryAsHexStringFromPtr(this.p2_ptr, this.p1)
+
+            const cmd_mapping = {
+                0x0: ["EVP_CTRL_INIT"],
+                0x1: ["EVP_CTRL_SET_KEY_LENGTH"],
+                0x2: ["EVP_CTRL_GET_RC2_KEY_BITS"],
+                0x3: ["EVP_CTRL_SET_RC2_KEY_BITS"],
+                0x4: ["EVP_CTRL_GET_RC5_ROUNDS"],
+                0x5: ["EVP_CTRL_SET_RC5_ROUNDS"],
+                0x6: ["EVP_CTRL_RAND_KEY"],
+                0x7: ["EVP_CTRL_PBE_PRF_NID"],
+                0x8: ["EVP_CTRL_COPY"],
+                0x9: ["EVP_CTRL_AEAD_SET_IVLEN", "EVP_CTRL_GCM_SET_IVLEN", "EVP_CTRL_CCM_SET_IVLEN"],
+                0x10: ["EVP_CTRL_AEAD_GET_TAG", "EVP_CTRL_GCM_GET_TAG", "EVP_CTRL_CCM_GET_TAG"],
+                0x11: ["EVP_CTRL_AEAD_SET_TAG", "EVP_CTRL_GCM_SET_TAG", "EVP_CTRL_CCM_SET_TAG"],
+                0x12: ["EVP_CTRL_AEAD_SET_IV_FIXED", "EVP_CTRL_GCM_SET_IV_FIXED", "EVP_CTRL_CCM_SET_IV_FIXED"],
+                0x13: ["EVP_CTRL_GCM_IV_GEN"],
+                0x14: ["EVP_CTRL_CCM_SET_L"],
+                0x15: ["EVP_CTRL_CCM_SET_MSGLEN"],
+                0x16: ["EVP_CTRL_AEAD_TLS1_AAD"],
+                0x17: ["EVP_CTRL_AEAD_SET_MAC_KEY"],
+                0x18: ["EVP_CTRL_GCM_SET_IV_INV"],
+                0x19: ["EVP_CTRL_TLS1_1_MULTIBLOCK_AAD"],
+                0x1a: ["EVP_CTRL_TLS1_1_MULTIBLOCK_ENCRYPT"],
+                0x1b: ["EVP_CTRL_TLS1_1_MULTIBLOCK_DECRYPT"],
+                0x1c: ["EVP_CTRL_TLS1_1_MULTIBLOCK_MAX_BUFSIZE"],
+                0x1d: ["EVP_CTRL_SSL3_MASTER_SECRET"],
+                0x1e: ["EVP_CTRL_SET_SBOX"],
+                0x1f: ["EVP_CTRL_SBOX_USED"],
+                0x20: ["EVP_CTRL_KEY_MESH"],
+                0x21: ["EVP_CTRL_BLOCK_PADDING_MODE"],
+                0x22: ["EVP_CTRL_SET_PIPELINE_OUTPUT_BUFS"],
+                0x23: ["EVP_CTRL_SET_PIPELINE_INPUT_BUFS"],
+                0x24: ["EVP_CTRL_SET_PIPELINE_INPUT_LENS"],
+                0x25: ["EVP_CTRL_GET_IVLEN"],
+                0x27: ["EVP_CTRL_SET_SPEED"],
+                0x28: ["EVP_CTRL_PROCESS_UNPROTECTED"],
+                0x29: ["EVP_CTRL_GET_WRAP_CIPHER"],
+                0x2A: ["EVP_CTRL_TLSTREE"]
+            }
+            this.cmd_human_readable = cmd_mapping[this.cmd].join(" | ")
+
+            const result = {
+                backtrace: this.meta.backtrace,
+                functionName: this.meta.functionNameOnEnter,
+                evp_rand_ctx_ptr: this.evp_cipher_ctx_ptr,
+                cmd: this.cmd_human_readable,
+                p1: this.p1,
+                p2value: this.p2value,
+            }
+            send(result)
+        },
+        onLeave: function (retval) {
+            if (this.cmd !== 0x10) {
+                // for not we only try to see the TAG retrieved
+                return
+            }
+
+            this.p2value = intercept_helpers.readMemoryAsHexStringFromPtr(this.p2_ptr, this.p1)
+
+            const result = {
+                backtrace: this.meta.backtrace,
+                functionName: this.meta.functionNameOnLeave,
+                evp_rand_ctx_ptr: this.evp_cipher_ctx_ptr,
+                cmd: this.cmd_human_readable,
+                p1: this.p1,
+                p2value: this.p2value,
+            }
+            result.retval = retval
+            send(result)
+
         }
     },
     EVP_RAND_generate: {
@@ -943,29 +1058,6 @@ const intercept = {
     // EVP_PKEY_Q_keygen: {},
     // EVP_PKEY_keygen_init: {},
     // EVP_PKEY_keygen: {},
-    EVP_KDF_derive: {
-        // int EVP_KDF_derive(EVP_KDF_CTX *ctx, unsigned char *key, size_t keylen, const OSSL_PARAM params[]);
-        onEnter: function (args) {
-            this.evp_kdf_ctx = args[0]
-            this.key_ptr = args[1]
-            this.keylen = args[2].toInt32()
-        },
-        onLeave: function (retval) {
-
-        }
-    },
-    EC_KEY_generate_key: {
-        onEnter: function (args) {
-            _add_meta_information(this)
-            if (this.meta.skip_internal_call) return
-            console.log(this.meta.functionNameOnEnter)
-
-            this.ec_key_ptr = args[0]
-        },
-        onLeave: function (retval) {
-            if (this.meta.skip_internal_call) return
-        }
-    }
 
 
 }

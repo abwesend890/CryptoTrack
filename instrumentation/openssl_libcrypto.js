@@ -1046,6 +1046,49 @@ const intercept = {
         onEnter: intercept_helpers.handleOnEnter_EVP_DigestFinal,
         onLeave: intercept_helpers.handleOnLeave_EVP_DigestFinal
     },
+    EVP_PKEY_decrypt: {
+        // int EVP_PKEY_decrypt(EVP_PKEY_CTX *ctx, unsigned char *out, size_t *outlen, const unsigned char *in, size_t inlen);
+        onEnter: function (args) {
+            _add_meta_information(this)
+            if (this.meta.skip_internal_call) return
+
+            this.evp_pkey_ctx_ptr = args[0]
+            this.out_ptr = args[1]
+            this.outlen_ptr = args[2]
+            this.in_ptr = args[3]
+            this.inlen = args[4].toInt32()
+
+
+            this.invalue = intercept_helpers.readMemoryAsHexStringFromPtr(this.in_ptr, this.inlen)
+
+
+            const result = {
+                backtrace: this.meta.backtrace,
+                functionName: this.meta.functionNameOnEnter,
+                pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
+                invalue: this.invalue,
+            }
+
+            send(result)
+
+        },
+        onLeave: function (retval) {
+            if (this.meta.skip_internal_call) return
+
+            this.outlen = Memory.readUInt(this.outlen_ptr)
+            this.outvalue = intercept_helpers.readMemoryAsHexStringFromPtr(this.out_ptr, this.outlen)
+
+            const result = {
+                backtrace: this.meta.backtrace,
+                functionName: this.meta.functionNameOnLeave,
+                pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
+                invalue: this.invalue,
+                outvalue: this.outvalue
+            }
+
+            result.retval = retval
+        }
+    },
     // EVP_PKEY_keygen: {},
     // EVP_PKEY_generate: {},
     // EVP_PKEY_CTX_new_from_name: {},

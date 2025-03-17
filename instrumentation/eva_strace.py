@@ -298,7 +298,7 @@ async def _spawn_strace_process(process_name: psutil.Process, pid: str, builder:
         stderr_thread.start()
         stdout_thread.start()
 
-        logger.info(f"strace attached to {pid} ({process_name})")
+        logger.info(f"strace attached to PID {pid} ({process_name})")
         # print(f"{C_GREEN}[+] strace attached to {C_ORANGE}{pid} ({process_name}) {C_END}")
         # wait for threads
         await asyncio.gather(

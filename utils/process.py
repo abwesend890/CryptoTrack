@@ -1,5 +1,6 @@
 import subprocess
 from typing import List
+from loguru import logger
 
 import psutil
 import frida
@@ -56,7 +57,7 @@ def _attach_process(device, pid):
 def _get_frida_session_by_name_or_pid(device, args):
     process_identifier = args.process_name if args.pid is None else args.pid
     pid_list = retrieve_process_id(process_identifier)
-    print(f"Attaching to processes: {pid_list}")
+    logger.info(f"Attaching to processes: {pid_list}")
     return [_attach_process(device, pid) for pid in pid_list]
 
 

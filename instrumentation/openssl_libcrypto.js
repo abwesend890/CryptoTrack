@@ -79,7 +79,7 @@ function _get_function_name(context, suffix) {
 
 function _get_encrypt_decrypt_human_readable_from_flag(flag, self) {
     if (flag !== 1 && flag !== 0 && flag !== -1) {
-        send(["LOG", "WARNING", `Unexpected encrypt_flag received: ${flag} in function ${self.meta.functionName}`])
+        send(["LOG", "WARNING", `Unexpected encrypt_flag (enc) received: ${flag} in function ${self.meta.functionName}`])
         // console.log(`[WARN] Unexpected encrypt_flag received: ${flag}`)
     }
     if (flag === -1) return "unchanged"

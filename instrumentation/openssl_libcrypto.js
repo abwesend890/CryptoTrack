@@ -743,10 +743,54 @@ const intercept_todo_but_no_test_case = {
         onLeave: function (retval) {
             if (this.meta.skip_internal_call) return
         }
-    }
+    },
+    EVP_PKEY_decrypt: {
+        // int EVP_PKEY_decrypt(EVP_PKEY_CTX *ctx, unsigned char *out, size_t *outlen, const unsigned char *in, size_t inlen);
+        onEnter: function (args) {
+            _add_meta_information(this)
+            if (this.meta.skip_internal_call) return
+
+            this.evp_pkey_ctx_ptr = args[0]
+            this.out_ptr = args[1]
+            this.outlen_ptr = args[2]
+            this.in_ptr = args[3]
+            this.inlen = args[4].toInt32()
+
+
+            this.invalue = intercept_helpers.readMemoryAsHexStringFromPtr(this.in_ptr, this.inlen)
+
+
+            const result = {
+                backtrace: this.meta.backtrace,
+                functionName: this.meta.functionNameOnEnter,
+                pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
+                invalue: this.invalue,
+            }
+
+            send(result)
+
+        },
+        onLeave: function (retval) {
+            if (this.meta.skip_internal_call) return
+
+            this.outlen = Memory.readUInt(this.outlen_ptr)
+            this.outvalue = intercept_helpers.readMemoryAsHexStringFromPtr(this.out_ptr, this.outlen)
+
+            const result = {
+                backtrace: this.meta.backtrace,
+                functionName: this.meta.functionNameOnLeave,
+                pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
+                invalue: this.invalue,
+                outvalue: this.outvalue
+            }
+
+            result.retval = retval
+        }
+    },
 }
 
-// intercept object, holding an object for each function to be hooked
+// intercept object, keys hold a dict with an onEnter and onLeave function;
+// these are automatically attempted to be hooked
 const intercept = {
     __default_intercept: {
         onEnter: function (args) {
@@ -1047,27 +1091,35 @@ const intercept = {
         onEnter: intercept_helpers.handleOnEnter_EVP_DigestFinal,
         onLeave: intercept_helpers.handleOnLeave_EVP_DigestFinal
     },
-    EVP_PKEY_decrypt: {
-        // int EVP_PKEY_decrypt(EVP_PKEY_CTX *ctx, unsigned char *out, size_t *outlen, const unsigned char *in, size_t inlen);
+    EVP_PKEY_derive: {
+        // int EVP_PKEY_derive(EVP_PKEY_CTX *ctx, unsigned char *key, size_t *keylen);
         onEnter: function (args) {
             _add_meta_information(this)
             if (this.meta.skip_internal_call) return
 
+
             this.evp_pkey_ctx_ptr = args[0]
-            this.out_ptr = args[1]
-            this.outlen_ptr = args[2]
-            this.in_ptr = args[3]
-            this.inlen = args[4].toInt32()
+            this.key_ptr = args[1]
+            this.keylen_ptr = args[2]
+            this.keylen = Memory.readUInt(this.keylen_ptr)
 
+            //      according to the doc
+            // EVP_PKEY_derive() derives a shared secret using ctx.  If key is NULL then the maximum
+            // size of the output buffer is written to the keylen parameter. If key is not NULL then
+            // before the call the keylen parameter should contain the length of the key buffer, if
+            // the call is successful the shared secret is written to key and the amount of data
+            // written to keylen.
+            //      thus we skip if there is a null pointer in the key buffer as this only writes the keylen value
 
-            this.invalue = intercept_helpers.readMemoryAsHexStringFromPtr(this.in_ptr, this.inlen)
-
+            // if (this.key_ptr.isNull()) {
+            //     send(["LOG", "DEBUG", `key ptr is 0 ${this.key_ptr} ${this.meta.functionNameOnEnter}`])
+            //     return
+            // }
 
             const result = {
                 backtrace: this.meta.backtrace,
                 functionName: this.meta.functionNameOnEnter,
                 pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
-                invalue: this.invalue,
             }
 
             send(result)
@@ -1076,20 +1128,26 @@ const intercept = {
         onLeave: function (retval) {
             if (this.meta.skip_internal_call) return
 
-            this.outlen = Memory.readUInt(this.outlen_ptr)
-            this.outvalue = intercept_helpers.readMemoryAsHexStringFromPtr(this.out_ptr, this.outlen)
+            // send(["LOG", "DEBUG", `in ${this.meta.functionNameOnLeave}, key ptr is ${this.key_ptr}`])
+
+            // if (this.key_ptr.isNull()) {
+            //     send(["LOG", "DEBUG", `key ptr is 0 ${this.key_ptr} ${this.meta.functionNameOnLeave}`])
+            //     return
+            // }
+
+            this.keyvalue = intercept_helpers.readMemoryAsHexStringFromPtr(this.key_ptr, this.keylen)
 
             const result = {
                 backtrace: this.meta.backtrace,
                 functionName: this.meta.functionNameOnLeave,
                 pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
-                invalue: this.invalue,
-                outvalue: this.outvalue
+                keyvalue: this.keyvalue,
             }
-
             result.retval = retval
+            send(result)
         }
-    },
+    }
+
     // EVP_PKEY_keygen: {},
     // EVP_PKEY_generate: {},
     // EVP_PKEY_CTX_new_from_name: {},

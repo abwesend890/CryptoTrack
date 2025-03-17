@@ -1147,8 +1147,41 @@ const intercept = {
             result.retval = retval
             send(result)
         }
-    }
+    },
+    EVP_KDF_derive: {
+        // int EVP_KDF_derive(EVP_KDF_CTX *ctx, unsigned char *key, size_t keylen, const OSSL_PARAM params[]);
+        onEnter: function (args) {
+            _add_meta_information(this)
+            if (this.meta.skip_internal_call) return
 
+            this.evp_kdf_ctx_ptr = args[0]
+            this.key_ptr = args[1]
+            this.keylen = args[2].toUInt32()
+
+            const result = {
+                backtrace: this.meta.backtrace,
+                functionName: this.meta.functionNameOnEnter,
+                evp_kdf_ctx_ptr: this.evp_kdf_ctx_ptr,
+            }
+
+            send(result)
+
+        },
+        onLeave: function (retval) {
+            if (this.meta.skip_internal_call) return
+
+            this.keyvalue = intercept_helpers.readMemoryAsHexStringFromPtr(this.key_ptr, this.keylen)
+
+            const result = {
+                backtrace: this.meta.backtrace,
+                functionName: this.meta.functionNameOnLeave,
+                evp_kdf_ctx_ptr: this.evp_kdf_ctx_ptr,
+                keyvalue: this.keyvalue,
+            }
+            result.retval = retval
+            send(result)
+        }
+    },
     // EVP_PKEY_keygen: {},
     // EVP_PKEY_generate: {},
     // EVP_PKEY_CTX_new_from_name: {},
@@ -1157,7 +1190,6 @@ const intercept = {
     // EVP_PKEY_CTX_set_group_name: {},
     // EVP_PKEY_paramgen: {},
     // EVP_PKEY_set1_encoded_public_key: {},
-    // EVP_KDF_derive: {},
     // EVP_EC_gen: {},
     // EVP_EC_gen: {},
     // EVP_PKEY_Q_keygen: {},

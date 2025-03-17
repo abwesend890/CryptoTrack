@@ -927,6 +927,8 @@ const intercept = {
             send(result)
         },
         onLeave: function (retval) {
+            if (this.meta.skip_internal_call) return
+
             if (this.cmd !== 0x10) {
                 // for not we only try to see the TAG retrieved
                 return

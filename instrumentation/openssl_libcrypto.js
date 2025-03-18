@@ -1392,6 +1392,51 @@ const intercept = {
         onEnter: intercept_helpers.handleOnEnter_EVP_PKEY_generate,
         onLeave: intercept_helpers.handleOnLeave_EVP_PKEY_generate
     },
+    EVP_DigestSignInit_ex: {
+        // int EVP_DigestSignInit_ex(EVP_MD_CTX *ctx, EVP_PKEY_CTX **pctx,
+        //                           const char *mdname, OSSL_LIB_CTX *libctx,
+        //                           const char *props, EVP_PKEY *pkey,
+        //                           const OSSL_PARAM params[]);
+        onEnter: function (args) {
+            _add_meta_information(this)
+            if (this.meta.skip_internal_call) return
+
+            this.evp_md_ctx_ptr = args[0]
+            this.evp_pkey_ctx_ptr_ptr = args[1]
+            this.md_name = Memory.readUtf8String(args[2])
+            // this.libctx_ptr = args[3]
+            // this.propos_ptr = args[4]
+            // this.propos = Memory.readUtf8String(this.propos_ptr)
+            this.evp_pkey_ptr = args[5]
+
+            // send(["LOG", "DEBUG", JSON.stringify(this)])
+
+            const result = {
+                backtrace: this.meta.backtrace,
+                functionName: this.meta.functionNameOnEnter,
+                kdf_ctx_ptr: this.evp_kdf_ctx_ptr,
+                md_ctx_ptr: this.evp_md_ctx_ptr,
+                pkey_ctx_ptr_ptr: this.evp_pkey_ctx_ptr_ptr,
+                md_name: this.md_name
+            }
+
+            send(result)
+        },
+        onLeave: function (retval) {
+            if (this.meta.skip_internal_call) return
+
+            const result = {
+                backtrace: this.meta.backtrace,
+                functionName: this.meta.functionNameOnLeave,
+                kdf_ctx_ptr: this.evp_kdf_ctx_ptr,
+                md_ctx_ptr: this.evp_md_ctx_ptr,
+                pkey_ctx_ptr_ptr: this.evp_pkey_ctx_ptr_ptr,
+                md_name: this.md_name
+            }
+            result.retval = retval
+            send(result)
+        }
+    }
 
 
 }

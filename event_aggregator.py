@@ -54,7 +54,7 @@ async def _attach_frida(processes):
             process.stdin.write(args.stdin)
 
         logger.debug(
-            f"Frida attached to {number_hooked} function calls ({module_name_hooked}) on {process.name()} ({process.pid}) ...")
+            f"frida attached to {number_hooked} function calls ({module_name_hooked}) on {process.name()} ({process.pid}) ...")
         if args.exec:
             stdout, stderr = process.communicate()
             print(f"stdout: {stdout}")

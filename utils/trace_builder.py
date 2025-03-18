@@ -3,6 +3,7 @@ import os
 import threading
 import typing
 from argparse import Namespace
+from loguru import logger
 import time
 from datetime import datetime
 
@@ -24,6 +25,7 @@ class TraceBuilder:
         if not os.path.exists("out"):
             os.mkdir("out")
         log_file_name = f"out/{timestamp}_{process_reference}_ea_trace.log"
+        logger.info(f"logging event trace to {os.getcwd()}/{log_file_name}")
         return open(log_file_name, "w")
 
     def _get_constant_argument(self, payload, arg_name):

@@ -103,6 +103,7 @@ function _add_meta_information(obj) {
     obj.meta.functionName = _get_function_name(obj.context)
     obj.meta.functionNameOnEnter = obj.meta.functionName + functionNameSuffix.onEnter
     obj.meta.functionNameOnLeave = obj.meta.functionName + functionNameSuffix.onLeave
+    send(["LOG", "TRACE", JSON.stringify(obj)])
 }
 
 
@@ -185,6 +186,73 @@ const libcrypto_functions = {
         Module.findExportByName("libcrypto.so.3", 'EVP_MD_get_size'),
         'int', // Return type: BIGNUM
         ['pointer'] // Argument type: pointer (const EC_KEY*)
+    ),
+    EVP_PKEY_CTX_get_keygen_info: new NativeFunction(
+        // int EVP_PKEY_CTX_get_keygen_info(EVP_PKEY_CTX *ctx, int idx);
+        Module.findExportByName("libcrypto.so.3", 'EVP_PKEY_CTX_get_keygen_info'),
+        'int', //
+        ['pointer', 'int']
+    ),
+    EVP_PKEY_get_id: new NativeFunction(
+        //  int EVP_PKEY_get_id(const EVP_PKEY *pkey);
+        Module.findExportByName("libcrypto.so.3", 'EVP_PKEY_get_id'),
+        'int', //
+        ['pointer']
+    ),
+    EVP_PKEY_get1_EC_KEY: new NativeFunction(
+        // EC_KEY *EVP_PKEY_get1_EC_KEY(EVP_PKEY *pkey);
+        Module.findExportByName("libcrypto.so.3", 'EVP_PKEY_get1_EC_KEY'),
+        'pointer', //
+        ['pointer']
+    ),
+    EC_KEY_get0_public_key: new NativeFunction(
+        // const EC_POINT *EC_KEY_get0_public_key(const EC_KEY *key);
+        Module.findExportByName("libcrypto.so.3", 'EC_KEY_get0_public_key'),
+        'pointer', //
+        ['pointer']
+    ),
+    EC_KEY_get0_private_key: new NativeFunction(
+        // const BIGNUM *EC_KEY_get0_private_key(const EC_KEY *key);
+        Module.findExportByName("libcrypto.so.3", 'EC_KEY_get0_private_key'),
+        'pointer', //
+        ['pointer']
+    ),
+    EC_KEY_get0_group: new NativeFunction(
+        // const EC_GROUP *EC_KEY_get0_group(const EC_KEY *key);
+        Module.findExportByName("libcrypto.so.3", 'EC_KEY_get0_group'),
+        'pointer', //
+        ['pointer']
+    ),
+    EC_POINT_point2buf: new NativeFunction(
+        // size_t EC_POINT_point2buf(const EC_GROUP *group, const EC_POINT *point, point_conversion_form_t form,
+        //                   unsigned char **pbuf, BN_CTX *ctx);
+        Module.findExportByName("libcrypto.so.3", 'EC_POINT_point2buf'),
+        'int', //
+        ['pointer', 'pointer', 'int', 'pointer', 'pointer']
+    ),
+    EC_POINT_point2oct: new NativeFunction(
+        // size_t EC_POINT_point2oct(const EC_GROUP *group, const EC_POINT *p,
+        //                           point_conversion_form_t form,
+        //                           unsigned char *buf, size_t len, BN_CTX *ctx);
+        Module.findExportByName("libcrypto.so.3", 'EC_POINT_point2oct'),
+        'int', //
+        ['pointer', 'pointer', 'int', 'pointer', 'int', 'pointer']
+    ),
+    BN_CTX_new: new NativeFunction(
+        Module.findExportByName("libcrypto.so.3", "BN_CTX_new"),
+        "pointer",
+        []
+    ),
+    BN_CTX_free: new NativeFunction(
+        Module.findExportByName("libcrypto.so.3", "BN_CTX_free"),
+        "void",
+        ["pointer"]
+    ),
+    OBJ_nid2sn: new NativeFunction(
+        //  int EVP_PKEY_get_id(const EVP_PKEY *pkey);
+        Module.findExportByName("libcrypto.so.3", 'OBJ_nid2sn'),
+        'pointer', // return type
+        ['int'] // argument types
     ),
 }
 
@@ -555,6 +623,96 @@ const intercept_helpers = {
         }
         result.retval = retval
         send(result)
+    },
+    handleOnEnter_EVP_PKEY_generate: function (args) {
+        // int EVP_PKEY_generate(EVP_PKEY_CTX *ctx, EVP_PKEY **ppkey);
+        //   int EVP_PKEY_keygen(EVP_PKEY_CTX *ctx, EVP_PKEY **ppkey);
+
+        _add_meta_information(this)
+        if (this.meta.skip_internal_call) return
+
+        this.evp_pkey_ctx_ptr = args[0]
+        this.evp_pkey_ptr_ptr = args[1]
+
+        // the pointer within EVP_PKEY ** (evp_pkey_ptr) may not be initialized @onEnter
+
+        const result = {
+            backtrace: this.meta.backtrace,
+            functionName: this.meta.functionNameOnEnter,
+            pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
+            pkey_ptr_ptr: this.evp_pkey_ptr_ptr,
+        }
+        send(result)
+
+
+    },
+    handleOnLeave_EVP_PKEY_generate: function (retval) {
+        // send(["LOG", "DEBUG", `LEAVE EVP_PKEY_generate ${this.evp_pkey_ctx_ptr}, ${this.evp_pkey_ptr_ptr}`])
+        if (this.meta.skip_internal_call) return
+
+        let public_key_value = null
+
+        this.evp_pkey_ptr = Memory.readPointer(this.evp_pkey_ptr_ptr)
+
+        const nid = libcrypto_functions.EVP_PKEY_get_id(this.evp_pkey_ptr)
+        const sn_ptr = libcrypto_functions.OBJ_nid2sn(nid)
+        const sn = Memory.readUtf8String(sn_ptr);
+
+        if (sn !== "id-ecPublicKey" || nid !== 408) return send(["LOG", "ERROR", `EVP_PKEY not processing EC KEY but ${sn}  (${nid})`])
+
+        // get related pointers
+        const ec_key_ptr = libcrypto_functions.EVP_PKEY_get1_EC_KEY(this.evp_pkey_ptr)
+        // send(["LOG", "DEBUG", `pre EC_KEY_PTR LEAVE ${ec_key_ptr}`])
+        const ec_group_ptr = libcrypto_functions.EC_KEY_get0_group(ec_key_ptr)
+        const ec_point_ptr = libcrypto_functions.EC_KEY_get0_public_key(ec_key_ptr)
+        const bignum_ptr = libcrypto_functions.EC_KEY_get0_private_key(ec_key_ptr)
+        // send(["LOG", "DEBUG", `EC_point_ptr ${ec_point_ptr}`])
+        // send(["LOG", "DEBUG", `bignum_ptr ${bignum_ptr}`])
+        const bn_ptr = libcrypto_functions.BN_CTX_new()
+
+        if (!ec_point_ptr.isNull() && !bignum_ptr.isNull()) {
+            // for some reason in the first call happening in my example, ec_point_ptr and bignum_ptr is a null ptr;
+            // thus we skip the retrieval of information
+
+            // define related constants, TLS1.3. uses uncompressed points afaik
+            const POINT_CONVERSION_UNCOMPRESSED = 4
+
+            // get length of buffer to allocate for the result
+            // send(["LOG", "DEBUG", `pre EC_POINT ${ec_group_ptr}, ${ec_point_ptr}, ${POINT_CONVERSION_UNCOMPRESSED}, ${bn_ptr}`])
+            const ec_pk_length = libcrypto_functions.EC_POINT_point2oct(
+                ec_group_ptr, ec_point_ptr, POINT_CONVERSION_UNCOMPRESSED, ptr(0), 0, bn_ptr)
+
+            // allocate buffer, as JS runtime it will be freed automatically
+            const out_ptr = Memory.alloc(ec_pk_length)
+
+            // write result into buffer
+            libcrypto_functions.EC_POINT_point2oct(ec_group_ptr, ec_point_ptr, POINT_CONVERSION_UNCOMPRESSED, out_ptr, ec_pk_length, bn_ptr)
+
+            // free the space we allocated
+            libcrypto_functions.BN_CTX_free(bn_ptr)
+
+            // read the
+            public_key_value = intercept_helpers.readMemoryAsHexStringFromPtr(out_ptr, ec_pk_length)
+            // send(["LOG", "DEBUG", "HELLO ptr " + out_ptr])
+            // send(["LOG", "DEBUG", "HELLO val " + public_key_value])
+        }
+
+        // EC_KEY *ec = EVP_PKEY_get1_EC_KEY(pkey);
+        // const EC_POINT *public_key = EC_KEY_get0_public_key(ec);
+        // const BIGNUM *private_key = EC_KEY_get0_private_key(ec);
+
+        const result = {
+            backtrace: this.meta.backtrace,
+            functionName: this.meta.functionNameOnLeave,
+            pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
+            pkey_ptr: this.evp_pkey_ptr,
+            pkey_ptr_ptr: this.evp_pkey_ptr_ptr,
+            public_key_value: public_key_value,
+            pkey_sn_id: sn
+        }
+        result.retval = retval
+        send(result)
+
     }
 }
 
@@ -787,6 +945,41 @@ const intercept_todo_but_no_test_case = {
             result.retval = retval
         }
     },
+    EVP_MAC_init: {
+        // int EVP_MAC_init(EVP_MAC_CTX *ctx, const unsigned char *key, size_t keylen, const OSSL_PARAM params[]);
+        onEnter: function (args) {
+            _add_meta_information(this)
+            if (this.meta.skip_internal_call) return
+
+            this.evp_mac_ctx_ptr = args[0]
+            this.key_ptr = args[2]
+            this.keylen = args[3].toUInt32()
+
+            this.keyvalue = intercept_helpers.readMemoryAsHexStringFromPtr(this.key_ptr, this.keylen)
+
+            const result = {
+                backtrace: this.meta.backtrace,
+                functionName: this.meta.functionNameOnEnter,
+                mac_ctx_ptr: this.evp_mac_ctx_ptr,
+                keyvalue: this.keyvalue,
+            }
+            send(result)
+        },
+        onLeave: function (retval) {
+            if (this.meta.skip_internal_call) return
+
+            this.keyvalue = intercept_helpers.readMemoryAsHexStringFromPtr(this.key_ptr, this.keylen)
+
+            const result = {
+                backtrace: this.meta.backtrace,
+                functionName: this.meta.functionNameOnLeave,
+                mac_ctx_ptr: this.evp_mac_ctx_ptr,
+                keyvalue: this.keyvalue,
+            }
+            result.retval = retval
+            send(result)
+        }
+    }
 }
 
 // intercept object, keys hold a dict with an onEnter and onLeave function;
@@ -1160,7 +1353,7 @@ const intercept = {
             const result = {
                 backtrace: this.meta.backtrace,
                 functionName: this.meta.functionNameOnEnter,
-                evp_kdf_ctx_ptr: this.evp_kdf_ctx_ptr,
+                kdf_ctx_ptr: this.evp_kdf_ctx_ptr,
             }
 
             send(result)
@@ -1174,67 +1367,23 @@ const intercept = {
             const result = {
                 backtrace: this.meta.backtrace,
                 functionName: this.meta.functionNameOnLeave,
-                evp_kdf_ctx_ptr: this.evp_kdf_ctx_ptr,
+                kdf_ctx_ptr: this.evp_kdf_ctx_ptr,
                 keyvalue: this.keyvalue,
             }
             result.retval = retval
             send(result)
         }
     },
-    EVP_MAC_init: {
-        // int EVP_MAC_init(EVP_MAC_CTX *ctx, const unsigned char *key, size_t keylen, const OSSL_PARAM params[]);
-        onEnter: function (args) {
-            _add_meta_information(this)
-            if (this.meta.skip_internal_call) return
-
-            this.evp_mac_ctx_ptr = args[0]
-            this.key_ptr = args[2]
-            this.keylen = args[3].toUInt32()
-
-            this.keyvalue = intercept_helpers.readMemoryAsHexStringFromPtr(this.key_ptr, this.keylen)
-
-            const result = {
-                backtrace: this.meta.backtrace,
-                functionName: this.meta.functionNameOnEnter,
-                mac_ctx_ptr: this.evp_mac_ctx_ptr,
-                keyvalue: this.keyvalue,
-            }
-            send(result)
-        },
-        onLeave: function (retval) {
-            if (this.meta.skip_internal_call) return
-
-            this.keyvalue = intercept_helpers.readMemoryAsHexStringFromPtr(this.key_ptr, this.keylen)
-
-            const result = {
-                backtrace: this.meta.backtrace,
-                functionName: this.meta.functionNameOnLeave,
-                mac_ctx_ptr: this.evp_mac_ctx_ptr,
-                keyvalue: this.keyvalue,
-            }
-            result.retval = retval
-            send(result)
-        }
-    }
-
-    // int EVP_MAC_update(EVP_MAC_CTX *ctx, const unsigned char *data, size_t datalen);
-    // int EVP_MAC_final(EVP_MAC_CTX *ctx,
-    //                   unsigned char *out, size_t *outl, size_t outsize);
-
-
-    // EVP_PKEY_keygen: {},
-    // EVP_PKEY_generate: {},
-    // EVP_PKEY_CTX_new_from_name: {},
-    // EVP_PKEY_CTX_new_from_pkey: {},
-    // EVP_PKEY_paramgen_init: {},
-    // EVP_PKEY_CTX_set_group_name: {},
-    // EVP_PKEY_paramgen: {},
-    // EVP_PKEY_set1_encoded_public_key: {},
-    // EVP_EC_gen: {},
-    // EVP_EC_gen: {},
-    // EVP_PKEY_Q_keygen: {},
-    // EVP_PKEY_keygen_init: {},
-    // EVP_PKEY_keygen: {},
+    EVP_PKEY_generate: {
+        onEnter: intercept_helpers.handleOnEnter_EVP_PKEY_generate,
+        onLeave: intercept_helpers.handleOnLeave_EVP_PKEY_generate
+    },
+    EVP_PKEY_keygen: {
+        // int EVP_PKEY_generate(EVP_PKEY_CTX *ctx, EVP_PKEY **ppkey);
+        // keygen has equal signature to generate
+        onEnter: intercept_helpers.handleOnEnter_EVP_PKEY_generate,
+        onLeave: intercept_helpers.handleOnLeave_EVP_PKEY_generate
+    },
 
 
 }

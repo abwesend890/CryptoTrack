@@ -248,6 +248,11 @@ const libcrypto_functions = {
         "void",
         ["pointer"]
     ),
+    BN_bn2hex: new NativeFunction(
+        Module.findExportByName("libcrypto.so.3", "BN_bn2hex"),
+        "pointer", // return type
+        ["pointer"] // arg types
+    ),
     OBJ_nid2sn: new NativeFunction(
         //  int EVP_PKEY_get_id(const EVP_PKEY *pkey);
         Module.findExportByName("libcrypto.so.3", 'OBJ_nid2sn'),
@@ -650,7 +655,11 @@ const intercept_helpers = {
         // send(["LOG", "DEBUG", `LEAVE EVP_PKEY_generate ${this.evp_pkey_ctx_ptr}, ${this.evp_pkey_ptr_ptr}`])
         if (this.meta.skip_internal_call) return
 
+
+        // for some reason in the first call happening in my example, ec_point_ptr and bignum_ptr is a null ptr;
+        // thus we allow to skip the retrieval of information
         let public_key_value = null
+        let private_key_value = null
 
         this.evp_pkey_ptr = Memory.readPointer(this.evp_pkey_ptr_ptr)
 
@@ -662,39 +671,37 @@ const intercept_helpers = {
 
         // get related pointers
         const ec_key_ptr = libcrypto_functions.EVP_PKEY_get1_EC_KEY(this.evp_pkey_ptr)
-        // send(["LOG", "DEBUG", `pre EC_KEY_PTR LEAVE ${ec_key_ptr}`])
         const ec_group_ptr = libcrypto_functions.EC_KEY_get0_group(ec_key_ptr)
         const ec_point_ptr = libcrypto_functions.EC_KEY_get0_public_key(ec_key_ptr)
-        const bignum_ptr = libcrypto_functions.EC_KEY_get0_private_key(ec_key_ptr)
-        // send(["LOG", "DEBUG", `EC_point_ptr ${ec_point_ptr}`])
-        // send(["LOG", "DEBUG", `bignum_ptr ${bignum_ptr}`])
-        const bn_ptr = libcrypto_functions.BN_CTX_new()
+        const bignum_private_key_ptr = libcrypto_functions.EC_KEY_get0_private_key(ec_key_ptr)
 
-        if (!ec_point_ptr.isNull() && !bignum_ptr.isNull()) {
+
+        if (!ec_point_ptr.isNull() && !bignum_private_key_ptr.isNull()) {
             // for some reason in the first call happening in my example, ec_point_ptr and bignum_ptr is a null ptr;
-            // thus we skip the retrieval of information
+            // thus we allow to skip the retrieval of information
 
             // define related constants, TLS1.3. uses uncompressed points afaik
             const POINT_CONVERSION_UNCOMPRESSED = 4
 
+            // bn pointer required for later call
+            const bn_ptr = libcrypto_functions.BN_CTX_new()
+
             // get length of buffer to allocate for the result
-            // send(["LOG", "DEBUG", `pre EC_POINT ${ec_group_ptr}, ${ec_point_ptr}, ${POINT_CONVERSION_UNCOMPRESSED}, ${bn_ptr}`])
             const ec_pk_length = libcrypto_functions.EC_POINT_point2oct(
                 ec_group_ptr, ec_point_ptr, POINT_CONVERSION_UNCOMPRESSED, ptr(0), 0, bn_ptr)
 
             // allocate buffer, as JS runtime it will be freed automatically
-            const out_ptr = Memory.alloc(ec_pk_length)
+            const pk_out_ptr = Memory.alloc(ec_pk_length)
 
             // write result into buffer
-            libcrypto_functions.EC_POINT_point2oct(ec_group_ptr, ec_point_ptr, POINT_CONVERSION_UNCOMPRESSED, out_ptr, ec_pk_length, bn_ptr)
+            libcrypto_functions.EC_POINT_point2oct(ec_group_ptr, ec_point_ptr, POINT_CONVERSION_UNCOMPRESSED, pk_out_ptr, ec_pk_length, bn_ptr)
 
             // free the space we allocated
             libcrypto_functions.BN_CTX_free(bn_ptr)
 
-            // read the
-            public_key_value = intercept_helpers.readMemoryAsHexStringFromPtr(out_ptr, ec_pk_length)
-            // send(["LOG", "DEBUG", "HELLO ptr " + out_ptr])
-            // send(["LOG", "DEBUG", "HELLO val " + public_key_value])
+            // read the public key
+            public_key_value = intercept_helpers.readMemoryAsHexStringFromPtr(pk_out_ptr, ec_pk_length)
+            private_key_value = Memory.readUtf8String(libcrypto_functions.BN_bn2hex(bignum_private_key_ptr))
         }
 
         // EC_KEY *ec = EVP_PKEY_get1_EC_KEY(pkey);
@@ -708,6 +715,7 @@ const intercept_helpers = {
             pkey_ptr: this.evp_pkey_ptr,
             pkey_ptr_ptr: this.evp_pkey_ptr_ptr,
             public_key_value: public_key_value,
+            private_key_value: private_key_value,
             pkey_sn_id: sn
         }
         result.retval = retval

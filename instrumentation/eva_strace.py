@@ -54,7 +54,7 @@ def __test_unfinished(line):
 
 
 def __test_resumed(line):
-    return re.fullmatch(r"(.*)<...\s+\w+\s+resumed>(.*)", line) is not None
+    return re.fullmatch(r"(.*)<\.\.\.\s+\w+\s+resumed>(.*)", line) is not None
 
 
 def __get_function_name_and_rest_from_unfinished(line):
@@ -298,7 +298,7 @@ async def _spawn_strace_process(process_name: psutil.Process, pid: str, builder:
         stderr_thread.start()
         stdout_thread.start()
 
-        logger.info(f"strace attached to PID {pid} ({process_name})")
+        logger.debug(f"strace attached to PID {pid} ({process_name})")
         # print(f"{C_GREEN}[+] strace attached to {C_ORANGE}{pid} ({process_name}) {C_END}")
         # wait for threads
         await asyncio.gather(
@@ -312,7 +312,7 @@ async def _spawn_strace_process(process_name: psutil.Process, pid: str, builder:
             process.stdout.close()
             process.wait()  # Wait for process to finish
 
-            logger.info(f"Exited strace for for {pid} with exitcode {process.returncode}")
+            logger.debug(f"Exited strace for for {pid} with exitcode {process.returncode}")
             # print(
             #     f"{C_GREEN}[+] Exited strace for for {C_ORANGE}{pid}{C_GREEN} with exitcode {C_ORANGE}{process.returncode}{C_END}")
         # if not strace_debug_log.closed:

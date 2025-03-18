@@ -39,7 +39,7 @@ unfinished_storage = dict()
 
 
 def __get_pid(line):
-    match = re.match(r"^\[pid (\d+)\](.*)$", line)
+    match = re.match(r"^\[pid\s+(\d+)\](.*)$", line)
     if match is None:
         raise Exception(f"error while parsing pid for line {line}")
     pid = int(match.group(1))
@@ -54,7 +54,7 @@ def __test_unfinished(line):
 
 
 def __test_resumed(line):
-    return re.fullmatch(r"(.*)<... \w+ resumed>(.*)", line) is not None
+    return re.fullmatch(r"(.*)<...\s+\w+\s+resumed>(.*)", line) is not None
 
 
 def __get_function_name_and_rest_from_unfinished(line):

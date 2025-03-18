@@ -281,7 +281,6 @@ const intercept_helpers = {
         if (this.meta.skip_internal_call) return
 
         intercept_helpers.EVP_CipherInit_update_key_iv_enc(this)
-
         const result = {
             backtrace: this.meta.backtrace,
             functionName: this.meta.functionNameOnLeave,
@@ -1182,6 +1181,47 @@ const intercept = {
             send(result)
         }
     },
+    EVP_MAC_init: {
+        // int EVP_MAC_init(EVP_MAC_CTX *ctx, const unsigned char *key, size_t keylen, const OSSL_PARAM params[]);
+        onEnter: function (args) {
+            _add_meta_information(this)
+            if (this.meta.skip_internal_call) return
+
+            this.evp_mac_ctx_ptr = args[0]
+            this.key_ptr = args[2]
+            this.keylen = args[3].toUInt32()
+
+            this.keyvalue = intercept_helpers.readMemoryAsHexStringFromPtr(this.key_ptr, this.keylen)
+
+            const result = {
+                backtrace: this.meta.backtrace,
+                functionName: this.meta.functionNameOnEnter,
+                mac_ctx_ptr: this.evp_mac_ctx_ptr,
+                keyvalue: this.keyvalue,
+            }
+            send(result)
+        },
+        onLeave: function (retval) {
+            if (this.meta.skip_internal_call) return
+
+            this.keyvalue = intercept_helpers.readMemoryAsHexStringFromPtr(this.key_ptr, this.keylen)
+
+            const result = {
+                backtrace: this.meta.backtrace,
+                functionName: this.meta.functionNameOnLeave,
+                mac_ctx_ptr: this.evp_mac_ctx_ptr,
+                keyvalue: this.keyvalue,
+            }
+            result.retval = retval
+            send(result)
+        }
+    }
+
+    // int EVP_MAC_update(EVP_MAC_CTX *ctx, const unsigned char *data, size_t datalen);
+    // int EVP_MAC_final(EVP_MAC_CTX *ctx,
+    //                   unsigned char *out, size_t *outl, size_t outsize);
+
+
     // EVP_PKEY_keygen: {},
     // EVP_PKEY_generate: {},
     // EVP_PKEY_CTX_new_from_name: {},

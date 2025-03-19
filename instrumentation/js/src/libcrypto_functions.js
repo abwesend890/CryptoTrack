@@ -29,11 +29,6 @@ module.exports = {
         'pointer', // Return type:
         ['pointer'] // Argument type: pointer (const EVP_CIPHER*)
     ),
-    EC_KEY_get0_private_key: new NativeFunction(
-        Module.findExportByName("libcrypto.so.3", 'EC_KEY_get0_private_key'),
-        'pointer', // Return type: BIGNUM
-        ['pointer'] // Argument type: pointer (const EC_KEY*)
-    ),
     // EVP_MD_CTX_get_size_ex: new NativeFunction(
     //     Module.findExportByName("libcrypto.so.3", 'EVP_MD_CTX_get_size_ex'),
     //     'int',

@@ -24,23 +24,23 @@ const function_store = {}
 let program_options = null
 let hooked_library = null
 
-rpc.exports.setprogramoptions = (args) => {
+rpc.exports.setProgramOptions = (args) => {
     // console.log(`Script injected with args ${JSON.stringify(args)}`)
     program_options = args
 }
 
-rpc.exports.enumerateModules = () => {
-    return Process.enumerateModules();
-};
-
-rpc.exports.getssllib = (library_file) => {
-    return Process.getModuleByName(library_file);
-};
-
-rpc.exports.getmodulefunctions = (library_file) => {
-    // for some reason the function name (getmodulefunctions) needs to be written together with small cases?
-    return _getModuleFunctions(library_file);
-};
+// rpc.exports.enumerateModules = () => {
+//     return Process.enumerateModules();
+// };
+//
+// rpc.exports.getssllib = (library_file) => {
+//     return Process.getModuleByName(library_file);
+// };
+//
+// rpc.exports.getmodulefunctions = (library_file) => {
+//     // for some reason the function name (getmodulefunctions) needs to be written together with small cases?
+//     return _getModuleFunctions(library_file);
+// };
 
 
 function _getModuleFunctions(library_file, by_address = false) {

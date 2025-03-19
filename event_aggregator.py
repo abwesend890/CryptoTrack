@@ -52,7 +52,7 @@ async def _attach_frida(processes):
         script.load()
         script.on("message", _on_message)
 
-        script.exports_sync.setprogramoptions(args.__dict__)
+        script.exports_sync.set_program_options(args.__dict__)
         number_hooked, module_name_hooked = script.exports_sync.hook_ssl_functions()
 
         if args.print_function_names:

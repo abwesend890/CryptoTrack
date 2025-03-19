@@ -1,3 +1,4 @@
+const logger = require("./logger")
 const libcrypto_constants = require("./libcrypto_constants")
 const libcrypto_functions = require("./libcrypto_functions")
 
@@ -7,7 +8,6 @@ const functionNameSuffix = {
     onEnter: "_onEnter",
     onLeave: "_onLeave"
 }
-
 
 // const SKIP_FUNCTIONS = ["EVP_CIPHER_free", "EVP_CIPHER_CTX_reset", "EVP_CIPHER_CTX_free", "EVP_MD_free",
 //     "EVP_RAND_CTX_free", "EVP_RAND_free", "EVP_PBE_cleanup", "EVP_ENCODE_CTX_free", "EVP_ENCODE_CTX_num",
@@ -166,6 +166,16 @@ const intercept_helpers = {
             return key_length
         }
 
+    },
+    getPrivateKeyFromPK: function (evp_pkey_ptr) {
+        const private_key_name_pointer = Memory.alloc(libcrypto_constants.core_names.OSSL_PKEY_PARAM_PRIV_KEY.length + 1); // Allocate memory, +1 for the null terminator
+        Memory.writeUtf8String(private_key_name_pointer, libcrypto_constants.core_names.OSSL_PKEY_PARAM_PRIV_KEY);
+        const bignum_ptr_ptr = Memory.alloc(Process.pointerSize)
+        libcrypto_functions.EVP_PKEY_get_bn_param(evp_pkey_ptr, private_key_name_pointer, bignum_ptr_ptr)
+
+        const bignum_ptr = Memory.readPointer(bignum_ptr_ptr)
+        if (bignum_ptr.isNull()) return null
+        return Memory.readUtf8String(libcrypto_functions.BN_bn2hex(bignum_ptr))
     },
     readMemoryAsStringFromPtr: function (key_ptr, key_length) {
         return String.fromCharCode(...new Uint8Array(Memory.readByteArray(key_ptr, key_length)))
@@ -534,21 +544,46 @@ const intercept_helpers = {
         const sn_ptr = libcrypto_functions.OBJ_nid2sn(nid)
         const sn = Memory.readUtf8String(sn_ptr);
 
-        if (sn !== "id-ecPublicKey" || nid !== 408) return send(["LOG", "ERROR", `EVP_PKEY not processing EC KEY but ${sn}  (${nid})`])
+        const private_key = intercept_helpers.getPrivateKeyFromPK(this.evp_pkey_ptr)
+        logger.debug(private_key)
 
 
-        // get related pointers
-        send(["LOG", "DEBUG", "NOW " + libcrypto_functions.EVP_PKEY_get_base_id(this.evp_pkey_ptr)])
-        const ec_key_ptr = libcrypto_functions.EVP_PKEY_get1_EC_KEY(this.evp_pkey_ptr)
+            /* Retrieve the public key as an octet string */
+            // if (EVP_PKEY_get_octet_string_param(evp_pkey, OSSL_PKEY_PARAM_PUB_KEY,
+            //                                       &pub_buf, &pub_buf_len) != 1) {
+            //     fprintf(stderr, "Failed to get public key parameter\n");
+            //     return;
+            // }
+            // /* Print public key in hex */
+            // printf("Public key (hex): ");
+            // for (size_t i = 0; i < pub_buf_len; i++) {
+            //     printf("%02X", pub_buf[i]);
+            // }
+            // printf("\n");
+
+        if (sn !== "id-ecPublicKey" || nid !== 408) return logger.error(`EVP_PKEY not processing EC KEY but ${sn}  (${nid})`)
+
+
+        const ec_key_ptr = libcrypto_functions.EVP_PKEY_get0_EC_KEY(this.evp_pkey_ptr)
+        // logger.debug("NOW")
+        // logger.debug("EC " + ec_key_ptr)
         const ec_group_ptr = libcrypto_functions.EC_KEY_get0_group(ec_key_ptr)
+        // logger.debug("GROUP: " + ec_group_ptr)
         const ec_point_ptr = libcrypto_functions.EC_KEY_get0_public_key(ec_key_ptr)
+        // logger.debug("EC POINT " + ec_point_ptr)
         const bignum_private_key_ptr = libcrypto_functions.EC_KEY_get0_private_key(ec_key_ptr)
+        // logger.debug("BIGNUM " + bignum_private_key_ptr)
 
-
-        let private_key_value = null
-        if (!bignum_private_key_ptr.isNull()) {
-            private_key_value = Memory.readUtf8String(libcrypto_functions.BN_bn2hex(bignum_private_key_ptr))
-        }
+        //
+        // let private_key_value = null
+        // if (!bignum_private_key_ptr.isNull()) {
+        //     private_key_value = Memory.readUtf8String(libcrypto_functions.BN_bn2hex(bignum_private_key_ptr))
+        // }
+        //
+        // logger.debug("COMPARISON")
+        // logger.debug(private_key)
+        // logger.debug(private_key_value)
+        // logger.debug("COMPARISON-END")
 
 
         let public_key_value = null
@@ -580,6 +615,7 @@ const intercept_helpers = {
 
         }
 
+
         const result = {
             backtrace: this.meta.backtrace,
             functionName: this.meta.functionNameOnLeave,
@@ -587,7 +623,7 @@ const intercept_helpers = {
             pkey_ptr: this.evp_pkey_ptr,
             pkey_ptr_ptr: this.evp_pkey_ptr_ptr,
             public_key_value: public_key_value,
-            private_key_value: private_key_value,
+            private_key_value: private_key,
             pkey_sn_id: sn
         }
         result.retval = retval
@@ -1281,7 +1317,6 @@ const intercept = {
             // this.propos = Memory.readUtf8String(this.propos_ptr)
             this.evp_pkey_ptr = args[5]
 
-            // send(["LOG", "DEBUG", JSON.stringify(this)])
 
             const result = {
                 backtrace: this.meta.backtrace,
@@ -1296,6 +1331,32 @@ const intercept = {
         },
         onLeave: function (retval) {
             if (this.meta.skip_internal_call) return
+
+            this.pkey_ctx_ptr = Memory.readPointer(this.evp_pkey_ctx_ptr_ptr)
+
+            // let test_ptr_len = Memory.alloc(Process.pointerSize)
+            // libcrypto_functions.EVP_PKEY_get_raw_public_key(this.evp_pkey_ptr, ptr(0), test_ptr_len)
+            // let tes_len = Memory.readUInt(test_ptr_len)
+            // logger.debug(`len ${tes_len}`)
+            // let test_ptr = Memory.alloc(tes_len)
+            // libcrypto_functions.EVP_PKEY_get_raw_public_key(this.evp_pkey_ptr, test_ptr, test_ptr_len)
+            // logger.debug(intercept_helpers.readMemoryAsHexStringFromPtr(test_ptr, test_ptr_len))
+            // logger.debug(JSON.stringify(this))
+            const nid = libcrypto_functions.EVP_PKEY_get_id(this.evp_pkey_ptr)
+            const sn_ptr = libcrypto_functions.OBJ_nid2sn(nid)
+            const sn = Memory.readUtf8String(sn_ptr);
+            logger.debug(sn)
+
+            if (sn !== "rsaEncryption" || nid !== 6) return logger.error(`EVP_PKEY not processing rsaEncryption but ${sn} (${nid})`)
+
+            // const RSA *EVP_PKEY_get0_RSA(const EVP_PKEY *pkey);
+
+
+            const ec_key_ptr = libcrypto_functions.EVP_PKEY_get1_RSA_KEY(this.evp_pkey_ptr)
+            const ec_group_ptr = libcrypto_functions.EC_KEY_get0_group(ec_key_ptr)
+            const ec_point_ptr = libcrypto_functions.EC_KEY_get0_public_key(ec_key_ptr)
+            const bignum_private_key_ptr = libcrypto_functions.EC_KEY_get0_private_key(ec_key_ptr)
+
 
             const result = {
                 backtrace: this.meta.backtrace,
@@ -1338,7 +1399,6 @@ rpc.exports.hookSslFunctions = () => {
         }
 
     }
-
 
     if (program_options.print_function_names) console.log(hooked_functions.sort().join("\n"))
 

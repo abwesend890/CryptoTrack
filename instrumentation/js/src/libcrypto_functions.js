@@ -51,8 +51,7 @@ module.exports = {
         ['pointer', 'pointer', 'int', 'pointer', 'pointer']
     ),
     EC_POINT_point2oct: new NativeFunction(
-        // size_t EC_POINT_point2oct(const EC_GROUP *group, const EC_POINT *p,
-        //                           point_conversion_form_t form,
+        // size_t EC_POINT_point2oct(const EC_GROUP *group, const EC_POINT *p, point_conversion_form_t form,
         //                           unsigned char *buf, size_t len, BN_CTX *ctx);
         Module.findExportByName("libcrypto.so.3", 'EC_POINT_point2oct'),
         'int', //
@@ -110,6 +109,12 @@ module.exports = {
         'pointer', //
         ['pointer']
     ),
+    EVP_PKEY_get0_EC_KEY: new NativeFunction(
+        // const EC_KEY *EVP_PKEY_get0_EC_KEY(const EVP_PKEY *pkey);
+        Module.findExportByName("libcrypto.so.3", 'EVP_PKEY_get0_EC_KEY'),
+        'pointer', //
+        ['pointer']
+    ),
     EVP_PKEY_get_base_id: new NativeFunction(
         // int EVP_PKEY_get_base_id(const EVP_PKEY *pkey);
         Module.findExportByName("libcrypto.so.3", 'EVP_PKEY_get_base_id'),
@@ -133,7 +138,31 @@ module.exports = {
         Module.findExportByName("libcrypto.so.3", 'OBJ_nid2sn'),
         'pointer', // return type
         ['int'] // argument types
-    )
+    ),
+    EVP_PKEY_get_raw_private_key: new NativeFunction(
+        // int (const EVP_PKEY *pkey, unsigned char *priv, size_t *len);
+        Module.findExportByName("libcrypto.so.3", 'EVP_PKEY_get_raw_private_key'),
+        'int', // return type
+        ['pointer', 'pointer', 'pointer'] // argument types
+    ),
+    EVP_PKEY_get_raw_public_key: new NativeFunction(
+        // int EVP_PKEY_get_raw_public_key(const EVP_PKEY *pkey, unsigned char *pub, size_t *len);
+        Module.findExportByName("libcrypto.so.3", 'EVP_PKEY_get_raw_public_key'),
+        'int', // return type
+        ['pointer', 'pointer', 'pointer'] // argument types
+    ),
+    EVP_PKEY_get0: new NativeFunction(
+        // void *EVP_PKEY_get0(const EVP_PKEY *pkey);
+        Module.findExportByName("libcrypto.so.3", 'EVP_PKEY_get0'),
+        'pointer', // return type
+        ['pointer'] // argument types
+    ),
+    EVP_PKEY_get_bn_param: new NativeFunction(
+        // int EVP_PKEY_get_bn_param(const EVP_PKEY *pkey, const char *key_name, BIGNUM **bn);
+        Module.findExportByName("libcrypto.so.3", 'EVP_PKEY_get_bn_param'),
+        'int', // return type
+        ['pointer', 'pointer', 'pointer'] // argument types
+    ),
 
 
 }

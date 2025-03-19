@@ -1240,7 +1240,7 @@ module.exports = {
         NID_aes_192_siv: 1199,
         NID_aes_256_siv: 1200,
     },
-    int_to_nid: module.exports.int_to_nid = {
+    int_to_nid: {
         0: "NID_undef",
         645: "NID_itu_t",
         404: "NID_ccitt",
@@ -2480,5 +2480,9 @@ module.exports = {
         1198: "NID_aes_128_siv",
         1199: "NID_aes_192_siv",
         1200: "NID_aes_256_siv",
+    },
+    core_names: {
+        OSSL_PKEY_PARAM_PRIV_KEY: "priv",
+        OSSL_PKEY_PARAM_PUB_KEY: "pub",
     }
 }

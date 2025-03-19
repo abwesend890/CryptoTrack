@@ -15,10 +15,10 @@ If we use sudo to execute python, the python path changes.
 This can by circumvented by using `sudo env PATH=$PATH`.
 That way the correct python interpreter is used when then pipenv shell is activated.
 
-## Packages
+## Webpack
 
-My system also required the following packets to be installed:
-TODO
+In order to be able to use multiple .js source files, we bundle all files together with javascript.
+Make sure to execute make in order to create the main instrumentation file if not yet present (instrumentation/js/bundled_instrumentation.js)
 
 # Further Notes on System Changes
 

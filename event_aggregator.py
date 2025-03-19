@@ -1,15 +1,16 @@
 #!/usr/bin/env python
 
 import asyncio
-import utils.logging_config  # noqa: F401
-from loguru import logger
+import os.path
 from typing import List
 
 import frida.core
 import psutil
+from loguru import logger
 
 import utils.argparser as argparse
 import utils.helpers as helpers
+import utils.logging_config  # noqa: F401
 import utils.process as process_utils
 from instrumentation.eva_strace import CancellationContext, attach_strace
 from utils.trace_builder import TraceBuilder
@@ -38,11 +39,18 @@ def _on_message(message: dict | list, data) -> None:
 
 
 async def _attach_frida(processes):
+    path = "instrumentation/js/bundled_instrumentation.js"
+    if not os.path.exists(path):
+        logger.error(f"File {os.getcwd()}/{path} not found.")
+        logger.error("Make sure create the instrumentation file using webpack. Try using make for a fast setup.")
+        exit(1)
+    with open(path, "r") as file:
+        script_code = file.read()
+
     for device, process, session in processes:
-        with open("instrumentation/openssl_libcrypto.js", "r") as file:
-            script = session.create_script(file.read())
-            script.load()
-            script.on("message", _on_message)
+        script = session.create_script(script_code)
+        script.load()
+        script.on("message", _on_message)
 
         script.exports_sync.setprogramoptions(args.__dict__)
         number_hooked, module_name_hooked = script.exports_sync.hook_ssl_functions()

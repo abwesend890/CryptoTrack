@@ -1,3 +1,7 @@
+const libcrypto_constants = require("./libcrypto_constants")
+const libcrypto_functions = require("./libcrypto_functions")
+
+// console.log(libcrypto_functions.EVP_CIPHER_CTX_get_iv_length(null))
 // This area hold configuration variables helping to restrict functions being hooked
 const functionNameSuffix = {
     onEnter: "_onEnter",
@@ -129,137 +133,6 @@ function _shouldSkip(fn) {
 
 }
 
-// libcrypto native function definitions
-const libcrypto_functions = {
-    EVP_CIPHER_CTX_get_iv_length: new NativeFunction(
-        Module.findExportByName("libcrypto.so.3", 'EVP_CIPHER_CTX_get_iv_length'),
-        'int', // Return type: int (key length in bytes)
-        ['pointer'] // Argument type: pointer (const EVP_CIPHER*)
-    ),
-    EVP_CIPHER_get_iv_length: new NativeFunction(
-        Module.findExportByName("libcrypto.so.3", 'EVP_CIPHER_get_iv_length'),
-        'int', // Return type: int (key length in bytes)
-        ['pointer'] // Argument type: pointer (const EVP_CIPHER*)
-    ),
-    EVP_CIPHER_CTX_get0_cipher: new NativeFunction(
-        Module.findExportByName("libcrypto.so.3", 'EVP_CIPHER_CTX_get0_cipher'),
-        'pointer', // Return type: int (key length in bytes)
-        ['pointer'] // Argument type: pointer (const EVP_CIPHER_CTX*)
-    ),
-    EVP_CIPHER_CTX_key_length: new NativeFunction(
-        Module.findExportByName("libcrypto.so.3", 'EVP_CIPHER_CTX_get_key_length'),
-        'int', // Return type: int (key length in bytes)
-        ['pointer'] // Argument type: pointer (const EVP_CIPHER_CTX*)
-    ),
-    EVP_CIPHER_key_length: new NativeFunction(
-        Module.findExportByName("libcrypto.so.3", 'EVP_CIPHER_get_key_length'),
-        'int', // Return type: int (key length in bytes)
-        ['pointer'] // Argument type: pointer (const EVP_CIPHER_CTX*)
-    ),
-    EVP_CIPHER_get0_description: new NativeFunction(
-        Module.findExportByName("libcrypto.so.3", 'EVP_CIPHER_get0_description'),
-        'pointer', // Return type:
-        ['pointer'] // Argument type: pointer (const EVP_CIPHER*)
-    ),
-    EC_KEY_get0_private_key: new NativeFunction(
-        Module.findExportByName("libcrypto.so.3", 'EC_KEY_get0_private_key'),
-        'pointer', // Return type: BIGNUM
-        ['pointer'] // Argument type: pointer (const EC_KEY*)
-    ),
-    // EVP_MD_CTX_get_size_ex: new NativeFunction(
-    //     Module.findExportByName("libcrypto.so.3", 'EVP_MD_CTX_get_size_ex'),
-    //     'int',
-    //     ['pointer']
-    // )
-    // EVP_MD_CTX_get_params: new NativeFunction(
-    //     // int EVP_MD_CTX_get_params(EVP_MD_CTX *ctx, OSSL_PARAM params[]);
-    //     Module.findExportByName("libcrypto.so.3", 'EVP_MD_CTX_get_params'),
-    //     'int',
-    //     ['pointer', 'pointer'] //
-    // )
-    EVP_MD_CTX_get0_md: new NativeFunction(
-        Module.findExportByName("libcrypto.so.3", 'EVP_MD_CTX_get0_md'),
-        'pointer', // Return type
-        ['pointer'] // Argument type: pointer
-    ),
-    EVP_MD_get_size: new NativeFunction(
-        Module.findExportByName("libcrypto.so.3", 'EVP_MD_get_size'),
-        'int', // Return type: BIGNUM
-        ['pointer'] // Argument type: pointer (const EC_KEY*)
-    ),
-    EVP_PKEY_CTX_get_keygen_info: new NativeFunction(
-        // int EVP_PKEY_CTX_get_keygen_info(EVP_PKEY_CTX *ctx, int idx);
-        Module.findExportByName("libcrypto.so.3", 'EVP_PKEY_CTX_get_keygen_info'),
-        'int', //
-        ['pointer', 'int']
-    ),
-    EVP_PKEY_get_id: new NativeFunction(
-        //  int EVP_PKEY_get_id(const EVP_PKEY *pkey);
-        Module.findExportByName("libcrypto.so.3", 'EVP_PKEY_get_id'),
-        'int', //
-        ['pointer']
-    ),
-    EVP_PKEY_get1_EC_KEY: new NativeFunction(
-        // EC_KEY *EVP_PKEY_get1_EC_KEY(EVP_PKEY *pkey);
-        Module.findExportByName("libcrypto.so.3", 'EVP_PKEY_get1_EC_KEY'),
-        'pointer', //
-        ['pointer']
-    ),
-    EC_KEY_get0_public_key: new NativeFunction(
-        // const EC_POINT *EC_KEY_get0_public_key(const EC_KEY *key);
-        Module.findExportByName("libcrypto.so.3", 'EC_KEY_get0_public_key'),
-        'pointer', //
-        ['pointer']
-    ),
-    EC_KEY_get0_private_key: new NativeFunction(
-        // const BIGNUM *EC_KEY_get0_private_key(const EC_KEY *key);
-        Module.findExportByName("libcrypto.so.3", 'EC_KEY_get0_private_key'),
-        'pointer', //
-        ['pointer']
-    ),
-    EC_KEY_get0_group: new NativeFunction(
-        // const EC_GROUP *EC_KEY_get0_group(const EC_KEY *key);
-        Module.findExportByName("libcrypto.so.3", 'EC_KEY_get0_group'),
-        'pointer', //
-        ['pointer']
-    ),
-    EC_POINT_point2buf: new NativeFunction(
-        // size_t EC_POINT_point2buf(const EC_GROUP *group, const EC_POINT *point, point_conversion_form_t form,
-        //                   unsigned char **pbuf, BN_CTX *ctx);
-        Module.findExportByName("libcrypto.so.3", 'EC_POINT_point2buf'),
-        'int', //
-        ['pointer', 'pointer', 'int', 'pointer', 'pointer']
-    ),
-    EC_POINT_point2oct: new NativeFunction(
-        // size_t EC_POINT_point2oct(const EC_GROUP *group, const EC_POINT *p,
-        //                           point_conversion_form_t form,
-        //                           unsigned char *buf, size_t len, BN_CTX *ctx);
-        Module.findExportByName("libcrypto.so.3", 'EC_POINT_point2oct'),
-        'int', //
-        ['pointer', 'pointer', 'int', 'pointer', 'int', 'pointer']
-    ),
-    BN_CTX_new: new NativeFunction(
-        Module.findExportByName("libcrypto.so.3", "BN_CTX_new"),
-        "pointer",
-        []
-    ),
-    BN_CTX_free: new NativeFunction(
-        Module.findExportByName("libcrypto.so.3", "BN_CTX_free"),
-        "void",
-        ["pointer"]
-    ),
-    BN_bn2hex: new NativeFunction(
-        Module.findExportByName("libcrypto.so.3", "BN_bn2hex"),
-        "pointer", // return type
-        ["pointer"] // arg types
-    ),
-    OBJ_nid2sn: new NativeFunction(
-        //  int EVP_PKEY_get_id(const EVP_PKEY *pkey);
-        Module.findExportByName("libcrypto.so.3", 'OBJ_nid2sn'),
-        'pointer', // return type
-        ['int'] // argument types
-    ),
-}
 
 // const general helper functions to be used by the interceptors
 const intercept_helpers = {
@@ -655,12 +528,6 @@ const intercept_helpers = {
         // send(["LOG", "DEBUG", `LEAVE EVP_PKEY_generate ${this.evp_pkey_ctx_ptr}, ${this.evp_pkey_ptr_ptr}`])
         if (this.meta.skip_internal_call) return
 
-
-        // for some reason in the first call happening in my example, ec_point_ptr and bignum_ptr is a null ptr;
-        // thus we allow to skip the retrieval of information
-        let public_key_value = null
-        let private_key_value = null
-
         this.evp_pkey_ptr = Memory.readPointer(this.evp_pkey_ptr_ptr)
 
         const nid = libcrypto_functions.EVP_PKEY_get_id(this.evp_pkey_ptr)
@@ -669,21 +536,30 @@ const intercept_helpers = {
 
         if (sn !== "id-ecPublicKey" || nid !== 408) return send(["LOG", "ERROR", `EVP_PKEY not processing EC KEY but ${sn}  (${nid})`])
 
+
         // get related pointers
+        send(["LOG", "DEBUG", "NOW " + libcrypto_functions.EVP_PKEY_get_base_id(this.evp_pkey_ptr)])
         const ec_key_ptr = libcrypto_functions.EVP_PKEY_get1_EC_KEY(this.evp_pkey_ptr)
         const ec_group_ptr = libcrypto_functions.EC_KEY_get0_group(ec_key_ptr)
         const ec_point_ptr = libcrypto_functions.EC_KEY_get0_public_key(ec_key_ptr)
         const bignum_private_key_ptr = libcrypto_functions.EC_KEY_get0_private_key(ec_key_ptr)
 
 
-        if (!ec_point_ptr.isNull() && !bignum_private_key_ptr.isNull()) {
+        let private_key_value = null
+        if (!bignum_private_key_ptr.isNull()) {
+            private_key_value = Memory.readUtf8String(libcrypto_functions.BN_bn2hex(bignum_private_key_ptr))
+        }
+
+
+        let public_key_value = null
+        if (!ec_point_ptr.isNull()) {
             // for some reason in the first call happening in my example, ec_point_ptr and bignum_ptr is a null ptr;
             // thus we allow to skip the retrieval of information
 
             // define related constants, TLS1.3. uses uncompressed points afaik
             const POINT_CONVERSION_UNCOMPRESSED = 4
 
-            // bn pointer required for later call
+            // bn pointer required for EC_POINT_point2oct
             const bn_ptr = libcrypto_functions.BN_CTX_new()
 
             // get length of buffer to allocate for the result
@@ -701,12 +577,8 @@ const intercept_helpers = {
 
             // read the public key
             public_key_value = intercept_helpers.readMemoryAsHexStringFromPtr(pk_out_ptr, ec_pk_length)
-            private_key_value = Memory.readUtf8String(libcrypto_functions.BN_bn2hex(bignum_private_key_ptr))
-        }
 
-        // EC_KEY *ec = EVP_PKEY_get1_EC_KEY(pkey);
-        // const EC_POINT *public_key = EC_KEY_get0_public_key(ec);
-        // const BIGNUM *private_key = EC_KEY_get0_private_key(ec);
+        }
 
         const result = {
             backtrace: this.meta.backtrace,

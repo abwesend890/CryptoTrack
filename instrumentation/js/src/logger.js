@@ -10,5 +10,8 @@ module.exports = {
     },
     debug: function (msg) {
         this._log("DEBUG", msg)
+    },
+    error: function (msg) {
+        this._log("ERROR", msg)
     }
 }

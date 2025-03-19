@@ -1346,6 +1346,8 @@ const intercept = {
             const sn_ptr = libcrypto_functions.OBJ_nid2sn(nid)
             const sn = Memory.readUtf8String(sn_ptr);
             logger.debug(sn)
+            logger.error("not implemented, exiting this hook")
+            return
 
             if (sn !== "rsaEncryption" || nid !== 6) return logger.error(`EVP_PKEY not processing rsaEncryption but ${sn} (${nid})`)
 

@@ -3,6 +3,7 @@ default:
 
 install:
 	pipenv install
+	npm install
 
 shell:
 	pipenv shell

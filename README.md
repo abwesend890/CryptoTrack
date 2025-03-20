@@ -17,7 +17,8 @@ That way the correct python interpreter is used when then pipenv shell is activa
 
 ## Webpack
 
-In order to be able to use multiple .js source files, we bundle all files together with javascript.
+In order to be able to use multiple .js source files, we bundle all files together with webpack.
+That's also why we have a node_modules, package.json, and webpack.config.js
 Make sure to execute make in order to create the main instrumentation file if not yet present (instrumentation/js/bundled_instrumentation.js)
 
 # Further Notes on System Changes

@@ -163,6 +163,14 @@ module.exports = {
         'int', // return type
         ['pointer', 'pointer', 'pointer'] // argument types
     ),
+    EVP_PKEY_get_octet_string_param: new NativeFunction(
+        // int EVP_PKEY_get_octet_string_param(const EVP_PKEY *pkey, const char *key_name,
+        //                                     unsigned char *buf, size_t max_buf_sz,
+        //                                     size_t *out_len);
+        Module.findExportByName("libcrypto.so.3", 'EVP_PKEY_get_octet_string_param'),
+        'int', // return type
+        ['pointer', 'pointer', 'pointer', 'int', 'pointer'] // argument types
+    ),
 
 
 }

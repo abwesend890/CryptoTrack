@@ -1,50 +1,55 @@
-# Root Priviledges
-
-- Either one needs to start the frida server with root privileges or the event aggregator itself.
-- For strace to work correctly, root priviledges are also required.
 
 # Requirements
+make sure to have `pipenv` and `npm` installed
 
-## Pipenv
+## root privileges
 
-Shell can be activated by using `pipenv shell`
+- Either one needs to start the frida server with root privileges or the event aggregator itself.
+- For strace to work correctly, root privileges are also required.
+
+## pipenv
+
+The python virtual environment can be installed with `make install`
+Afterward, the virtual environment on the shell can be activated by using `pipenv shell`.
 
 ### sudo with pipenv
-
-If we use sudo to execute python, the python path changes.
+If we use `sudo` to execute python, the python path changes. Thus, we also loose the virtual environment.
 This can by circumvented by using `sudo env PATH=$PATH`.
-That way the correct python interpreter is used when then pipenv shell is activated.
+That way the correct python interpreter is kept when then `pipenv shell` was used.
 
-## Webpack
+## node modules
+Once `make install` is executed, next to the python environment, `npm` will install `webpack` to the development dependencies.
 
-In order to be able to use multiple .js source files, we bundle all files together with webpack.
-That's also why we have a node_modules, package.json, and webpack.config.js
-Make sure to execute make in order to create the main instrumentation file if not yet present (instrumentation/js/bundled_instrumentation.js)
+### webpack
 
-# Further Notes on System Changes
+In order to be able to use multiple `.js` source files, we bundle all files together with `webpack`.
+That's also why we have a `node_modules`, `package.json`, and `webpack.config.js`
+Make sure to execute `make build` in order to create the main instrumentation file if not yet present `(instrumentation/js/bundled_instrumentation.js)`
 
-The frida docs states that one should change
+## ptrace scope
+This tool makes use of **frida**. The frida docs states that one should change
 
-kernel.yama.ptrace_scope to 0
+`kernel.yama.ptrace_scope` to `0`
 
-The current value can be seen with sysctl kernel.yama.ptrace_scope
-In my case the default is 1.
+The current value can be seen with `sysctl kernel.yama.ptrace_scope`
+
+In my case the default is `1`.
 
 This can be done by:
-sudo sysctl kernel.yama.ptrace_scope=0
+`sudo sysctl kernel.yama.ptrace_scope=0`
 
 Afterwards, one may change this setting back to 1
-sudo sysctl kernel.yama.ptrace_scope=1
+`sudo sysctl kernel.yama.ptrace_scope=1`
 
-# Configuring Log Level
+# Log Level configuration
 
-The log level can be configured using the environment variable LOG_LEVEL. By default, it is set to "INFO". The following
+The log level can be configured using the environment variable `LOG_LEVEL`. By default, it is set to `INFO`. The following
 log levels are available:
 
-- TRACE
-- DEBUG
-- INFO (default)
-- WARNING
+- `TRACE`
+- `DEBUG`
+- `INFO` (default)
+- `WARNING`
 
 [//]: # (- between info and warning)
 

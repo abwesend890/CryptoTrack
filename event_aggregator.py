@@ -65,8 +65,8 @@ async def _attach_frida(processes):
             f"frida attached to {number_hooked} function calls ({module_name_hooked}) on {process.name()} ({process.pid}) ...")
         if args.exec:
             stdout, stderr = process.communicate()
-            print(f"stdout: {stdout}")
-            print(f"stderr: {stderr}")
+            logger.debug(f"stdout: {stdout}")
+            logger.debug(f"stderr: {stderr}")
 
 
 async def run():

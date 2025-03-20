@@ -2,3 +2,4 @@ out/
 node_modules/
 instrumentation/js/bundled_instrumentation.js
 .idea/
+*.pyc

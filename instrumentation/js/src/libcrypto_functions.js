@@ -127,7 +127,18 @@ module.exports = {
     "int", //
     ["pointer"],
   ),
-
+  EVP_MD_CTX_get_pkey_ctx: new NativeFunction(
+    // EVP_PKEY_CTX *EVP_MD_CTX_get_pkey_ctx(const EVP_MD_CTX *ctx);
+    Module.findExportByName("libcrypto.so.3", "EVP_MD_CTX_get_pkey_ctx"),
+    "pointer", // return type
+    ["pointer"], // argument types
+  ),
+  EVP_PKEY_CTX_get0_pkey: new NativeFunction(
+    // EVP_PKEY *EVP_PKEY_CTX_get0_pkey(EVP_PKEY_CTX *ctx);
+    Module.findExportByName("libcrypto.so.3", "EVP_PKEY_CTX_get0_pkey"),
+    "pointer", // return type
+    ["pointer"], // argument types
+  ),
   EVP_PKEY_type: new NativeFunction(
     // int EVP_PKEY_type(int type);
     Module.findExportByName("libcrypto.so.3", "EVP_PKEY_type"),

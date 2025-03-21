@@ -17,24 +17,28 @@ class TraceBuilder:
     def __del__(self):
         self._file_descriptor.close()
 
-    def _get_trace_file_descriptor(self) -> typing.TextIO:
-        # reference_name_in_log
+    def _get_filename(self):
+        if self._args.outfile is not None:
+            return self._args.outfile
+
         process_reference = self._args.pid if self._args.pid is not None else self._args.process_name
         timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
-        # create output directory
+
+        return f"{timestamp}_{process_reference}_ea_trace"
+
+    def _get_trace_file_descriptor(self) -> typing.TextIO:
         if not os.path.exists("out"):
             os.mkdir("out")
-        log_file_name = f"out/{timestamp}_{process_reference}_ea_trace.log"
-        logger.info(f"logging event trace to {os.getcwd()}/{log_file_name}")
-        return open(log_file_name, "w")
+
+        log_file = f"out/{self._get_filename()}.log"
+        logger.info(f"logging event trace to {os.getcwd()}/{log_file}")
+        return open(log_file, "w")
 
     def _get_constant_argument(self, payload, arg_name):
         value = payload.get(arg_name)
         if value is None:
             return None
-        result = dict(type="constant", value=value)
-        if self._args.add_argument_description:
-            result["argument_description"] = arg_name
+        result = dict(name=arg_name, type="constant", value=value)
         return result
 
     def _build_trace(self, payload):

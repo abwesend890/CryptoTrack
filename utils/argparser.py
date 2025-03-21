@@ -62,6 +62,12 @@ def do_parse_args():
         help="The input to be passed a spawned process.",
     )
 
+    parser.add_argument(
+        "--outfile",
+        type=str,
+        help="Filename to write to in the ./out/ directory.",
+    )
+
     # Library name argument
     parser.add_argument(
         "--lib",

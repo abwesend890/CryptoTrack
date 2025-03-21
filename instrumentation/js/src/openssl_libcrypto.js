@@ -1588,8 +1588,10 @@ const intercept = {
 
       const result = {
         backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnLeave,
+        functionName: this.meta.functionNameOnEnter,
         md_ctx_ptr: this.evp_md_ctx_ptr,
+        sig_ptr: this.sig_ptr,
+        tbs_ptr: this.tbs_ptr,
       };
       send(result);
     },
@@ -1612,11 +1614,23 @@ const intercept = {
         this.sn,
       );
 
-      // todo: get sig and tbs
+      const tbs_data = intercept_helpers.readMemoryAsHexStringFromPtr(
+        this.tbs_ptr,
+        Number(this.tbslen),
+      );
+
+      const sig_len = Memory.readUInt(this.siglen_ptr);
+      const sig_data = intercept_helpers.readMemoryAsHexStringFromPtr(
+        this.sig_ptr,
+        sig_len,
+      );
+
       const result = {
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         md_ctx_ptr: this.evp_md_ctx_ptr,
+        tbs_data,
+        sig_data,
         public_key,
         private_key,
       };

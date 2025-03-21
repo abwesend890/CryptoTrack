@@ -413,7 +413,7 @@ const intercept_helpers = {
 
     // retrieve iv info
     obj.hexStringIV = null;
-    if (!obj.key_ptr.isNull()) {
+    if (!obj.iv_ptr.isNull()) {
       const iv_length = intercept_helpers.getIVLength(
         obj.evp_cipher_ctx_ptr,
         obj.evp_cipher_ptr,

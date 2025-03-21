@@ -127,6 +127,31 @@ module.exports = {
     "int", //
     ["pointer"],
   ),
+  PEM_write_PUBKEY: new NativeFunction(
+    // int PEM_write_PUBKEY(FILE *fp, EVP_PKEY *x);
+    Module.findExportByName("libcrypto.so.3", "PEM_write_PUBKEY"),
+    "int", // return type
+    ["pointer", "pointer"], // argument types
+  ),
+  PEM_write_PrivateKey_ex: new NativeFunction(
+    // int PEM_write_PrivateKey_ex(FILE *fp, EVP_PKEY *x, const EVP_CIPHER *enc,
+    //                             unsigned char *kstr, int klen,
+    //                             pem_password_cb *cb, void *u,
+    //                             OSSL_LIB_CTX *libctx, const char *propq);
+    Module.findExportByName("libcrypto.so.3", "PEM_write_PrivateKey_ex"),
+    "int", // return type
+    [
+      "pointer",
+      "pointer",
+      "pointer",
+      "pointer",
+      "int",
+      "pointer",
+      "pointer",
+      "pointer",
+      "pointer",
+    ], // argument types
+  ),
   EVP_MD_CTX_get_pkey_ctx: new NativeFunction(
     // EVP_PKEY_CTX *EVP_MD_CTX_get_pkey_ctx(const EVP_MD_CTX *ctx);
     Module.findExportByName("libcrypto.so.3", "EVP_MD_CTX_get_pkey_ctx"),

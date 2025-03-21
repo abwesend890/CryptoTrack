@@ -1098,9 +1098,6 @@ const intercept = {
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
         cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
-        // iv: this.hexStringIV,
-        // key: this.hexStringKey,
-        // enc_readable: this.enc_readable,
       };
       send(result);
     },

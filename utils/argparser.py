@@ -95,11 +95,11 @@ def do_parse_args():
         help="do not skip, but log events which are triggered from within the provided library file",
     )
 
-    parser.add_argument(
-        "--add-argument-description",
-        action="store_true",
-        help="This additional value may confuse the SPECMON parser, thus it needs to be manually enabled"
-    )
+    # parser.add_argument(
+    #     "--add-argument-description",
+    #     action="store_true",
+    #     help="This additional value may confuse the SPECMON parser, thus it needs to be manually enabled"
+    # )
 
     parser.add_argument(
         "--skip-strace-logging",

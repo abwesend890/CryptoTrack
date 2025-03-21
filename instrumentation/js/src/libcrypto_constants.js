@@ -2484,5 +2484,12 @@ module.exports = {
   core_names: {
     OSSL_PKEY_PARAM_PRIV_KEY: "priv",
     OSSL_PKEY_PARAM_PUB_KEY: "pub",
+    OSSL_PKEY_PARAM_RSA_N: "n",
+    OSSL_PKEY_PARAM_RSA_E: "e",
+    OSSL_PKEY_PARAM_RSA_D: "d",
+    OSSL_PKEY_PARAM_BITS: "bits",
+    OSSL_PKEY_PARAM_RSA_FACTOR1: "rsa-factor1",
+    OSSL_PKEY_PARAM_RSA_FACTOR2: "rsa-factor2",
+    OSSL_PKEY_PARAM_RSA_FACTOR3: "rsa-factor3",
   },
 };

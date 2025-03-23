@@ -36,8 +36,8 @@ class TraceBuilder:
 
     def _get_constant_argument(self, payload, arg_name):
         value = payload.get(arg_name)
-        if value is None:
-            return None
+        # if value is None:
+        #     return None
         result = dict(name=arg_name, type="constant", value=value)
         return result
 
@@ -54,7 +54,7 @@ class TraceBuilder:
         # format function return value
         retval_value = self._get_constant_argument(payload, "retval")
         retval = dict(name="pair", type="function")
-        if retval_value is not None:
+        if retval_value.get("retval") is not None:
             retval["args"] = [retval_value]
 
         # format event

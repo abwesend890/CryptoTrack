@@ -1392,6 +1392,35 @@ const intercept = {
       send(result);
     },
   },
+  EVP_MD_CTX_copy_ex: {
+    // int EVP_MD_CTX_copy_ex(EVP_MD_CTX *out, const EVP_MD_CTX *in);
+    onEnter: function (args) {
+      _add_meta_information(this);
+      if (this.meta.skip_internal_call) return;
+      this.evp_md_ctx_ptr_out = args[0];
+      this.evp_md_ctx_ptr_in = args[1];
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        md_ctx_ptr_out: this.evp_md_ctx_ptr_out,
+        md_ctx_ptr_in: this.evp_md_ctx_ptr_in,
+      };
+
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        md_ctx_ptr_out: this.evp_md_ctx_ptr_out,
+        md_ctx_ptr_in: this.evp_md_ctx_ptr_in,
+      };
+      result.retval = retval;
+      send(result);
+    },
+  },
   EVP_DigestInit_ex2: {
     // int EVP_DigestInit_ex2(EVP_MD_CTX *ctx, const EVP_MD *type, const OSSL_PARAM params[]);
     onEnter: intercept_helpers.handleOnEnter_EVP_DigestInit,

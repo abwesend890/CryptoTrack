@@ -205,12 +205,10 @@ const intercept_helpers = {
     const bignum_ptr_p = Memory.readPointer(bignum_ptr_ptr_p);
     const bignum_ptr_q = Memory.readPointer(bignum_ptr_ptr_q);
 
-    const rsa_private_key_part_p = Memory.readUtf8String(
-      libcrypto_functions.BN_bn2hex(bignum_ptr_p),
-    );
-    const rsa_private_key_part_q = Memory.readUtf8String(
-      libcrypto_functions.BN_bn2hex(bignum_ptr_q),
-    );
+    const rsa_private_key_part_p =
+      "0x" + Memory.readUtf8String(libcrypto_functions.BN_bn2hex(bignum_ptr_p));
+    const rsa_private_key_part_q =
+      "0x" + Memory.readUtf8String(libcrypto_functions.BN_bn2hex(bignum_ptr_q));
 
     return {
       rsa_private_key_part_q,
@@ -234,7 +232,9 @@ const intercept_helpers = {
 
     const bignum_ptr = Memory.readPointer(bignum_ptr_ptr);
     if (bignum_ptr.isNull()) return null;
-    return Memory.readUtf8String(libcrypto_functions.BN_bn2hex(bignum_ptr));
+    return (
+      "0x" + Memory.readUtf8String(libcrypto_functions.BN_bn2hex(bignum_ptr))
+    );
   },
   getPrivateKeyFromPKEY: function (evp_pkey_ptr, sn) {
     if (sn === "id-ecPublicKey") {
@@ -288,15 +288,12 @@ const intercept_helpers = {
     const bignum_ptr_d = Memory.readPointer(bignum_ptr_ptr_d);
     const int_bits = Memory.readUInt(int_ptr_bits);
 
-    const rsa_public_key_part_n = Memory.readUtf8String(
-      libcrypto_functions.BN_bn2hex(bignum_ptr_n),
-    );
-    const rsa_public_key_part_d = Memory.readUtf8String(
-      libcrypto_functions.BN_bn2hex(bignum_ptr_d),
-    );
-    const rsa_public_key_part_e = Memory.readUtf8String(
-      libcrypto_functions.BN_bn2hex(bignum_ptr_e),
-    );
+    const rsa_public_key_part_n =
+      "0x" + Memory.readUtf8String(libcrypto_functions.BN_bn2hex(bignum_ptr_n));
+    const rsa_public_key_part_d =
+      "0x" + Memory.readUtf8String(libcrypto_functions.BN_bn2hex(bignum_ptr_d));
+    const rsa_public_key_part_e =
+      "0x" + Memory.readUtf8String(libcrypto_functions.BN_bn2hex(bignum_ptr_e));
 
     return {
       rsa_public_key_part_e,
@@ -364,8 +361,9 @@ const intercept_helpers = {
   },
   readMemoryAsHexStringFromPtr: function (ptr, length) {
     const bytes = new Uint8Array(Memory.readByteArray(ptr, length));
-    return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(
-      "",
+    return (
+      "0x" +
+      Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")
     );
   },
   getAlgorithmDescription: function (cipher_ctx_ptr) {

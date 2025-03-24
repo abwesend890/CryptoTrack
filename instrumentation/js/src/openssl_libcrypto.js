@@ -697,7 +697,7 @@ const intercept_helpers = {
     this.evp_md_ctx_ptr = args[0];
     this.md_char_ptr = args[1];
     this.s_ptr = args[2];
-    this.svalue = this.s_ptr.isNull() ? null : Memory.readUInt(this.s_ptr);
+    // this.svalue = this.s_ptr.isNull() ? null : Memory.readUInt(this.s_ptr);
 
     this.md_ptr = libcrypto_functions.EVP_MD_CTX_get0_md(this.evp_md_ctx_ptr);
     this.md_size = libcrypto_functions.EVP_MD_get_size(this.md_ptr);
@@ -712,7 +712,7 @@ const intercept_helpers = {
       evp_md_ctx_ptr: this.evp_md_ctx_ptr,
       mdvalue: this.mdvalue,
       mdsize: this.md_size,
-      svalue: this.svalue,
+      // svalue: this.svalue,
     };
     send(result);
   },
@@ -732,7 +732,7 @@ const intercept_helpers = {
       evp_md_ctx_ptr: this.evp_md_ctx_ptr,
       mdvalue: this.mdvalue,
       mdsize: this.md_size,
-      svalue: this.svalue,
+      // svalue: this.svalue,
     };
     result.retval = retval;
     send(result);

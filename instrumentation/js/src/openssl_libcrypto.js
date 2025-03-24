@@ -397,7 +397,7 @@ const intercept_helpers = {
   },
   EVP_CipherInit_update_key_iv_enc: function (obj) {
     // retrieve key info
-    obj.hexStringKey = null;
+    obj.hexStringKey = "";
     if (!obj.key_ptr.isNull()) {
       const key_length = intercept_helpers.getKeyLength(
         obj.evp_cipher_ctx_ptr,
@@ -410,7 +410,7 @@ const intercept_helpers = {
     }
 
     // retrieve iv info
-    obj.hexStringIV = null;
+    obj.hexStringIV = "";
     if (!obj.iv_ptr.isNull()) {
       const iv_length = intercept_helpers.getIVLength(
         obj.evp_cipher_ctx_ptr,

@@ -54,7 +54,7 @@ class TraceBuilder:
         # format function return value
         retval_value = self._get_constant_argument(payload, "retval")
         retval = dict(name="pair", type="function")
-        if retval_value.get("retval") is not None:
+        if retval_value.get("value") is not None:
             retval["args"] = [retval_value]
 
         # format event

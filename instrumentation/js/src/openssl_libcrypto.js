@@ -1601,15 +1601,6 @@ const intercept = {
         this.evp_pkey_ptr,
         sn,
       );
-      //
-      // const ec_key_ptr = libcrypto_functions.EVP_PKEY_get1_RSA_KEY(
-      //   this.evp_pkey_ptr,
-      // );
-      // const ec_group_ptr = libcrypto_functions.EC_KEY_get0_group(ec_key_ptr);
-      // const ec_point_ptr =
-      //   libcrypto_functions.EC_KEY_get0_public_key(ec_key_ptr);
-      // const bignum_private_key_ptr =
-      //   libcrypto_functions.EC_KEY_get0_private_key(ec_key_ptr);
 
       const result = {
         backtrace: this.meta.backtrace,

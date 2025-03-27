@@ -1084,6 +1084,34 @@ const intercept_todo_but_no_test_case = {
       send(result);
     },
   },
+  CRYPTO_free: {
+    // void CRYPTO_free(void *str, const char *, int);
+    onEnter: function (args) {
+      _add_meta_information(this);
+      if (this.meta.skip_internal_call) return;
+
+      this.pointer = args[0];
+
+      if (this.pointer.isNull()) return (this.meta.skip_internal_call = true);
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        pointer: this.pointer,
+      };
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        pointer: this.pointer,
+      };
+      result.retval = retval;
+      send(result);
+    },
+  },
 };
 
 // intercept object, keys hold a dict with an onEnter and onLeave function;

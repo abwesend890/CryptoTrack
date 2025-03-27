@@ -1615,9 +1615,11 @@ const intercept = {
         pkey_ctx_ptr_ptr: this.evp_pkey_ctx_ptr_ptr,
         evp_pkey_ptr: this.evp_pkey_ptr,
         md_name: this.md_name,
-        public_key: this.public_key,
-        private_key: this.private_key,
+        // public_key: this.public_key,
+        // private_key: this.private_key,
       };
+      utils.flatMerge(result, this.public_key);
+      utils.flatMerge(result, this.private_key);
       result.retval = retval;
       send(result);
     },
@@ -1640,7 +1642,7 @@ const intercept = {
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
         md_ctx_ptr: this.evp_md_ctx_ptr,
-        sig_ptr: this.sig_ptr,
+        sig_ptr: this.sig_ptr.isNull() ? "0x00" : this.sig_ptr,
         tbs_ptr: this.tbs_ptr,
       };
       send(result);
@@ -1679,13 +1681,15 @@ const intercept = {
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         md_ctx_ptr: this.evp_md_ctx_ptr,
-        sig_ptr: this.sig_ptr,
+        sig_ptr: this.sig_ptr.isNull() ? "0x00" : this.sig_ptr,
         tbs_ptr: this.tbs_ptr,
         tbs_data,
         sig_data,
-        public_key,
-        private_key,
+        // public_key,
+        // private_key,
       };
+      utils.flatMerge(result, public_key);
+      utils.flatMerge(result, private_key);
       result.retval = retval;
       send(result);
     },

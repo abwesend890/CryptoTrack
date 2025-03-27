@@ -361,10 +361,11 @@ const intercept_helpers = {
   },
   readMemoryAsHexStringFromPtr: function (ptr, length) {
     const bytes = new Uint8Array(Memory.readByteArray(ptr, length));
-    return (
-      "0x" +
-      Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")
-    );
+    const hex_stream = Array.from(bytes, (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
+    if (hex_stream.length === 0) return "";
+    return "0x" + hex_stream;
   },
   getAlgorithmDescription: function (cipher_ctx_ptr) {
     const evp_cipher_ptr =
@@ -397,7 +398,7 @@ const intercept_helpers = {
   },
   EVP_CipherInit_update_key_iv_enc: function (obj) {
     // retrieve key info
-    obj.hexStringKey = "";
+    obj.hexStringKey = "0x00";
     if (!obj.key_ptr.isNull()) {
       const key_length = intercept_helpers.getKeyLength(
         obj.evp_cipher_ctx_ptr,
@@ -410,7 +411,7 @@ const intercept_helpers = {
     }
 
     // retrieve iv info
-    obj.hexStringIV = "";
+    obj.hexStringIV = "0x00";
     if (!obj.iv_ptr.isNull()) {
       const iv_length = intercept_helpers.getIVLength(
         obj.evp_cipher_ctx_ptr,

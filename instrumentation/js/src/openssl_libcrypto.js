@@ -1,3 +1,4 @@
+const utils = require("./utils");
 const logger = require("./logger");
 const libcrypto_constants = require("./libcrypto_constants");
 const libcrypto_functions = require("./libcrypto_functions");
@@ -646,11 +647,14 @@ const intercept_helpers = {
   handleOnLeave_EVP_DigestInit: function (retval) {
     if (this.meta.skip_internal_call) return;
 
+    const md_name_ptr = libcrypto_functions.EVP_MD_get0_name(this.evp_md_ptr);
+    const md_name = Memory.readUtf8String(md_name_ptr);
+
     const result = {
       functionName: this.meta.functionNameOnLeave,
       backtrace: this.meta.backtrace,
       evp_md_ctx_ptr: this.evp_md_ctx_ptr,
-      // evp_md_ptr: this.evp_md_ptr
+      evp_md_name: md_name,
     };
     result.retval = retval;
     send(result);

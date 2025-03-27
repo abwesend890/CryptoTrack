@@ -97,6 +97,12 @@ module.exports = {
     "int", // Return type: BIGNUM
     ["pointer"], // Argument type: pointer (const EC_KEY*)
   ),
+  EVP_MD_get0_name: new NativeFunction(
+    // const char *EVP_MD_get0_name(const EVP_MD *md);
+    Module.findExportByName("libcrypto.so.3", "EVP_MD_get0_name"),
+    "pointer",
+    ["pointer"],
+  ),
   EVP_PKEY_CTX_get_keygen_info: new NativeFunction(
     // int EVP_PKEY_CTX_get_keygen_info(EVP_PKEY_CTX *ctx, int idx);
     Module.findExportByName("libcrypto.so.3", "EVP_PKEY_CTX_get_keygen_info"),

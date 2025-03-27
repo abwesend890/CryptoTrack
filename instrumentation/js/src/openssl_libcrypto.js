@@ -1306,7 +1306,7 @@ const intercept = {
         functionName: this.meta.functionNameOnEnter,
         cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
         cmd: this.cmd_human_readable,
-        p1: this.p1,
+        p1: "0x" + Number(this.p1).toString(16),
       };
       send(result);
     },
@@ -1328,7 +1328,7 @@ const intercept = {
         functionName: this.meta.functionNameOnLeave,
         cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
         cmd: this.cmd_human_readable,
-        p1: this.p1,
+        p1: "0x" + Number(this.p1).toString(16),
         p2value: this.p2value,
       };
       result.retval = retval;

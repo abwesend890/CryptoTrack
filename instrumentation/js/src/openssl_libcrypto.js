@@ -286,7 +286,7 @@ const intercept_helpers = {
     const bignum_ptr_n = Memory.readPointer(bignum_ptr_ptr_n);
     const bignum_ptr_e = Memory.readPointer(bignum_ptr_ptr_e);
     const bignum_ptr_d = Memory.readPointer(bignum_ptr_ptr_d);
-    const int_bits = Memory.readUInt(int_ptr_bits);
+    // const int_bits = Memory.readPointer(int_ptr_bits).readUInt();
 
     const rsa_public_key_part_n =
       "0x" + Memory.readUtf8String(libcrypto_functions.BN_bn2hex(bignum_ptr_n));
@@ -299,7 +299,7 @@ const intercept_helpers = {
       rsa_public_key_part_e,
       rsa_public_key_part_d,
       rsa_public_key_part_n,
-      int_bits,
+      // int_bits,
     };
   },
   getEcPublicKeyFromPKEY: function (evp_pkey_ptr) {

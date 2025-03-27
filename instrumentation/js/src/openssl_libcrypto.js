@@ -1451,6 +1451,42 @@ const intercept = {
     onEnter: intercept_helpers.handleOnEnter_EVP_DigestFinal,
     onLeave: intercept_helpers.handleOnLeave_EVP_DigestFinal,
   },
+  EVP_KDF_derive: {
+    // int EVP_KDF_derive(EVP_KDF_CTX *ctx, unsigned char *key, size_t keylen, const OSSL_PARAM params[]);
+    onEnter: function (args) {
+      _add_meta_information(this);
+      if (this.meta.skip_internal_call) return;
+
+      this.evp_kdf_ctx_ptr = args[0];
+      this.key_ptr = args[1];
+      this.keylen = args[2].toUInt32();
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        kdf_ctx_ptr: this.evp_kdf_ctx_ptr,
+      };
+
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      this.keyvalue = intercept_helpers.readMemoryAsHexStringFromPtr(
+        this.key_ptr,
+        this.keylen,
+      );
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        kdf_ctx_ptr: this.evp_kdf_ctx_ptr,
+        keyvalue: this.keyvalue,
+      };
+      result.retval = retval;
+      send(result);
+    },
+  },
   EVP_PKEY_derive: {
     // int EVP_PKEY_derive(EVP_PKEY_CTX *ctx, unsigned char *key, size_t *keylen);
     onEnter: function (args) {
@@ -1508,42 +1544,6 @@ const intercept = {
       send(result);
     },
   },
-  EVP_KDF_derive: {
-    // int EVP_KDF_derive(EVP_KDF_CTX *ctx, unsigned char *key, size_t keylen, const OSSL_PARAM params[]);
-    onEnter: function (args) {
-      _add_meta_information(this);
-      if (this.meta.skip_internal_call) return;
-
-      this.evp_kdf_ctx_ptr = args[0];
-      this.key_ptr = args[1];
-      this.keylen = args[2].toUInt32();
-
-      const result = {
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnEnter,
-        kdf_ctx_ptr: this.evp_kdf_ctx_ptr,
-      };
-
-      send(result);
-    },
-    onLeave: function (retval) {
-      if (this.meta.skip_internal_call) return;
-
-      this.keyvalue = intercept_helpers.readMemoryAsHexStringFromPtr(
-        this.key_ptr,
-        this.keylen,
-      );
-
-      const result = {
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnLeave,
-        kdf_ctx_ptr: this.evp_kdf_ctx_ptr,
-        keyvalue: this.keyvalue,
-      };
-      result.retval = retval;
-      send(result);
-    },
-  },
   EVP_PKEY_generate: {
     onEnter: intercept_helpers.handleOnEnter_EVP_PKEY_generate,
     onLeave: intercept_helpers.handleOnLeave_EVP_PKEY_generate,
@@ -1588,14 +1588,6 @@ const intercept = {
 
       this.pkey_ctx_ptr = Memory.readPointer(this.evp_pkey_ctx_ptr_ptr);
 
-      // let test_ptr_len = Memory.alloc(Process.pointerSize)
-      // libcrypto_functions.EVP_PKEY_get_raw_public_key(this.evp_pkey_ptr, ptr(0), test_ptr_len)
-      // let tes_len = Memory.readUInt(test_ptr_len)
-      // logger.debug(`len ${tes_len}`)
-      // let test_ptr = Memory.alloc(tes_len)
-      // libcrypto_functions.EVP_PKEY_get_raw_public_key(this.evp_pkey_ptr, test_ptr, test_ptr_len)
-      // logger.debug(intercept_helpers.readMemoryAsHexStringFromPtr(test_ptr, test_ptr_len))
-      // logger.debug(JSON.stringify(this))
       const sn = intercept_helpers.getSnFromPKEY(this.evp_pkey_ptr);
 
       this.public_key = intercept_helpers.getPublicKeyFromPKEY(

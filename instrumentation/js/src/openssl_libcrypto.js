@@ -1735,6 +1735,8 @@ const intercept = {
       this.tbs_ptr = args[3];
       this.tbslen = args[4];
 
+      if (this.sig_ptr.isNull()) return (this.meta.skip_internal_call = true);
+
       const result = {
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,

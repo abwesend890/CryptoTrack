@@ -1184,10 +1184,10 @@ const intercept = {
       this.evp_cipher_ctx_ptr = args[0];
       this.cmd = args[1].toInt32();
 
-      // if (this.cmd !== 0x10) {
-      //     // for not we only try to see the TAG retrieved
-      //     return
-      // }
+      if (this.cmd !== 0x10) {
+        // for not we only try to see the TAG retrieved
+        return;
+      }
 
       this.p1 = args[2].toInt32();
       this.p2_ptr = args[3];
@@ -1267,7 +1267,7 @@ const intercept = {
       if (this.meta.skip_internal_call) return;
 
       if (this.cmd !== 0x10) {
-        // for not we only try to see the TAG retrieved
+        // for now we only try to see the TAG retrieved
         return;
       }
 

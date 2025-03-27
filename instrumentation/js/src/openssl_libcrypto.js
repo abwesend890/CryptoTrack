@@ -1307,7 +1307,6 @@ const intercept = {
         cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
         cmd: this.cmd_human_readable,
         p1: this.p1,
-        p2value: this.p2value,
       };
       send(result);
     },

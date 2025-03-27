@@ -387,6 +387,16 @@ const intercept_helpers = {
 
     // intercept_helpers.EVP_CipherInit_update_key_iv_enc(this)
 
+    // for more efficient rewriting, we split the events printed here also by function name
+    if (!this.key_ptr.isNull() && !this.iv_ptr.isNull()) {
+      this.meta.functioNameOnEnter =
+        this.meta.functionName +
+        "_IV_AND_KEY_PRESENT" +
+        functionNameSuffix.onEnter;
+      // this.meta.functionNameOnLeave =
+      //   this.meta.functionName + functionNameSuffix.onLeave;
+    }
+
     const result = {
       backtrace: this.meta.backtrace,
       functionName: this.meta.functionNameOnEnter,
@@ -434,6 +444,16 @@ const intercept_helpers = {
     if (this.meta.skip_internal_call) return;
 
     intercept_helpers.EVP_CipherInit_update_key_iv_enc(this);
+
+    if (!this.key_ptr.isNull() && !this.iv_ptr.isNull()) {
+      // this.meta.functioNameOnEnter =
+      //   this.meta.functionName + functionNameSuffix.onEnter;
+      this.meta.functionNameOnLeave =
+        this.meta.functionName +
+        "_IV_AND_KEY_PRESENT" +
+        functionNameSuffix.onLeave;
+    }
+
     const result = {
       backtrace: this.meta.backtrace,
       functionName: this.meta.functionNameOnLeave,

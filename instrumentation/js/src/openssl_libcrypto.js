@@ -1256,7 +1256,7 @@ const intercept = {
       const result = {
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
-        evp_rand_ctx_ptr: this.evp_cipher_ctx_ptr,
+        cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
         cmd: this.cmd_human_readable,
         p1: this.p1,
         p2value: this.p2value,

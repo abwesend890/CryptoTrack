@@ -1327,7 +1327,7 @@ const intercept = {
       const result = {
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
-        evp_rand_ctx_ptr: this.evp_cipher_ctx_ptr,
+        cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
         cmd: this.cmd_human_readable,
         p1: this.p1,
         p2value: this.p2value,
@@ -1530,6 +1530,63 @@ const intercept = {
         functionName: this.meta.functionNameOnLeave,
         kdf_ctx_ptr: this.evp_kdf_ctx_ptr,
         keyvalue: this.keyvalue,
+      };
+      result.retval = retval;
+      send(result);
+    },
+  },
+  EVP_PKEY_CTX_free: {
+    onEnter: function (args) {
+      _add_meta_information(this);
+      if (this.meta.skip_internal_call) return;
+
+      this.evp_pkey_ctx_ptr = args[0];
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
+      };
+
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
+      };
+      result.retval = retval;
+      send(result);
+    },
+  },
+  EVP_PKEY_free: {
+    // void EVP_PKEY_free(EVP_PKEY *key);
+    onEnter: function (args) {
+      _add_meta_information(this);
+      if (this.meta.skip_internal_call) return;
+
+      this.evp_pkey_ptr = args[0];
+
+      if (this.evp_pkey_ptr.isNull())
+        return (this.meta.skip_internal_call = true);
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        pkey_ptr: this.evp_pkey_ptr,
+      };
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        pkey_ptr: this.evp_pkey_ptr,
       };
       result.retval = retval;
       send(result);

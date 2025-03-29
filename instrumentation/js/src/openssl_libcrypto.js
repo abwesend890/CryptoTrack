@@ -762,7 +762,7 @@ const intercept_helpers = {
     result.retval = retval;
     send(result);
   },
-  handleOnEnter_EVP_PKEY_generate: function (args) {
+  handleOnEnter_EVP_PKEY_keygen: function (args) {
     // int EVP_PKEY_generate(EVP_PKEY_CTX *ctx, EVP_PKEY **ppkey);
     //   int EVP_PKEY_keygen(EVP_PKEY_CTX *ctx, EVP_PKEY **ppkey);
 
@@ -782,7 +782,7 @@ const intercept_helpers = {
     };
     send(result);
   },
-  handleOnLeave_EVP_PKEY_generate: function (retval) {
+  handleOnLeave_EVP_PKEY_keygen: function (retval) {
     if (this.meta.skip_internal_call) return;
 
     this.evp_pkey_ptr = Memory.readPointer(this.evp_pkey_ptr_ptr);
@@ -1699,9 +1699,9 @@ const intercept = {
       send(result);
     },
   },
-  EVP_PKEY_generate: {
-    onEnter: intercept_helpers.handleOnEnter_EVP_PKEY_generate,
-    onLeave: intercept_helpers.handleOnLeave_EVP_PKEY_generate,
+  EVP_PKEY_keygen: {
+    onEnter: intercept_helpers.handleOnEnter_EVP_PKEY_keygen,
+    onLeave: intercept_helpers.handleOnLeave_EVP_PKEY_keygen,
   },
   EVP_DigestSignInit_ex: {
     // int EVP_DigestSignInit_ex(EVP_MD_CTX *ctx, EVP_PKEY_CTX **pctx,

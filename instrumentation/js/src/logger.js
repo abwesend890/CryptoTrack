@@ -1,17 +1,23 @@
 module.exports = {
-  _log: function (level, msg) {
-    send(["LOG", level, msg]);
+  _log: function (level, msg, args) {
+    let to_send = msg;
+    if (args?.length > 0) {
+      const add = args.slice();
+      add.unshift(msg);
+      to_send = add.join(" ");
+    }
+    send(["LOG", level, to_send]);
   },
-  info: function (msg) {
-    this._log("INFO", msg);
+  info: function (msg, ...args) {
+    this._log("INFO", msg, args);
   },
-  warning: function (msg) {
-    this._log("WARNING", msg);
+  warning: function (msg, ...args) {
+    this._log("WARNING", msg, args);
   },
-  debug: function (msg) {
-    this._log("DEBUG", msg);
+  debug: function (msg, ...args) {
+    this._log("DEBUG", msg, args);
   },
-  error: function (msg) {
-    this._log("ERROR", msg);
+  error: function (msg, ...args) {
+    this._log("ERROR", msg, args);
   },
 };

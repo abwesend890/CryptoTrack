@@ -1704,12 +1704,6 @@ const intercept = {
     onEnter: intercept_helpers.handleOnEnter_EVP_PKEY_generate,
     onLeave: intercept_helpers.handleOnLeave_EVP_PKEY_generate,
   },
-  EVP_PKEY_keygen: {
-    // int EVP_PKEY_generate(EVP_PKEY_CTX *ctx, EVP_PKEY **ppkey);
-    // keygen has equal signature to generate
-    onEnter: intercept_helpers.handleOnEnter_EVP_PKEY_generate,
-    onLeave: intercept_helpers.handleOnLeave_EVP_PKEY_generate,
-  },
   EVP_DigestSignInit_ex: {
     // int EVP_DigestSignInit_ex(EVP_MD_CTX *ctx, EVP_PKEY_CTX **pctx,
     //                           const char *mdname, OSSL_LIB_CTX *libctx,

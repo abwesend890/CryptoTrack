@@ -147,6 +147,64 @@ const intercept_helpers = {
     Memory.writeUtf8String(ptr, string);
     return ptr;
   },
+  readOSSL_param_struct: function (params) {
+    let offset = 0;
+    const result = {};
+    while (true) {
+      const keyPtr = params.add(offset).readPointer();
+      if (keyPtr.isNull()) break; // End of array
+
+      //type = struct ossl_param_st {
+      //     const char *key;
+      //     unsigned int data_type;
+      //     void *data;
+      //     size_t data_size;
+      //     size_t return_size;
+      // }
+
+      const key = keyPtr.readUtf8String(); // Read key as string
+      const dataType = params.add(offset + Process.pointerSize).readU32(); // Read type (int)
+      const dataPtr = params
+        .add(offset + 2 * Process.pointerSize)
+        .readPointer(); // Read data (void *)
+      const dataSize = params.add(offset + 3 * Process.pointerSize).readU64(); // Read data size
+
+      let value = null;
+
+      // Try to read and print value based on type
+      if (dataType === 1) {
+        // OSSL_PARAM_INTEGER
+        value = Memory.readInt(dataPtr);
+      } else if (dataType === 2) {
+        // OSSL_PARAM_UNSIGNED_INTEGER
+        value = Memory.readUInt(dataPtr);
+      } else if (dataType === 3) {
+        // OSSL_PARAM_REAL
+        value = Memory.readDouble(dataPtr);
+      } else if (dataType === 4) {
+        // OSSL_PARAM_UTF8_STRING
+        value = Memory.readUtf8String(dataPtr);
+      } else if (dataType === 5) {
+        // OSSL_PARAM_OCTET_STRING
+        value = intercept_helpers.readMemoryAsHexStringFromPtr(
+          dataPtr,
+          dataSize,
+        );
+      } else {
+        logger.error(`Unexpected data type ${dataType}`);
+      }
+
+      if (result[key] != null)
+        logger.error(
+          `Attempt to overwrite OSSL param ${key} within result ${JSON.stringify(result)}`,
+        );
+
+      result[key] = value;
+
+      offset += Process.pointerSize * 5; // Move to next struct
+    }
+    return result;
+  },
   getKeyLength: function (cipher_ctx_ptr, cipher_ptr) {
     try {
       let key_length =
@@ -183,6 +241,36 @@ const intercept_helpers = {
       console.log(`[WARN] CIPHER key length: ${key_length}`);
       return key_length;
     }
+  },
+  EVP_PKEY_get_octet_string_param: function (evp_pkey_ptr, core_name_ossl) {
+    const param_name_ptr = Memory.alloc(core_name_ossl.length + 1); // Allocate memory, +1 for the null terminator
+    Memory.writeUtf8String(param_name_ptr, core_name_ossl);
+    const out_len_ptr = Memory.alloc(Process.pointerSize);
+    libcrypto_functions.EVP_PKEY_get_octet_string_param(
+      evp_pkey_ptr,
+      param_name_ptr,
+      ptr(0),
+      0,
+      out_len_ptr,
+    );
+    const out_len = Memory.readUInt(out_len_ptr);
+
+    if (out_len <= 0) {
+      logger.error(
+        `unexpected out len for ${core_name_ossl} in libcrypto helpers EVP_PKEY_get_octet_string_param`,
+      );
+      return null;
+    }
+
+    const buffer_ptr = Memory.alloc(out_len);
+    libcrypto_functions.EVP_PKEY_get_octet_string_param(
+      evp_pkey_ptr,
+      param_name_ptr,
+      buffer_ptr,
+      out_len,
+      out_len_ptr,
+    );
+    return intercept_helpers.readMemoryAsHexStringFromPtr(buffer_ptr, out_len);
   },
   getRsaPrivateKeyFromPKEY: function (evp_pkey_ptr) {
     const bignum_ptr_ptr_p = Memory.alloc(Process.pointerSize);
@@ -304,35 +392,19 @@ const intercept_helpers = {
     };
   },
   getEcPublicKeyFromPKEY: function (evp_pkey_ptr) {
-    const public_key_name_pointer = Memory.alloc(
-      libcrypto_constants.core_names.OSSL_PKEY_PARAM_PUB_KEY.length + 1,
-    ); // Allocate memory, +1 for the null terminator
-    Memory.writeUtf8String(
-      public_key_name_pointer,
+    const public_key = intercept_helpers.EVP_PKEY_get_octet_string_param(
+      evp_pkey_ptr,
       libcrypto_constants.core_names.OSSL_PKEY_PARAM_PUB_KEY,
     );
-    const out_len_ptr = Memory.alloc(Process.pointerSize);
-    libcrypto_functions.EVP_PKEY_get_octet_string_param(
+    const seed = intercept_helpers.EVP_PKEY_get_octet_string_param(
       evp_pkey_ptr,
-      public_key_name_pointer,
-      ptr(0),
-      0,
-      out_len_ptr,
+      "seed",
     );
-    const out_len = Memory.readUInt(out_len_ptr);
-    if (out_len <= 0) {
-      return null;
-    }
-
-    const buffer_ptr = Memory.alloc(out_len);
-    libcrypto_functions.EVP_PKEY_get_octet_string_param(
+    const generator = intercept_helpers.EVP_PKEY_get_octet_string_param(
       evp_pkey_ptr,
-      public_key_name_pointer,
-      buffer_ptr,
-      out_len,
-      out_len_ptr,
+      "generator",
     );
-    return intercept_helpers.readMemoryAsHexStringFromPtr(buffer_ptr, out_len);
+    return { public_key, seed, generator };
   },
   getPublicKeyFromPKEY: function (evp_pkey_ptr, sn) {
     if (sn === "id-ecPublicKey") {
@@ -803,10 +875,10 @@ const intercept_helpers = {
       pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
       pkey_ptr_ptr: this.evp_pkey_ptr_ptr,
       pkey_ptr: this.evp_pkey_ptr,
-      public_key_value: public_key,
-      private_key_value: private_key,
       pkey_sn_id: this.sn,
+      private_key: private_key,
     };
+    utils.flatMerge(result, public_key);
     result.retval = retval;
     send(result);
   },
@@ -1026,15 +1098,6 @@ const intercept_todo_but_no_test_case = {
       _add_meta_information(this);
       console.log(this.meta.functionNameOnEnter);
     },
-  },
-  EVP_KDF_derive: {
-    // int EVP_KDF_derive(EVP_KDF_CTX *ctx, unsigned char *key, size_t keylen, const OSSL_PARAM params[]);
-    onEnter: function (args) {
-      this.evp_kdf_ctx = args[0];
-      this.key_ptr = args[1];
-      this.keylen = args[2].toInt32();
-    },
-    onLeave: function (retval) {},
   },
   EC_KEY_generate_key: {
     onEnter: function (args) {
@@ -1558,12 +1621,15 @@ const intercept = {
       this.evp_kdf_ctx_ptr = args[0];
       this.key_ptr = args[1];
       this.keylen = args[2].toUInt32();
+      this.ossl_params_ptr = args[3];
 
       const result = {
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
         kdf_ctx_ptr: this.evp_kdf_ctx_ptr,
       };
+
+      utils.flatMerge(result, this.ossl_params);
 
       send(result);
     },
@@ -1575,12 +1641,27 @@ const intercept = {
         this.keylen,
       );
 
+      this.ossl_params = intercept_helpers.readOSSL_param_struct(
+        this.ossl_params_ptr,
+      );
+
+      const mode_mapping = {
+        0: "EVP_KDF_HKDF_MODE_EXTRACT_AND_EXPAND",
+        1: "EVP_KDF_HKDF_MODE_EXTRACT_ONLY",
+        2: "EVP_KDF_HKDF_MODE_EXPAND_ONLY",
+      };
+      if (this.ossl_params?.mode > 2) {
+        logger.error(`Unexpected mode ${this.ossl_params.mode}`);
+      }
+      this.ossl_params.mode = mode_mapping[this.ossl_params.mode];
+
       const result = {
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         kdf_ctx_ptr: this.evp_kdf_ctx_ptr,
         keyvalue: this.keyvalue,
       };
+      utils.flatMerge(result, this.ossl_params);
       result.retval = retval;
       send(result);
     },
@@ -1652,6 +1733,8 @@ const intercept = {
       this.key_ptr = args[1];
       this.keylen_ptr = args[2];
       this.keylen = Memory.readUInt(this.keylen_ptr);
+
+      if (this.keylen === 0) return (this.meta.skip_internal_call = true);
 
       //      according to the doc
       // EVP_PKEY_derive() derives a shared secret using ctx.  If key is NULL then the maximum

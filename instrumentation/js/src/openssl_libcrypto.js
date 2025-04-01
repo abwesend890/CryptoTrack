@@ -171,8 +171,11 @@ const intercept_helpers = {
 
       let value = null;
 
+      if (key === "label") {
+        value = intercept_helpers.readMemoryAsStringFromPtr(dataPtr, dataSize);
+      }
       // Try to read and print value based on type
-      if (dataType === 1) {
+      else if (dataType === 1) {
         // OSSL_PARAM_INTEGER
         value = Memory.readInt(dataPtr);
       } else if (dataType === 2) {

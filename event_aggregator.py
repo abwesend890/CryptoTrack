@@ -18,10 +18,20 @@ from utils.trace_builder import TraceBuilder
 
 def _on_message_logging(message):
     custom_message_type = message["payload"][0]
-    if custom_message_type == "LOG":
-        loglevel = message["payload"][1]
-        payload = message["payload"][2]
-        logger.log(loglevel, payload)
+    if custom_message_type != "LOG":
+        raise Exception("Unexpected branch")
+    loglevel = message["payload"][1]
+    payload = message["payload"][2]
+    logger.log(loglevel, payload)
+
+
+def _on_message_exception(message):
+    custom_message_type = message["payload"][0]
+    if custom_message_type != "EXCEPTION":
+        raise Exception("Unexpected branch")
+    logger.error(f"Received exception message: {message["payload"][1]}")
+    logger.error("Exiting...")
+    exit(1)
 
 
 # Entry point for messages received by the javascript api
@@ -32,7 +42,14 @@ def _on_message(message: dict | list, data) -> None:
             trace_builder.write_trace(message["payload"])
             return None
         if type(message["payload"]) is list:
-            return _on_message_logging(message)
+            if len(message["payload"]) == 0:
+                raise Exception("Received an empty list payload")
+            if message["payload"][0] == "LOG":
+                return _on_message_logging(message)
+            if message["payload"][0] == "EXCEPTION":
+                return _on_message_exception(message)
+            raise Exception(f"Received unexpected list payload {message["payload"][0]}")
+
         raise NotImplementedError("Unexpected message type")
     elif message["type"] == "error":
         logger.error(message["stack"])

@@ -8,4 +8,9 @@ function flatMerge(target, source) {
   }
 }
 
+function raiseException(error) {
+  send(["EXCEPTION", error]);
+}
+
+module.exports.raiseError = raiseException;
 module.exports.flatMerge = flatMerge;

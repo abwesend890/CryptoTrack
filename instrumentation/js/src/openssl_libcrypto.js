@@ -1359,9 +1359,9 @@ const intercept = {
     },
   },
   EVP_CIPHER_CTX_ctrl: {
+    // int EVP_CIPHER_CTX_ctrl(EVP_CIPHER_CTX *ctx, int cmd, int p1, void *p2);
+    // Example: EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_AEAD_GET_TAG, taglen, tag)
     onEnter: function (args) {
-      // int EVP_CIPHER_CTX_ctrl(EVP_CIPHER_CTX *ctx, int cmd, int p1, void *p2);
-      // EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_AEAD_GET_TAG, taglen, tag)
       _add_meta_information(this);
       if (this.meta.skip_internal_call) return;
 

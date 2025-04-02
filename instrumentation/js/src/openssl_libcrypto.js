@@ -1419,6 +1419,41 @@ const intercept = {
       send(result);
     },
   },
+  EVP_CIPHER_CTX_set_params: {
+    // int EVP_CIPHER_CTX_set_params(EVP_CIPHER_CTX *ctx, const OSSL_PARAM params[]);
+    onEnter: function (args) {
+      _add_meta_information(this);
+      // if (this.meta.skip_internal_call) return;
+
+      this.evp_cipher_ctx_ptr = args[0];
+      this.ossl_params_ptr = args[1];
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
+      };
+
+      send(result);
+    },
+    onLeave: function (retval) {
+      // if (this.meta.skip_internal_call) return;
+
+      this.ossl_params = intercept_helpers.readOSSL_param_struct(
+        this.ossl_params_ptr,
+      );
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
+      };
+      utils.flatMerge(result, this.ossl_params);
+
+      result.retval = retval;
+      send(result);
+    },
+  },
   EVP_RAND_generate: {
     // int EVP_RAND_generate(EVP_RAND_CTX *ctx, unsigned char *out, size_t outlen,
     //                unsigned int strength, int prediction_resistance,

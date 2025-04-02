@@ -2549,4 +2549,7 @@ module.exports = {
     0x29: ["EVP_CTRL_GET_WRAP_CIPHER"],
     0x2a: ["EVP_CTRL_TLSTREE"],
   },
+  cipher_flags: {
+    EVP_CIPH_FLAG_AEAD_CIPHER: 0x200000,
+  },
 };

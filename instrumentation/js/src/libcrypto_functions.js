@@ -1,3 +1,6 @@
+// Supported types:
+// void, pointer, int, uint, long, ulong, char, uchar, float, double, int8, uint8, int16, uint16, int32, uint32, int64, uint64 and bool.
+
 module.exports = {
   BN_CTX_free: new NativeFunction(
     Module.findExportByName("libcrypto.so.3", "BN_CTX_free"),
@@ -86,6 +89,11 @@ module.exports = {
     Module.findExportByName("libcrypto.so.3", "EVP_CIPHER_get_key_length"),
     "int", // Return type: int (key length in bytes)
     ["pointer"], // Argument type: pointer (const EVP_CIPHER_CTX*)
+  ),
+  EVP_CIPHER_get_flags: new NativeFunction(
+    Module.findExportByName("libcrypto.so.3", "EVP_CIPHER_get_flags"),
+    "ulong", // Return type: unsigned long
+    ["pointer"], // Argument type: pointer (const EVP_CIPHER*)
   ),
   EVP_MD_CTX_get0_md: new NativeFunction(
     Module.findExportByName("libcrypto.so.3", "EVP_MD_CTX_get0_md"),

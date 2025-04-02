@@ -595,18 +595,19 @@ const intercept_helpers = {
     this.description = intercept_helpers
       .getAlgorithmDescription(this.evp_cipher_ctx_ptr)
       .toUpperCase();
-    // EVP_CIPHER_CTX at 0x0
-    // EVP_CIPHER at 0x0
-    // ENGINE at 0x0 + pointerSize
-    // encrypt at 0x0 + 2 * pointerSize
 
     this.encrypt_human_readable = _get_encrypt_decrypt_human_readable_from_ctx(
       this.evp_cipher_ctx_ptr,
     );
 
-    // we do not store the output due to the assumption of changed value during function execution
-    // const outlen = Memory.readUInt(this.outlen_ptr)
-    // const function_output_hex = intercept_helpers.readMemoryAsHexStringFromPtr(this.out_ptr, outlen)
+    this.flags = libcrypto_functions.EVP_CIPHER_get_flags(
+      libcrypto_functions.EVP_CIPHER_CTX_get0_cipher(this.evp_cipher_ctx_ptr),
+    );
+
+    this.isAEAD =
+      (this.flags &
+        libcrypto_constants.cipher_flags.EVP_CIPH_FLAG_AEAD_CIPHER) !==
+      0;
 
     const result = {
       backtrace: this.meta.backtrace,
@@ -615,7 +616,7 @@ const intercept_helpers = {
       description: this.description,
       enc: this.encrypt_human_readable,
       invalue: this.invalue_hex,
-      // outvalue: function_output_hex
+      out_ptr: this.out_ptr.isNull() ? "0x00" : this.out_ptr,
     };
 
     send(result);
@@ -637,6 +638,7 @@ const intercept_helpers = {
       description: this.description,
       enc: this.encrypt_human_readable,
       invalue: this.invalue_hex,
+      out_ptr: this.out_ptr.isNull() ? "0x00" : this.out_ptr,
       outlen,
       outvalue: function_output_hex,
     };

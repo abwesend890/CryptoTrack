@@ -1789,6 +1789,54 @@ const intercept = {
       send(result);
     },
   },
+  EVP_PKEY_derive_set_peer: {
+    // int EVP_PKEY_derive_set_peer(EVP_PKEY_CTX *ctx, EVP_PKEY *peer);
+    onEnter: function (args) {
+      _add_meta_information(this);
+      if (this.meta.skip_internal_call) return;
+
+      this.evp_pkey_ctx_ptr = args[0];
+      this.evp_pkey_peer_ptr = args[1];
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
+        pkey_peer_ptr: this.evp_pkey_peer_ptr,
+      };
+
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      // retrieve public key type
+      this.sn = intercept_helpers.getSnFromPKEY(this.evp_pkey_peer_ptr);
+
+      // retrieve public key
+      const public_key = intercept_helpers.getPublicKeyFromPKEY(
+        this.evp_pkey_peer_ptr,
+        this.sn,
+      );
+
+      // rename public key names
+      const print_dict = {};
+      for (let [k, v] of Object.entries(public_key)) {
+        print_dict["peer_" + k] = v;
+      }
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
+        pkey_peer_ptr: this.evp_pkey_peer_ptr,
+      };
+
+      utils.flatMerge(result, print_dict);
+      result.retval = retval;
+      send(result);
+    },
+  },
   EVP_PKEY_keygen: {
     onEnter: intercept_helpers.handleOnEnter_EVP_PKEY_keygen,
     onLeave: intercept_helpers.handleOnLeave_EVP_PKEY_keygen,

@@ -17,6 +17,9 @@ module.exports = {
   debug: function (msg, ...args) {
     this._log("DEBUG", msg, args);
   },
+  trace: function (msg, ...args) {
+    this._log("TRACE", msg, args);
+  },
   error: function (msg, ...args) {
     this._log("ERROR", msg, args);
   },

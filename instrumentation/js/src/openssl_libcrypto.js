@@ -3,22 +3,14 @@ const logger = require("./logger");
 const libcrypto_constants = require("./libcrypto_constants");
 const libcrypto_functions = require("./libcrypto_functions");
 
-// console.log(libcrypto_functions.EVP_CIPHER_CTX_get_iv_length(null))
 // This area hold configuration variables helping to restrict functions being hooked
 const functionNameSuffix = {
   onEnter: "_onEnter",
   onLeave: "_onLeave",
 };
 
-// const SKIP_FUNCTIONS = ["EVP_CIPHER_free", "EVP_CIPHER_CTX_reset", "EVP_CIPHER_CTX_free", "EVP_MD_free",
-//     "EVP_RAND_CTX_free", "EVP_RAND_free", "EVP_PBE_cleanup", "EVP_ENCODE_CTX_free", "EVP_ENCODE_CTX_num",
-//     "OPENSSL_sk_pop_free", "CRYPTO_free", "OPENSSL_LH_free", "OPENSSL_LH_flush", "OPENSSL_sk_free", "CRYPTO_THREAD_lock_free",
-//     "CRYPTO_THREAD_unlock"];
 const SKIP_FUNCTIONS = [];
 const DO_ONLY_FUNCTION_STARTING_WITH = [];
-// const DO_ONLY_FUNCTION_STARTING_WITH = ["HASH_GetHashObjectByOidTag"];
-// const DO_ONLY_FUNCTION_STARTING_WITH = ["EVP_"];
-// const DO_ONLY_FUNCTION_STARTING_WITH = ["EVP_EncryptInit"];
 
 // Helper variables to be filled during execution
 const function_store = {};
@@ -26,24 +18,10 @@ let program_options = null;
 let hooked_library = null;
 
 rpc.exports.setProgramOptions = (args) => {
-  // console.log(`Script injected with args ${JSON.stringify(args)}`)
   program_options = args;
 };
 
-// rpc.exports.enumerateModules = () => {
-//     return Process.enumerateModules();
-// };
-//
-// rpc.exports.getssllib = (library_file) => {
-//     return Process.getModuleByName(library_file);
-// };
-//
-// rpc.exports.getmodulefunctions = (library_file) => {
-//     // for some reason the function name (getmodulefunctions) needs to be written together with small cases?
-//     return _getModuleFunctions(library_file);
-// };
-
-function _getModuleFunctions(library_file, by_address = false) {
+function _getModuleFunctions(library_file, by_address = true) {
   const module = Process.getModuleByName(library_file);
   const exports = module.enumerateExports();
   const functions = exports.filter((exp) => exp.type === "function");
@@ -52,7 +30,6 @@ function _getModuleFunctions(library_file, by_address = false) {
     function_store[store_by] = { address: fn.address, name: fn.name };
   }
 
-  // function_store = functions.map((fn) => ({name: fn.name, address: fn.address}));
   return function_store;
 }
 
@@ -85,12 +62,9 @@ function _get_function_name(context, suffix) {
 
 function _get_encrypt_decrypt_human_readable_from_flag(flag, self) {
   if (flag !== 1 && flag !== 0 && flag !== -1) {
-    send([
-      "LOG",
-      "WARNING",
+    logger.warning(
       `Unexpected encrypt_flag (enc) received: ${flag} in function ${self.meta.functionName}`,
-    ]);
-    // console.log(`[WARN] Unexpected encrypt_flag received: ${flag}`)
+    );
   }
   if (flag === -1) return "unchanged";
   return flag ? "encrypting" : "decrypting";
@@ -116,7 +90,7 @@ function _add_meta_information(obj) {
     obj.meta.functionName + functionNameSuffix.onEnter;
   obj.meta.functionNameOnLeave =
     obj.meta.functionName + functionNameSuffix.onLeave;
-  send(["LOG", "TRACE", JSON.stringify(obj)]);
+  logger.trace("Function Context: " + obj);
 }
 
 function _shouldSkip(fn) {

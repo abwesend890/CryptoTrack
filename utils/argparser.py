@@ -1,4 +1,5 @@
 import argparse
+import os
 import sys
 
 
@@ -68,13 +69,12 @@ def do_parse_args():
         help="Filename to write to in the ./out/ directory.",
     )
 
-    # Library name argument
     parser.add_argument(
         "--lib",
         "-l",
         type=str,
         default="libcrypto.so.3",
-        help="The name of the library to check (default: libcrypto.so).",
+        help="The name of the library to check (default: libcrypto.so). This must not be the path but only the library name. Else, the current implementation runs into problems with internal call filtering.",
     )
 
     parser.add_argument(

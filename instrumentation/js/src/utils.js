@@ -19,6 +19,25 @@ function toHexRepr(num) {
   }
   return hexStr;
 }
+
+function sortKeysFor(obj) {
+  return Object.keys(obj)
+    .sort()
+    .reduce(function (map, key) {
+      map[key] = obj[key];
+      return map;
+    }, {});
+}
+
+function getCodeLocation() {
+  const loc = new Error().stack.split("\n");
+  loc.splice(1, 1);
+  return loc.join("\n").trim();
+}
+
+module.exports.sortKeysFor = sortKeysFor;
 module.exports.toHexRepr = toHexRepr;
 module.exports.raiseError = raiseException;
 module.exports.flatMerge = flatMerge;
+
+module.exports.getCodeLocation = getCodeLocation;

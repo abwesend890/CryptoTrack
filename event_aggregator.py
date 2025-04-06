@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 
 import asyncio
+import json
 import os.path
 from typing import List
 
@@ -70,7 +71,10 @@ async def _attach_frida(processes):
         script.on("message", _on_message)
 
         script.exports_sync.set_program_options(args.__dict__)
-        number_hooked, module_name_hooked = script.exports_sync.hook_ssl_functions()
+        number_hooked, module_name_hooked, functions = script.exports_sync.hook_ssl_functions()
+
+        # with open("out/function_debug_log", "w") as file:
+        #     file.write(json.dumps(functions))
 
         if args.print_function_names:
             input("Press any key to continue...")

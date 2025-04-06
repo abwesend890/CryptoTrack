@@ -55,9 +55,33 @@ function _skip_internal_call(backtrace) {
   return _is_internal_call(backtrace);
 }
 
-function _get_function_name(context, suffix) {
-  if (suffix == null) return DebugSymbol.fromAddress(context.pc).name;
-  return DebugSymbol.fromAddress(context.pc).name + suffix;
+function _get_function_name(context, suffix, functionName, backtrace) {
+  if (functionName == null) {
+    logger.warning(
+      `Function name not present in implementation ${utils.getCodeLocation()}.`,
+    );
+    // even though DebugSymbols work fine for the default nginx openssl libcrypto lib,
+    // sporadically, it does not for the apache lib
+    functionName = DebugSymbol.fromAddress(context.pc).name;
+  }
+  if (functionName == null) {
+    logger.warning(
+      `Failed to retrieve function name via debug symbol ${utils.getCodeLocation()}.`,
+    );
+
+    // if (backtrace.length > 0) {
+    //   functionName = backtrace[0].name.split("+")[0];
+    // }
+  }
+
+  // if (functionName == null)
+  //   logger.error(
+  //     `Failed to retrieve function via backtrace ${utils.getCodeLocation()}`,
+  //   );
+
+  // logger.debug(`Determined function name: ${functionName}`);
+  if (suffix == null) return functionName;
+  return functionName + suffix;
 }
 
 function _get_encrypt_decrypt_human_readable_from_flag(flag, self) {
@@ -81,11 +105,24 @@ function _get_encrypt_decrypt_human_readable_from_ctx(cipher_ctx_ptr) {
   return encrypt_flag ? "encrypting" : "decrypting";
 }
 
-function _add_meta_information(obj) {
+function _add_meta_information(obj, functionName) {
+  if (obj == null) {
+    logger.error("Missing 'this' obj (first parameter).");
+  }
+  if (obj.context == null) {
+    logger.error("Context is null");
+    logger.error(JSON.stringify(obj));
+  }
+
   obj.meta = {};
   obj.meta.backtrace = _get_backtrace(obj.context);
   obj.meta.skip_internal_call = _skip_internal_call(obj.meta.backtrace);
-  obj.meta.functionName = _get_function_name(obj.context);
+  obj.meta.functionName = _get_function_name(
+    obj.context,
+    null,
+    functionName,
+    obj.meta.backtrace,
+  );
   obj.meta.functionNameOnEnter =
     obj.meta.functionName + functionNameSuffix.onEnter;
   obj.meta.functionNameOnLeave =
@@ -122,6 +159,7 @@ const intercept_helpers = {
     return ptr;
   },
   readOSSL_param_struct: function (params) {
+    // the number and type of arguments returned here differ depending on the OSSL_param object
     let offset = 0;
     const result = {};
     while (true) {
@@ -180,7 +218,20 @@ const intercept_helpers = {
 
       offset += Process.pointerSize * 5; // Move to next struct
     }
-    return result;
+
+    if (result.key == null) {
+      result.key = "0x00";
+    }
+    if (result.salt == null) {
+      result.salt = "0x00";
+    }
+    if (result.data == null) {
+      result.data = "0x00";
+    }
+
+    const result_sorted = utils.sortKeysFor(result);
+
+    return result_sorted;
   },
   getKeyLength: function (cipher_ctx_ptr, cipher_ptr) {
     try {
@@ -233,10 +284,14 @@ const intercept_helpers = {
     const out_len = Memory.readUInt(out_len_ptr);
 
     if (out_len <= 0) {
+      if (core_name_ossl === "seed" || core_name_ossl === "generator") {
+        // seed and generator are null for the X25519 curve
+        return "0x00";
+      }
+
       logger.error(
         `unexpected out len for ${core_name_ossl} in libcrypto helpers EVP_PKEY_get_octet_string_param`,
       );
-      return null;
     }
 
     const buffer_ptr = Memory.alloc(out_len);
@@ -303,7 +358,7 @@ const intercept_helpers = {
     );
   },
   getPrivateKeyFromPKEY: function (evp_pkey_ptr, sn) {
-    if (sn === "id-ecPublicKey") {
+    if (sn === "id-ecPublicKey" || sn === "X25519") {
       return intercept_helpers.getEcPrivateKeyFromPKEY(evp_pkey_ptr);
     }
     if (sn === "rsaEncryption") {
@@ -384,7 +439,7 @@ const intercept_helpers = {
     return { public_key, seed, generator };
   },
   getPublicKeyFromPKEY: function (evp_pkey_ptr, sn) {
-    if (sn === "id-ecPublicKey") {
+    if (sn === "id-ecPublicKey" || sn === "X25519") {
       return intercept_helpers.getEcPublicKeyFromPKEY(evp_pkey_ptr);
     }
 
@@ -424,17 +479,23 @@ const intercept_helpers = {
       libcrypto_functions.EVP_CIPHER_get0_description(evp_cipher_ptr);
     return Memory.readUtf8String(descriptionPointer);
   },
-  handleOnEnter_EVP_CipherInit_ex: function (args, obj) {
-    // _add_meta_information(this);
-    // if (this.meta.skip_internal_call) return;
+  handleOnEnter_EVP_CipherInit: function (args) {
+    _add_meta_information(this, "EVP_CipherInit");
+    if (this.meta.skip_internal_call) return;
 
     obj.evp_cipher_ctx_ptr = args[0];
     obj.evp_cipher_ptr = args[1];
-    obj.key_ptr = args[3];
-    obj.iv_ptr = args[4];
-    obj.enc = args[5];
+    obj.key_ptr = args[2];
+    obj.iv_ptr = args[3];
+    obj.enc = args[4];
 
-    // intercept_helpers.EVP_CipherInit_update_key_iv_enc(this)
+    // for more efficient rewriting, we split the events printed here also by function name
+    if (!obj.key_ptr.isNull() && !obj.iv_ptr.isNull()) {
+      obj.meta.functioNameOnEnter =
+        obj.meta.functionName +
+        "_IV_AND_KEY_PRESENT" +
+        functionNameSuffix.onEnter;
+    }
 
     const result = {
       backtrace: obj.meta.backtrace,
@@ -443,54 +504,45 @@ const intercept_helpers = {
     };
     send(result);
   },
-  handleOnEnter_EVP_CipherInit_all: function (args) {
-    _add_meta_information(this);
+  handleOnEnter_EVP_CipherInit_ex: function (args) {
+    _add_meta_information(this, "EVP_CipherInit_ex");
     if (this.meta.skip_internal_call) return;
 
-    if (
-      this.meta.functionName === "EVP_CipherInit" ||
-      this.meta.functionName === "EVP_CipherInit_ex2"
-    ) {
-      intercept_helpers.handleOnEnter_EVP_CipherInit_CipherInit_ex2(args, this);
-      return;
-    }
+    this.evp_cipher_ctx_ptr = args[0];
+    this.evp_cipher_ptr = args[1];
+    this.key_ptr = args[3];
+    this.iv_ptr = args[4];
+    this.enc = args[5];
 
-    if (this.meta.functionName === "EVP_CipherInit_ex") {
-      intercept_helpers.handleOnEnter_EVP_CipherInit_ex(args, this);
-      return;
-    }
-
-    logger.error(`Unexpected branch for ${this.meta.functionName}`);
+    const result = {
+      backtrace: this.meta.backtrace,
+      functionName: this.meta.functionNameOnEnter,
+      cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
+    };
+    send(result);
   },
-  handleOnEnter_EVP_CipherInit_CipherInit_ex2: function (args, obj) {
-    // _add_meta_information(this);
-    // if (this.meta.skip_internal_call) return;
+  handleOnEnter_EVP_CipherInit_ex2: function (args) {
+    _add_meta_information(this, "EVP_CipherInit_ex2");
+    if (this.meta.skip_internal_call) return;
 
-    obj.evp_cipher_ctx_ptr = args[0];
-    obj.evp_cipher_ptr = args[1];
-    obj.key_ptr = args[2];
-    obj.iv_ptr = args[3];
-    obj.enc = args[4];
-
-    // intercept_helpers.EVP_CipherInit_update_key_iv_enc(this)
+    this.evp_cipher_ctx_ptr = args[0];
+    this.evp_cipher_ptr = args[1];
+    this.key_ptr = args[2];
+    this.iv_ptr = args[3];
+    this.enc = args[4];
 
     // for more efficient rewriting, we split the events printed here also by function name
-    if (!obj.key_ptr.isNull() && !obj.iv_ptr.isNull()) {
-      obj.meta.functioNameOnEnter =
-        obj.meta.functionName +
+    if (!this.key_ptr.isNull() && !this.iv_ptr.isNull()) {
+      this.meta.functioNameOnEnter =
+        this.meta.functionName +
         "_IV_AND_KEY_PRESENT" +
         functionNameSuffix.onEnter;
-      // obj.meta.functionNameOnLeave =
-      //   obj.meta.functionName + functionNameSuffix.onLeave;
     }
 
     const result = {
-      backtrace: obj.meta.backtrace,
-      functionName: obj.meta.functionNameOnEnter,
-      cipher_ctx_ptr: obj.evp_cipher_ctx_ptr,
-      // iv: obj.hexStringIV,
-      // key: obj.hexStringKey,
-      // enc_readable: obj.enc_readable,
+      backtrace: this.meta.backtrace,
+      functionName: this.meta.functionNameOnEnter,
+      cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
     };
     send(result);
   },
@@ -554,7 +606,7 @@ const intercept_helpers = {
     send(result);
   },
   handleOnEnter_EVP_CipherUpdate: function (args) {
-    _add_meta_information(this);
+    _add_meta_information(this, "EVP_CipherUpdate");
     if (this.meta.skip_internal_call) return;
 
     this.evp_cipher_ctx_ptr = args[0];
@@ -596,7 +648,6 @@ const intercept_helpers = {
     send(result);
   },
   handleOnLeave_EVP_CipherUpdate: function (retval) {
-    _add_meta_information(this);
     if (this.meta.skip_internal_call) return;
 
     const outlen = Memory.readUInt(this.outlen_ptr);
@@ -628,22 +679,22 @@ const intercept_helpers = {
     //     Out (length: ${outlen}, string): ${function_output}
     //     `)
   },
-  handleOnEnter_EVP_CipherFinal: function (args) {
-    _add_meta_information(this);
-    if (this.meta.skip_internal_call) return;
+  handleOnEnter_EVP_CipherFinal: function (args, self, functionName) {
+    _add_meta_information(self, functionName);
+    if (self.meta.skip_internal_call) return;
     // int EVP_CipherFinal(EVP_CIPHER_CTX *ctx, unsigned char *outm, int *outl);
-    this.evp_cipher_ctx_ptr = args[0];
-    this.out_ptr = args[1];
-    this.outlen_ptr = args[2];
-    this.description = intercept_helpers
-      .getAlgorithmDescription(this.evp_cipher_ctx_ptr)
+    self.evp_cipher_ctx_ptr = args[0];
+    self.out_ptr = args[1];
+    self.outlen_ptr = args[2];
+    self.description = intercept_helpers
+      .getAlgorithmDescription(self.evp_cipher_ctx_ptr)
       .toUpperCase();
 
     const result = {
-      backtrace: this.meta.backtrace,
-      functionName: this.meta.functionNameOnEnter,
-      cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
-      description: this.description,
+      backtrace: self.meta.backtrace,
+      functionName: self.meta.functionNameOnEnter,
+      cipher_ctx_ptr: self.evp_cipher_ctx_ptr,
+      description: self.description,
     };
     send(result);
   },
@@ -665,61 +716,91 @@ const intercept_helpers = {
     };
     result.retval = retval;
     send(result);
-
-    // Output (length: ${outlen}, string): ${out}
-    // send(`[LEAVE] Function: ${DebugSymbol.fromAddress(this.context.pc).name};
-    //     Cipher CTX PTR: ${this.evp_cipher_ctx_ptr}
-    //     description: ${description.toUpperCase()}
-    //     Output (length: ${outlen}, HEX): ${out_hex}`)
   },
-  handleOnEnter_EVP_RAND_Bytes: function (args) {
-    _add_meta_information(this);
+  handleOnEnter_RAND_bytes: function (args) {
+    _add_meta_information(this, "RAND_bytes");
     if (this.meta.skip_internal_call) return;
 
-    if (this.meta.functionName === "RAND_bytes") {
-      // int RAND_bytes(unsigned char *buf, int num);
-      this.buf_ptr = args[0];
-      this.num = args[1].toInt32();
-    }
-    if (this.meta.functionName === "RAND_priv_bytes") {
-      // int RAND_priv_bytes(unsigned char *buf, int num);
-      this.buf_ptr = args[0];
-      this.num = args[1].toInt32();
-    }
-    if (this.meta.functionName === "RAND_bytes_ex") {
-      // int RAND_bytes_ex(OSSL_LIB_CTX *ctx, unsigned char *buf, size_t num, unsigned int strength);
-      this.buf_ptr = args[1];
-      this.num = args[2].toUInt32();
-      this.strength = args[3].toUInt32();
-    }
-    if (this.meta.functionName === "RAND_priv_bytes_ex") {
-      // int RAND_priv_bytes_ex(OSSL_LIB_CTX *ctx, unsigned char *buf, size_t num, unsigned int strength);
-      this.buf_ptr = args[1];
-      this.num = args[2].toUInt32();
-      this.strength = args[3].toUInt32();
-    }
+    // int RAND_bytes(unsigned char *buf, int num);
+    this.buf_ptr = args[0];
+    this.num = args[1].toInt32();
 
-    if (this.buf_ptr == null || this.num == null) {
-      send([
-        "LOG",
-        "WARNING",
-        `unexpected unable to read buf_ptr and num at ${this.meta.functionName}`,
-      ]);
-    }
-
-    const bufValue = intercept_helpers.readMemoryAsHexStringFromPtr(
-      this.buf_ptr,
-      this.num,
-    );
     const result = {
       backtrace: this.meta.backtrace,
       functionName: this.meta.functionNameOnEnter,
-      bufValue,
+      buf_ptr: bufValue,
       num: this.num,
     };
     send(result);
   },
-  handleOnLeave_EVP_RAND_bytes: function (retval) {
+  handleOnEnter_RAND_priv_bytes: function (args) {
+    _add_meta_information(this, "RAND_priv_bytes");
+    if (this.meta.skip_internal_call) return;
+
+    // int RAND_priv_bytes(unsigned char *buf, int num);
+    this.buf_ptr = args[0];
+    this.num = args[1].toInt32();
+
+    if (this.buf_ptr == null || this.num == null) {
+      logger.error(
+        `unexpected unable to read buf_ptr and num at ${this.meta.functionName}`,
+      );
+    }
+
+    const result = {
+      backtrace: this.meta.backtrace,
+      functionName: this.meta.functionNameOnEnter,
+      buf_ptr: this.buf_ptr,
+      num: this.num,
+    };
+    send(result);
+  },
+  handleOnEnter_RAND_bytes_ex: function (args) {
+    _add_meta_information(this, "RAND_bytes_ex");
+    if (this.meta.skip_internal_call) return;
+
+    // int RAND_bytes_ex(OSSL_LIB_CTX *ctx, unsigned char *buf, size_t num, unsigned int strength);
+    this.buf_ptr = args[1];
+    this.num = args[2].toUInt32();
+    this.strength = args[3].toUInt32();
+
+    if (this.buf_ptr == null || this.num == null) {
+      logger.error(
+        `unexpected unable to read buf_ptr and num at ${this.meta.functionName}`,
+      );
+    }
+
+    const result = {
+      backtrace: this.meta.backtrace,
+      functionName: this.meta.functionNameOnEnter,
+      buf_ptr: this.buf_ptr,
+      num: this.num,
+    };
+    send(result);
+  },
+  handleOnEnter_RAND_priv_bytes_ex: function (args) {
+    _add_meta_information(this, "RAND_priv_bytes_ex");
+    if (this.meta.skip_internal_call) return;
+
+    this.buf_ptr = args[1];
+    this.num = args[2].toUInt32();
+    this.strength = args[3].toUInt32();
+
+    if (this.buf_ptr == null || this.num == null) {
+      logger.error(
+        `unexpected unable to read buf_ptr and num at ${this.meta.functionName}`,
+      );
+    }
+
+    const result = {
+      backtrace: this.meta.backtrace,
+      functionName: this.meta.functionNameOnEnter,
+      buf_ptr: this.buf_ptr,
+      num: this.num,
+    };
+    send(result);
+  },
+  handleOnLeave_EVP_RAND_bytes_all: function (retval) {
     if (this.meta.skip_internal_call) return;
 
     const bufValue = intercept_helpers.readMemoryAsHexStringFromPtr(
@@ -729,26 +810,27 @@ const intercept_helpers = {
     const result = {
       backtrace: this.meta.backtrace,
       functionName: this.meta.functionNameOnLeave,
+      buf_ptr: this.buf_ptr,
       bufValue,
       num: this.num,
     };
     result.retval = retval;
     send(result);
   },
-  handleOnEnter_EVP_DigestInit: function (args) {
+  handleOnEnter_EVP_DigestInit: function (args, self, functionName) {
     // int EVP_DigestInit_ex(EVP_MD_CTX *ctx, const EVP_MD *type, ENGINE *impl);
     // int EVP_DigestInit_ex2(EVP_MD_CTX *ctx, const EVP_MD *type, const OSSL_PARAM params[]);
-    _add_meta_information(this);
-    if (this.meta.skip_internal_call) return;
+    _add_meta_information(self, functionName);
+    if (self.meta.skip_internal_call) return;
 
-    this.evp_md_ctx_ptr = args[0];
-    this.evp_md_ptr = args[1];
+    self.evp_md_ctx_ptr = args[0];
+    self.evp_md_ptr = args[1];
 
     const result = {
-      functionName: this.meta.functionNameOnEnter,
-      backtrace: this.meta.backtrace,
-      evp_md_ctx_ptr: this.evp_md_ctx_ptr,
-      // evp_md_ptr: this.evp_md_ptr
+      functionName: self.meta.functionNameOnEnter,
+      backtrace: self.meta.backtrace,
+      evp_md_ctx_ptr: self.evp_md_ctx_ptr,
+      // evp_md_ptr: self.evp_md_ptr
     };
 
     send(result);
@@ -771,7 +853,7 @@ const intercept_helpers = {
   handleOnEnter_EVP_DigestUpdate: function (args) {
     // int EVP_DigestUpdate(EVP_MD_CTX *ctx, const void *d, size_t cnt);
     // Hashes cnt bytes of data at d into the digest context ctx. This function can be called several times on the same ctx to hash additional data.
-    _add_meta_information(this);
+    _add_meta_information(this, "EVP_DigestUpdate");
     if (this.meta.skip_internal_call) return;
 
     this.evp_md_ctx_ptr = args[0];
@@ -803,29 +885,29 @@ const intercept_helpers = {
     result.retval = retval;
     send(result);
   },
-  handleOnEnter_EVP_DigestFinal: function (args) {
+  handleOnEnter_EVP_DigestFinal: function (args, self, functionName) {
     // int EVP_DigestFinal_ex(EVP_MD_CTX *ctx, unsigned char *md, unsigned int *s);
-    _add_meta_information(this);
-    if (this.meta.skip_internal_call) return;
+    _add_meta_information(self, functionName);
+    if (self.meta.skip_internal_call) return;
 
-    this.evp_md_ctx_ptr = args[0];
-    this.md_char_ptr = args[1];
-    this.s_ptr = args[2];
-    // this.svalue = this.s_ptr.isNull() ? null : Memory.readUInt(this.s_ptr);
+    self.evp_md_ctx_ptr = args[0];
+    self.md_char_ptr = args[1];
+    self.s_ptr = args[2];
+    // self.svalue = self.s_ptr.isNull() ? null : Memory.readUInt(self.s_ptr);
 
-    this.md_ptr = libcrypto_functions.EVP_MD_CTX_get0_md(this.evp_md_ctx_ptr);
-    this.md_size = libcrypto_functions.EVP_MD_get_size(this.md_ptr);
-    this.mdvalue = intercept_helpers.readMemoryAsHexStringFromPtr(
-      this.md_char_ptr,
-      this.md_size,
+    self.md_ptr = libcrypto_functions.EVP_MD_CTX_get0_md(self.evp_md_ctx_ptr);
+    self.md_size = libcrypto_functions.EVP_MD_get_size(self.md_ptr);
+    self.mdvalue = intercept_helpers.readMemoryAsHexStringFromPtr(
+      self.md_char_ptr,
+      self.md_size,
     );
 
     const result = {
-      functionName: this.meta.functionNameOnEnter,
-      backtrace: this.meta.backtrace,
-      evp_md_ctx_ptr: this.evp_md_ctx_ptr,
-      mdvalue: this.mdvalue,
-      mdsize: this.md_size,
+      functionName: self.meta.functionNameOnEnter,
+      backtrace: self.meta.backtrace,
+      evp_md_ctx_ptr: self.evp_md_ctx_ptr,
+      mdvalue: self.mdvalue,
+      mdsize: self.md_size,
       // svalue: this.svalue,
     };
     send(result);
@@ -855,7 +937,7 @@ const intercept_helpers = {
     // int EVP_PKEY_generate(EVP_PKEY_CTX *ctx, EVP_PKEY **ppkey);
     //   int EVP_PKEY_keygen(EVP_PKEY_CTX *ctx, EVP_PKEY **ppkey);
 
-    _add_meta_information(this);
+    _add_meta_information(this, "EVP_PKEY_keygen");
     if (this.meta.skip_internal_call) return;
 
     this.evp_pkey_ctx_ptr = args[0];
@@ -1258,17 +1340,17 @@ const intercept = {
   },
   EVP_CipherInit: {
     // int EVP_CipherInit(EVP_CIPHER_CTX *ctx, const EVP_CIPHER *type, const unsigned char *key, const unsigned char *iv, int enc);
-    onEnter: intercept_helpers.handleOnEnter_EVP_CipherInit_all,
+    onEnter: intercept_helpers.handleOnEnter_EVP_CipherInit,
     onLeave: intercept_helpers.handleOnLeave_EVP_CipherInit,
   },
   EVP_CipherInit_ex: {
     // int EVP_CipherInit_ex(EVP_CIPHER_CTX *ctx, const EVP_CIPHER *type, ENGINE *impl, const unsigned char *key, const unsigned char *iv, int enc);
-    onEnter: intercept_helpers.handleOnEnter_EVP_CipherInit_all,
+    onEnter: intercept_helpers.handleOnEnter_EVP_CipherInit_ex,
     onLeave: intercept_helpers.handleOnLeave_EVP_CipherInit,
   },
   EVP_CipherInit_ex2: {
     // int EVP_CipherInit_ex2(EVP_CIPHER_CTX *ctx, const EVP_CIPHER *type, const unsigned char *key, const unsigned char *iv, int enc, const OSSL_PARAM params[]);
-    onEnter: intercept_helpers.handleOnEnter_EVP_CipherInit_all,
+    onEnter: intercept_helpers.handleOnEnter_EVP_CipherInit_ex2,
     onLeave: intercept_helpers.handleOnLeave_EVP_CipherInit,
   },
   EVP_CipherUpdate: {
@@ -1276,16 +1358,28 @@ const intercept = {
     onLeave: intercept_helpers.handleOnLeave_EVP_CipherUpdate,
   },
   EVP_CipherFinal: {
-    onEnter: intercept_helpers.handleOnEnter_EVP_CipherFinal,
+    onEnter: function (args) {
+      intercept_helpers.handleOnEnter_EVP_CipherFinal(
+        args,
+        this,
+        "EVP_CipherFinal",
+      );
+    },
     onLeave: intercept_helpers.handleOnLeave_EVP_CipherFinal,
   },
   EVP_CipherFinal_ex: {
-    onEnter: intercept_helpers.handleOnEnter_EVP_CipherFinal,
+    onEnter: function (args) {
+      intercept_helpers.handleOnEnter_EVP_CipherFinal(
+        args,
+        this,
+        "EVP_CipherFinal_ex",
+      );
+    },
     onLeave: intercept_helpers.handleOnLeave_EVP_CipherFinal,
   },
   EVP_CIPHER_CTX_free: {
     onEnter: function (args) {
-      _add_meta_information(this);
+      _add_meta_information(this, "EVP_CIPHER_CTX_free");
       if (this.meta.skip_internal_call) return;
 
       this.evp_cipher_ctx_ptr = args[0];
@@ -1311,7 +1405,7 @@ const intercept = {
   },
   EVP_CIPHER_CTX_reset: {
     onEnter: function (args) {
-      _add_meta_information(this);
+      _add_meta_information(this, "EVP_CIPHER_CTX_reset");
       if (this.meta.skip_internal_call) return;
 
       this.evp_cipher_ctx_ptr = args[0];
@@ -1338,7 +1432,7 @@ const intercept = {
     // int EVP_CIPHER_CTX_ctrl(EVP_CIPHER_CTX *ctx, int cmd, int p1, void *p2);
     // Example: EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_AEAD_GET_TAG, taglen, tag)
     onEnter: function (args) {
-      _add_meta_information(this);
+      _add_meta_information(this, "EVP_CIPHER_CTX_ctrl");
       if (this.meta.skip_internal_call) return;
 
       this.evp_cipher_ctx_ptr = args[0];
@@ -1398,7 +1492,7 @@ const intercept = {
   EVP_CIPHER_CTX_set_params: {
     // int EVP_CIPHER_CTX_set_params(EVP_CIPHER_CTX *ctx, const OSSL_PARAM params[]);
     onEnter: function (args) {
-      _add_meta_information(this);
+      _add_meta_information(this, "EVP_CIPHER_CTX_set_params");
       // if (this.meta.skip_internal_call) return;
 
       this.evp_cipher_ctx_ptr = args[0];
@@ -1435,7 +1529,7 @@ const intercept = {
     //                unsigned int strength, int prediction_resistance,
     //                const unsigned char *addin, size_t addin_len);
     onEnter: function (args) {
-      _add_meta_information(this);
+      _add_meta_information(this, "EVP_RAND_generate");
       if (this.meta.skip_internal_call) return;
 
       this.evp_rand_ctx_ptr = args[0];
@@ -1492,28 +1586,28 @@ const intercept = {
   },
   RAND_bytes: {
     // int RAND_bytes(unsigned char *buf, int num);
-    onEnter: intercept_helpers.handleOnEnter_EVP_RAND_Bytes,
-    onLeave: intercept_helpers.handleOnLeave_EVP_RAND_bytes,
+    onEnter: intercept_helpers.handleOnEnter_RAND_bytes,
+    onLeave: intercept_helpers.handleOnLeave_EVP_RAND_bytes_all,
   },
   RAND_bytes_ex: {
     // int RAND_bytes_ex(OSSL_LIB_CTX *ctx, unsigned char *buf, size_t num, unsigned int strength);
-    onEnter: intercept_helpers.handleOnEnter_EVP_RAND_Bytes,
-    onLeave: intercept_helpers.handleOnLeave_EVP_RAND_bytes,
+    onEnter: intercept_helpers.handleOnEnter_RAND_bytes_ex,
+    onLeave: intercept_helpers.handleOnLeave_EVP_RAND_bytes_all,
   },
   RAND_priv_bytes: {
     // int RAND_priv_bytes(unsigned char *buf, int num);
-    onEnter: intercept_helpers.handleOnEnter_EVP_RAND_Bytes,
-    onLeave: intercept_helpers.handleOnLeave_EVP_RAND_bytes,
+    onEnter: intercept_helpers.handleOnEnter_RAND_priv_bytes,
+    onLeave: intercept_helpers.handleOnLeave_EVP_RAND_bytes_all,
   },
   RAND_priv_bytes_ex: {
     // int RAND_priv_bytes_ex(OSSL_LIB_CTX *ctx, unsigned char *buf, size_t num, unsigned int strength);
-    onEnter: intercept_helpers.handleOnEnter_EVP_RAND_Bytes,
-    onLeave: intercept_helpers.handleOnLeave_EVP_RAND_bytes,
+    onEnter: intercept_helpers.handleOnEnter_RAND_priv_bytes_ex,
+    onLeave: intercept_helpers.handleOnLeave_EVP_RAND_bytes_all,
   },
   EVP_MD_CTX_free: {
     // void EVP_MD_CTX_free(EVP_MD_CTX *ctx);
     onEnter: function (args) {
-      _add_meta_information(this);
+      _add_meta_information(this, "EVP_MD_CTX_free");
       if (this.meta.skip_internal_call) return;
 
       this.evp_md_ctx_ptr = args[0];
@@ -1542,7 +1636,7 @@ const intercept = {
   EVP_MD_CTX_copy_ex: {
     // int EVP_MD_CTX_copy_ex(EVP_MD_CTX *out, const EVP_MD_CTX *in);
     onEnter: function (args) {
-      _add_meta_information(this);
+      _add_meta_information(this, "EVP_MD_CTX_copy_ex");
       if (this.meta.skip_internal_call) return;
       this.evp_md_ctx_ptr_out = args[0];
       this.evp_md_ctx_ptr_in = args[1];
@@ -1570,12 +1664,24 @@ const intercept = {
   },
   EVP_DigestInit_ex2: {
     // int EVP_DigestInit_ex2(EVP_MD_CTX *ctx, const EVP_MD *type, const OSSL_PARAM params[]);
-    onEnter: intercept_helpers.handleOnEnter_EVP_DigestInit,
+    onEnter: function (args) {
+      intercept_helpers.handleOnEnter_EVP_DigestInit(
+        args,
+        this,
+        "EVP_DigestInit_ex2",
+      );
+    },
     onLeave: intercept_helpers.handleOnLeave_EVP_DigestInit,
   },
   EVP_DigestInit_ex: {
     // int EVP_DigestInit_ex(EVP_MD_CTX *ctx, const EVP_MD *type, ENGINE *impl);
-    onEnter: intercept_helpers.handleOnEnter_EVP_DigestInit,
+    onEnter: function (args) {
+      intercept_helpers.handleOnEnter_EVP_DigestInit(
+        args,
+        this,
+        "EVP_DigestInit_ex",
+      );
+    },
     onLeave: intercept_helpers.handleOnLeave_EVP_DigestInit,
   },
   EVP_DigestUpdate: {
@@ -1585,18 +1691,30 @@ const intercept = {
   },
   EVP_DigestFinal_ex: {
     // int EVP_DigestFinal_ex(EVP_MD_CTX *ctx, unsigned char *md, unsigned int *s);
-    onEnter: intercept_helpers.handleOnEnter_EVP_DigestFinal,
+    onEnter: function (args) {
+      intercept_helpers.handleOnEnter_EVP_DigestFinal(
+        args,
+        this,
+        "EVP_DigestFinal_ex",
+      );
+    },
     onLeave: intercept_helpers.handleOnLeave_EVP_DigestFinal,
   },
   EVP_DigestFinal: {
     // int EVP_DigestFinal(EVP_MD_CTX *ctx, unsigned char *md, unsigned int *s);
-    onEnter: intercept_helpers.handleOnEnter_EVP_DigestFinal,
+    onEnter: function (args) {
+      intercept_helpers.handleOnEnter_EVP_DigestFinal(
+        args,
+        this,
+        "EVP_DigestFinal",
+      );
+    },
     onLeave: intercept_helpers.handleOnLeave_EVP_DigestFinal,
   },
   EVP_KDF_derive: {
     // int EVP_KDF_derive(EVP_KDF_CTX *ctx, unsigned char *key, size_t keylen, const OSSL_PARAM params[]);
     onEnter: function (args) {
-      _add_meta_information(this);
+      _add_meta_information(this, "EVP_KDF_derive");
       if (this.meta.skip_internal_call) return;
 
       this.evp_kdf_ctx_ptr = args[0];
@@ -1649,7 +1767,7 @@ const intercept = {
   },
   EVP_PKEY_CTX_free: {
     onEnter: function (args) {
-      _add_meta_information(this);
+      _add_meta_information(this, "EVP_PKEY_CTX_free");
       if (this.meta.skip_internal_call) return;
 
       this.evp_pkey_ctx_ptr = args[0];
@@ -1677,7 +1795,7 @@ const intercept = {
   EVP_PKEY_free: {
     // void EVP_PKEY_free(EVP_PKEY *key);
     onEnter: function (args) {
-      _add_meta_information(this);
+      _add_meta_information(this, "EVP_PKEY_free");
       if (this.meta.skip_internal_call) return;
 
       this.evp_pkey_ptr = args[0];
@@ -1707,7 +1825,7 @@ const intercept = {
   EVP_PKEY_derive: {
     // int EVP_PKEY_derive(EVP_PKEY_CTX *ctx, unsigned char *key, size_t *keylen);
     onEnter: function (args) {
-      _add_meta_information(this);
+      _add_meta_information(this, "EVP_PKEY_derive");
       if (this.meta.skip_internal_call) return;
 
       this.evp_pkey_ctx_ptr = args[0];
@@ -1741,13 +1859,6 @@ const intercept = {
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
 
-      // send(["LOG", "DEBUG", `in ${this.meta.functionNameOnLeave}, key ptr is ${this.key_ptr}`])
-
-      // if (this.key_ptr.isNull()) {
-      //     send(["LOG", "DEBUG", `key ptr is 0 ${this.key_ptr} ${this.meta.functionNameOnLeave}`])
-      //     return
-      // }
-
       this.keyvalue = intercept_helpers.readMemoryAsHexStringFromPtr(
         this.key_ptr,
         this.keylen,
@@ -1766,7 +1877,7 @@ const intercept = {
   EVP_PKEY_derive_set_peer: {
     // int EVP_PKEY_derive_set_peer(EVP_PKEY_CTX *ctx, EVP_PKEY *peer);
     onEnter: function (args) {
-      _add_meta_information(this);
+      _add_meta_information(this, "EVP_PKEY_derive_set_peer");
       if (this.meta.skip_internal_call) return;
 
       this.evp_pkey_ctx_ptr = args[0];
@@ -1821,7 +1932,7 @@ const intercept = {
     //                           const char *props, EVP_PKEY *pkey,
     //                           const OSSL_PARAM params[]);
     onEnter: function (args) {
-      _add_meta_information(this);
+      _add_meta_information(this, "EVP_DigestSignInit_ex");
       if (this.meta.skip_internal_call) return;
 
       this.evp_md_ctx_ptr = args[0];
@@ -1846,6 +1957,16 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
+      if (this.evp_pkey_ctx_ptr_ptr.isNull()) {
+        // The documentation states:
+        //       EVP_DigestSignInit() and EVP_DigestSignInit_ex() functions can be called multiple times on a context
+        //       and the parameters set by previous calls should be preserved if the pkey
+        //       parameter is NULL. The call then just resets the state of the ctx.
+        // Thus, as we retrieve information querying the objects themself, we just need to observe the last call to it
+        // Note: this may also be beneficial for EVP_Cipher; if we manage to retrieve the key through the object,
+        //         we could skip logging the "incomplete" calls to that function but only log the relevant one.
+        return (this.meta.skip_internal_call = true);
+      }
 
       this.pkey_ctx_ptr = Memory.readPointer(this.evp_pkey_ctx_ptr_ptr);
 
@@ -1882,7 +2003,7 @@ const intercept = {
     //                    size_t *siglen, const unsigned char *tbs,
     //                    size_t tbslen);
     onEnter: function (args) {
-      _add_meta_information(this);
+      _add_meta_information(this, "EVP_DigestSign");
       if (this.meta.skip_internal_call) return;
 
       this.evp_md_ctx_ptr = args[0];
@@ -1979,5 +2100,5 @@ rpc.exports.hookSslFunctions = () => {
   if (program_options.print_function_names)
     console.log(hooked_functions.sort().join("\n"));
 
-  return [hooked_functions.length, module.name];
+  return [hooked_functions.length, module.name, functions];
 };

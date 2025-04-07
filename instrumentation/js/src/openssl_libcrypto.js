@@ -60,6 +60,11 @@ function _get_function_name(context, suffix, functionName, backtrace) {
     logger.warning(
       `Function name not present in implementation ${utils.getCodeLocation()}.`,
     );
+  }
+  if (
+    functionName == null ||
+    functionName === "__default_intercept_function__"
+  ) {
     // even though DebugSymbols work fine for the default nginx openssl libcrypto lib,
     // sporadically, it does not for the apache lib
     functionName = DebugSymbol.fromAddress(context.pc).name;
@@ -219,6 +224,7 @@ const intercept_helpers = {
       offset += Process.pointerSize * 5; // Move to next struct
     }
 
+    // for interpretation by SPECMON
     if (result.key == null) {
       result.key = "0x00";
     }
@@ -1332,7 +1338,7 @@ const intercept_todo_but_no_test_case = {
 const intercept = {
   __default_intercept: {
     onEnter: function (args) {
-      _add_meta_information(this);
+      _add_meta_information(this, "__default_intercept_function__");
       if (this.meta.skip_internal_call) return;
       const result = { functionName: this.meta.functionName };
       send(result);

@@ -235,7 +235,9 @@ const intercept_helpers = {
       result.data = "0x00";
     }
 
-    const result_sorted = utils.sortKeysFor(result);
+    const result_sorted = utils.sortKeysFor(
+      utils.prefix_entries(result, "ossl_param_"),
+    );
 
     return result_sorted;
   },
@@ -2072,6 +2074,82 @@ const intercept = {
       };
       utils.flatMerge(result, public_key);
       utils.flatMerge(result, private_key);
+      result.retval = retval;
+      send(result);
+    },
+  },
+  EVP_Q_mac: {
+    // unsigned char *EVP_Q_mac(OSSL_LIB_CTX *libctx, const char *name, const char *propq,
+    //                      const char *subalg, const OSSL_PARAM *params,
+    //                      const void *key, size_t keylen,
+    //                      const unsigned char *data, size_t datalen,
+    //                      unsigned char *out, size_t outsize, size_t *outlen);
+    onEnter: function (args) {
+      _add_meta_information(this, "EVP_Q_mac");
+      if (this.meta.skip_internal_call) return;
+
+      this.ossl_lib_ctx_ptr = args[0];
+      this.alg_name_ptr = args[1];
+      this.propq_ptr = args[2];
+      this.subalg_ptr = args[3];
+      this.ossl_param_ptr = args[4];
+      this.key_ptr = args[5];
+      this.keylen = args[6];
+      this.data_ptr = args[7];
+      this.datalen = args[8].toInt32();
+      this.out_ptr = args[9]; // can be a zero pointer, then the returned pointer shows to a buffer
+      this.outsize = args[10].toInt32(); // written by the caller, computation only performed if outsize is sufficient
+      this.outlen_ptr = args[11]; // written by the callee - also on error
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        out_ptr: this.out_ptr,
+        outsize: this.outsize,
+      };
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      const alg_name = Memory.readUtf8String(this.alg_name_ptr);
+
+      // For propq this should be the way to go; untested however
+      // const propq = Memory.readUtf8String(this.propq_ptr);
+
+      const subalg = Memory.readUtf8String(this.subalg_ptr);
+      const ossl_params = intercept_helpers.readOSSL_param_struct(
+        this.ossl_param_ptr,
+      );
+      const data = intercept_helpers.readMemoryAsHexStringFromPtr(
+        this.data_ptr,
+        this.datalen,
+      );
+
+      const outlen = Memory.readUInt(this.outlen_ptr);
+
+      // read the output, should be equal anyway
+      if (this.out_ptr.toString() !== retval.toString()) {
+        logger.warning(`Unexpected unequal ${this.out_ptr} and ${retval}`);
+      }
+      const out_ptr_to_use = this.out_ptr.isNull() ? retval : this.out_ptr;
+      const out = intercept_helpers.readMemoryAsHexStringFromPtr(
+        out_ptr_to_use,
+        outlen,
+      );
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        out_ptr: this.out_ptr,
+        outsize: this.outsize,
+        alg_name,
+        subalg,
+      };
+
+      utils.flatMerge(result, ossl_params);
+      result.data = data;
+      result.out = out;
       result.retval = retval;
       send(result);
     },

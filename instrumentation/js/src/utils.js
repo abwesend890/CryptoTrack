@@ -29,12 +29,21 @@ function sortKeysFor(obj) {
     }, {});
 }
 
+function prefix_entries(obj, prefix) {
+  const result = {};
+  for (let [k, v] of Object.entries(obj)) {
+    result[prefix + k] = v;
+  }
+  return result;
+}
+
 function getCodeLocation() {
   const loc = new Error().stack.split("\n");
   loc.splice(1, 1);
   return loc.join("\n").trim();
 }
 
+module.exports.prefix_entries = prefix_entries;
 module.exports.sortKeysFor = sortKeysFor;
 module.exports.toHexRepr = toHexRepr;
 module.exports.raiseError = raiseException;

@@ -28,9 +28,10 @@ def _on_message_logging(message):
 
 def _on_message_exception(message):
     custom_message_type = message["payload"][0]
+    msg = message["payload"][1]
     if custom_message_type != "EXCEPTION":
         raise Exception("Unexpected branch")
-    logger.error(f"Received exception message: {message["payload"][1]}")
+    logger.error(f"Received exception message: {msg}")
     logger.error("Exiting...")
     exit(1)
 
@@ -49,7 +50,7 @@ def _on_message(message: dict | list, data) -> None:
                 return _on_message_logging(message)
             if message["payload"][0] == "EXCEPTION":
                 return _on_message_exception(message)
-            raise Exception(f"Received unexpected list payload {message["payload"][0]}")
+            raise Exception(f"Received unexpected list payload {message['payload'][0]}")
 
         raise NotImplementedError("Unexpected message type")
     elif message["type"] == "error":

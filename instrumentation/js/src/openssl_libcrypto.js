@@ -2094,7 +2094,7 @@ const intercept = {
       this.subalg_ptr = args[3];
       this.ossl_param_ptr = args[4];
       this.key_ptr = args[5];
-      this.keylen = args[6];
+      this.keylen = args[6].toInt32();
       this.data_ptr = args[7];
       this.datalen = args[8].toInt32();
       this.out_ptr = args[9]; // can be a zero pointer, then the returned pointer shows to a buffer
@@ -2121,6 +2121,12 @@ const intercept = {
       const ossl_params = intercept_helpers.readOSSL_param_struct(
         this.ossl_param_ptr,
       );
+
+      const key = intercept_helpers.readMemoryAsHexStringFromPtr(
+        this.key_ptr,
+        this.keylen,
+      );
+
       const data = intercept_helpers.readMemoryAsHexStringFromPtr(
         this.data_ptr,
         this.datalen,
@@ -2149,6 +2155,7 @@ const intercept = {
 
       utils.flatMerge(result, ossl_params);
       result.data = data;
+      result.key = key;
       result.out = out;
       result.retval = retval;
       send(result);

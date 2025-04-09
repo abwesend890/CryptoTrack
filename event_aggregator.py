@@ -3,7 +3,8 @@
 import asyncio
 import json
 import os.path
-from typing import List
+import time
+from typing import List, Tuple
 
 import frida.core
 import psutil
@@ -20,7 +21,7 @@ from utils.trace_builder import TraceBuilder
 def _on_message_logging(message):
     custom_message_type = message["payload"][0]
     if custom_message_type != "LOG":
-        raise Exception("Unexpected branch")
+        raise Exception("Unexpected branch 1")
     loglevel = message["payload"][1]
     payload = message["payload"][2]
     logger.log(loglevel, payload)
@@ -30,7 +31,7 @@ def _on_message_exception(message):
     custom_message_type = message["payload"][0]
     msg = message["payload"][1]
     if custom_message_type != "EXCEPTION":
-        raise Exception("Unexpected branch")
+        raise Exception("Unexpected branch 2")
     logger.error(f"Received exception message: {msg}")
     logger.error("Exiting...")
     exit(1)
@@ -83,18 +84,23 @@ async def _attach_frida(processes):
         if args.stdin is not None:
             process.stdin.write(args.stdin)
 
+        if args.exec is None:
+            process_name = process.name()
+        else:
+            process_name = args.exec
+
         logger.debug(
-            f"frida attached to {number_hooked} function calls ({module_name_hooked}) on {process.name()} ({process.pid}) ...")
-        if args.exec:
-            stdout, stderr = process.communicate()
-            logger.debug(f"stdout: {stdout}")
-            logger.debug(f"stderr: {stderr}")
+            f"frida attached to {number_hooked} function calls ({module_name_hooked}) on '{process_name}' ({process.pid}) ...")
+        # if args.exec:
+        #     stdout, stderr = process.communicate()
+        #     logger.debug(f"stdout: {stdout}")
+        #     logger.debug(f"stderr: {stderr}")
 
 
 async def run():
     processes = process_utils.get_frida_session(args)
 
-    processes: List[psutil.Process]
+    processes: List[Tuple[frida.core.Device, psutil.Process, frida.core.Session]]
     session: frida.core.Session
     device: frida.core.Device
 
@@ -103,6 +109,17 @@ async def run():
     try:
         await asyncio.create_task(_attach_frida(processes))
         await asyncio.create_task(attach_strace(args, processes, trace_builder, cancel_context))
+        #
+        # if args.exec:
+        #     stdout, stderr = processes[0][1].communicate()
+        #     logger.debug(f"stdout: {stdout}")
+        #     logger.debug(f"stderr: {stderr}")
+        if args.exec:
+            # time.sleep(1)
+            device, process, session = processes[0]
+            # session.resume()
+            device.resume(process.pid)
+            logger.debug(f"resumed pid {process.pid}")
 
         if args.process_name is not None or args.pid:
             await helpers.keep_script_running(processes)

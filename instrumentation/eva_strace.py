@@ -1,4 +1,6 @@
 import asyncio
+
+import frida
 from loguru import logger
 import re
 import select
@@ -245,30 +247,32 @@ def _receive_stream(stream, label, cancel_context: CancellationContext, builder:
             rlist, _, _ = select.select([stream], [], [], 1)  # Check if there is data to read
             if len(rlist) == 0:
                 continue
+            if stream.closed:
+                cancel_context.set()
+                continue
             line = stream.readline()
             if not line:  # End of stream
                 break
             cleaned_line = line.replace("\\x", "").strip()
+            logger.trace("strace received line: " + str(cleaned_line))
             data = _get_formatted_line_as_dict(cleaned_line)
-            # strace_debug_log.write(cleaned_line + "\n")
-            # strace_debug_log.flush()
+            # logger.debug("DATA: " + str(data))
             if data is None:
-                # print(f"[-] Skipped line {line[:50].strip() + "..."}")
+                logger.trace(f"strace skipped line {line[:50].strip() + "..."}")
                 pass
             if data is not None:
                 # to_print = json.dumps(data) + "\n"
                 builder.write_trace(data)
 
                 # print(f"[+] {type(to_print)} {to_print}")
-        except ValueError:
+        except ValueError as e:
             # in on closed
             if cancel_context.is_canceled():
                 break
-            print(f"{C_FAIL}[-] Unexpected branch{C_END}")
+            logger.error(f"Unexpected branch during strace receive stream: {e} ")
 
 
-# tasks.append(loop.create_task(_spawn_strace_process(process.name(), process.pid, trace_builder, lock, cancel_context),
-#                                       name=f"strace_pid_{process.pid}"))
+
 async def _spawn_strace_process(process_name: psutil.Process, pid: str, builder: TraceBuilder,
                                 cancel_context: CancellationContext):
     # -s: print all data and do not abbreviate the data
@@ -299,7 +303,7 @@ async def _spawn_strace_process(process_name: psutil.Process, pid: str, builder:
         stdout_thread.start()
 
         logger.debug(f"strace attached to PID {pid} ({process_name})")
-        # print(f"{C_GREEN}[+] strace attached to {C_ORANGE}{pid} ({process_name}) {C_END}")
+
         # wait for threads
         await asyncio.gather(
             asyncio.to_thread(stderr_thread.join),
@@ -312,7 +316,7 @@ async def _spawn_strace_process(process_name: psutil.Process, pid: str, builder:
             process.stdout.close()
             process.wait()  # Wait for process to finish
 
-            logger.debug(f"Exited strace for for {pid} with exitcode {process.returncode}")
+            logger.debug(f"Exited strace for {pid} with exitcode {process.returncode}")
             # print(
             #     f"{C_GREEN}[+] Exited strace for for {C_ORANGE}{pid}{C_GREEN} with exitcode {C_ORANGE}{process.returncode}{C_END}")
         # if not strace_debug_log.closed:
@@ -320,7 +324,7 @@ async def _spawn_strace_process(process_name: psutil.Process, pid: str, builder:
         #     strace_debug_log.close()
 
 
-async def attach_strace(args: Namespace, processes: List[psutil.Process], trace_builder: TraceBuilder,
+async def attach_strace(args: Namespace, processes: List[Tuple[frida.core.Device, psutil.Process, frida.core.Session]], trace_builder: TraceBuilder,
                         cancel_context: CancellationContext):
     if args.skip_strace_logging:
         return
@@ -328,6 +332,8 @@ async def attach_strace(args: Namespace, processes: List[psutil.Process], trace_
     loop = asyncio.get_running_loop()
     tasks = []
     for device, process, session in processes:
+        process_name = args.exec if args.exec else process.name()
+
         tasks.append(
-            loop.create_task(_spawn_strace_process(process.name(), process.pid, trace_builder, cancel_context),
+            loop.create_task(_spawn_strace_process(process_name, str(process.pid), trace_builder, cancel_context),
                              name=f"strace_pid_{process.pid}"))

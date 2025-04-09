@@ -1,8 +1,9 @@
+import frida
 import setproctitle
 import asyncio
 import os
 import sys
-from typing import List
+from typing import List, Tuple
 
 import psutil
 
@@ -15,7 +16,7 @@ C_FAIL = '\033[91m'
 C_END = '\033[0m'
 
 
-async def keep_script_running(processes: List[psutil.Process]):
+async def keep_script_running(processes: List[Tuple[frida.core.Device, psutil.Process, frida.core.Session]]):
     for device, process, session in processes:
         try:
             while process.is_running():

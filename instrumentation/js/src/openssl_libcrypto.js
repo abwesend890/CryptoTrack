@@ -132,7 +132,7 @@ function _add_meta_information(obj, functionName) {
     obj.meta.functionName + functionNameSuffix.onEnter;
   obj.meta.functionNameOnLeave =
     obj.meta.functionName + functionNameSuffix.onLeave;
-  logger.trace("Function Context: " + obj);
+  logger.trace("Function Context: " + JSON.stringify(obj));
 }
 
 function _shouldSkip(fn) {
@@ -1342,7 +1342,11 @@ const intercept = {
     onEnter: function (args) {
       _add_meta_information(this, "__default_intercept_function__");
       if (this.meta.skip_internal_call) return;
-      const result = { functionName: this.meta.functionName };
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionName,
+      };
       send(result);
     },
   },

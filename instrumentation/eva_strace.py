@@ -12,8 +12,11 @@ from typing import Tuple, List
 
 import psutil
 
-from utils.helpers import C_GREEN, C_END, C_FAIL, C_ORANGE
 from utils.trace_builder import TraceBuilder
+
+
+file_descriptors = dict()
+unfinished_storage = dict()
 
 
 class CancellationContext:
@@ -35,11 +38,6 @@ def __test_prelude(line):
         return False
     return True
 
-
-file_descriptors = dict()
-unfinished_storage = dict()
-
-
 def __get_pid(line):
     match = re.match(r"^\[pid\s+(\d+)\](.*)$", line)
     if match is None:
@@ -47,17 +45,14 @@ def __get_pid(line):
     pid = int(match.group(1))
     return pid
 
-
 def __test_unfinished(line):
     # There may be system call has started but has not yet completed.
     # This typically happens when strace is tracing a system call that is currently blocked or waiting for data.
     # Example: 'read(34,  <unfinished ...>'
     return "<unfinished ...>" in line
 
-
 def __test_resumed(line):
     return re.fullmatch(r"(.*)<\.\.\.\s+\w+\s+resumed>(.*)", line) is not None
-
 
 def __get_function_name_and_rest_from_unfinished(line):
     match = re.match(r"^\[pid\s*\d+\]\s*\d+:\d+:\d+.?\d*\s*(\w+)(.*)<unfinished\s*\.\.\.>$", line)
@@ -67,7 +62,6 @@ def __get_function_name_and_rest_from_unfinished(line):
     rest = match.group(2)
     return function_name, rest
 
-
 def __get_function_name_and_rest_from_resumed(line):
     match = re.match(r"^\[pid\s*\d+\]\s*\d+:\d+:\d+.?\d*\s*<\.\.\.\s*(\w+)\s*resumed>(.*)$", line)
     if match is None:
@@ -75,7 +69,6 @@ def __get_function_name_and_rest_from_resumed(line):
     function_name = match.group(1)
     rest = match.group(2)
     return function_name, rest
-
 
 def __store_unfinished(line):
     pid = __get_pid(line)
@@ -86,7 +79,6 @@ def __store_unfinished(line):
     logger.trace(f"store unfinished {line}")
     # print(f"WARN: store unfinished line {line}")
     return None
-
 
 def __resume_unfinished(line):
     pid = __get_pid(line)
@@ -105,7 +97,6 @@ def __resume_unfinished(line):
         return None
     return _get_formatted_line_as_dict(res, False)
 
-
 def __parse_sendto(line):
     _sendto_fmt_s = r'^sendto\((\d+),.*\)\s*=\s*\d+$'
     match = re.match(_sendto_fmt_s, line)
@@ -114,7 +105,6 @@ def __parse_sendto(line):
 
     file_descriptor_socket = int(match.group(1))
     file_descriptors[file_descriptor_socket] = "sendto"
-
 
 def __parse_recvfrom(line):
     _recvfrom_fmt_s = r'^recvfrom\((\d+),.*\)\s*=\s*\d+$'
@@ -129,12 +119,10 @@ def __parse_recvfrom(line):
     logger.debug(f"Found relevant file descriptor number for network communication: {file_descriptor_socket}", )
     return dict(functionName="recvfrom", src_fd=str(file_descriptor_socket))
 
-
 def __test_error_match(line):
     # there may be syscalls which fail and should be repeated, these can be ignored
     error_match = re.match(r"^\w+\(\d+,\s*0x[0-9A-Fa-f]+,\s*\d+\)\s*=\s*-1\s*EAGAIN.*$", line)
     return error_match is not None
-
 
 def __parse_read(line):
     _read_fmt_s = r'(read)\((\d+),\s*\"([0-9A-Fa-f]*)\",\s*(\d+)\).+'
@@ -152,7 +140,6 @@ def __parse_read(line):
     read_bytes = match.group(3)
     return dict(functionName="read", src_fd=src, data=read_bytes)
 
-
 def __parse_write(line):
     _write_fmt_s = r'(write)\((\d+),\s?\"([0-9A-Fa-f]*)\"[\s,\d)=]+'
     # _write_fmt_s = r'(write)\((\d+<[a-fA-F0-9]+>), ([\w"\\]+), (\d+)\).+'
@@ -169,12 +156,10 @@ def __parse_write(line):
         return None
     return dict(functionName="write", src_fd=src, data=write_bytes)
 
-
 # def __mismatch(line):
 #     logger.error("unrecognized line: ", line)
 #     # print(f"{C_FAIL}ERROR:{C_END} unrecognized {line}")
 #     return True
-
 
 def __remove_pid_and_time_prefix(line):
     # we still added the time within strace command to prevent partial syscall logs
@@ -184,7 +169,6 @@ def __remove_pid_and_time_prefix(line):
         return match.group(2)
     except AttributeError:
         raise Exception(f"Unable to parse line {line}")
-
 
 def __get_function_name_of_interest_with_fd_num(line) -> Tuple[str | None, int | None]:
     # returns None if the function is not of interest
@@ -196,7 +180,6 @@ def __get_function_name_of_interest_with_fd_num(line) -> Tuple[str | None, int |
     fd = int(match.group(2))
     return fn_name, fd
 
-
 def __test_is_relevant(line) -> bool:
     if "resumed" in line:
         return True
@@ -207,7 +190,6 @@ def __test_is_relevant(line) -> bool:
     if fn_name == "recvfrom":
         return True
     return not file_descriptors.get(fd) is None
-
 
 def _get_formatted_line_as_dict(line, do_relevance_rests=True) -> dict | None:
     if do_relevance_rests:
@@ -236,10 +218,6 @@ def _get_formatted_line_as_dict(line, do_relevance_rests=True) -> dict | None:
 
     raise NotImplementedError(f"Unexpected branch, unknown line start {short_line}")
 
-
-# strace_debug_log = open("out/test_log.strace", "w")
-
-
 def _receive_stream(stream, label, cancel_context: CancellationContext, builder: TraceBuilder):
     """Reads a stream line-by-line and reacts to output."""
     while not cancel_context.is_canceled():
@@ -254,11 +232,11 @@ def _receive_stream(stream, label, cancel_context: CancellationContext, builder:
             if not line:  # End of stream
                 break
             cleaned_line = line.replace("\\x", "").strip()
-            logger.trace("strace received line: " + str(cleaned_line))
+            # logger.trace("strace received line: " + str(cleaned_line))
             data = _get_formatted_line_as_dict(cleaned_line)
             # logger.debug("DATA: " + str(data))
             if data is None:
-                logger.trace(f"strace skipped line {line[:50].strip() + "..."}")
+                # logger.trace(f"strace skipped line {line[:50].strip() + "..."}")
                 pass
             if data is not None:
                 # to_print = json.dumps(data) + "\n"
@@ -271,15 +249,13 @@ def _receive_stream(stream, label, cancel_context: CancellationContext, builder:
                 break
             logger.error(f"Unexpected branch during strace receive stream: {e} ")
 
-
-
 async def _spawn_strace_process(process_name: psutil.Process, pid: str, builder: TraceBuilder,
                                 cancel_context: CancellationContext):
     # -s: print all data and do not abbreviate the data
     # -f: also follow subprocesses
     # -t: we need to add time in order to prevent logging of partial syscalls
     # -xx hex format
-    args = f"strace -p {pid} -s 65535 -f -t -e signal=none -e trace=read,write,recvfrom -xx".split(
+    args = f"strace -p {pid} -s 65535 -f -t -e signal=none -e trace=read,write,recvfrom,sendto,send -xx".split(
         " ")
     process = None
     try:
@@ -312,13 +288,15 @@ async def _spawn_strace_process(process_name: psutil.Process, pid: str, builder:
 
     finally:
         if process is not None:
+            logger.debug("Waiting for process to finish...")
+            process.wait()  # Wait for process to finish
+            logger.debug(f"Closing stderr and stdout for {process_name}")
             process.stderr.close()  # Ensure we close the stream
             process.stdout.close()
-            process.wait()  # Wait for process to finish
+
 
             logger.debug(f"Exited strace for {pid} with exitcode {process.returncode}")
-            # print(
-            #     f"{C_GREEN}[+] Exited strace for for {C_ORANGE}{pid}{C_GREEN} with exitcode {C_ORANGE}{process.returncode}{C_END}")
+
         # if not strace_debug_log.closed:
         #     strace_debug_log.flush()
         #     strace_debug_log.close()

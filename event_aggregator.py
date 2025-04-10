@@ -1,9 +1,7 @@
 #!/usr/bin/env python
 
 import asyncio
-import json
 import os.path
-import time
 from typing import List, Tuple
 
 import frida.core
@@ -51,32 +49,31 @@ def _on_message(message: dict | list, data) -> None:
                 return _on_message_logging(message)
             if message["payload"][0] == "EXCEPTION":
                 return _on_message_exception(message)
-            raise Exception(f"Received unexpected list payload {message['payload'][0]}")
-
-        raise NotImplementedError("Unexpected message type")
+            raise NotImplementedError(f"Received unexpected list payload {message['payload'][0]}")
+        raise NotImplementedError(f"Unexpected message type {type(message['payload'])}")
     elif message["type"] == "error":
         logger.error(message["stack"])
 
-
-async def _attach_frida(processes):
+def __read_instrumentation_file():
     path = "instrumentation/js/bundled_instrumentation.js"
     if not os.path.exists(path):
         logger.error(f"File {os.getcwd()}/{path} not found.")
-        logger.error("Make sure create the instrumentation file using webpack. Try using make for a fast setup.")
+        logger.error("Make sure create the instrumentation file using webpack. Try using 'make' for a fast setup.")
         exit(1)
+
     with open(path, "r") as file:
         script_code = file.read()
 
+    return script_code
+
+async def _attach_frida(processes):
     for device, process, session in processes:
-        script = session.create_script(script_code)
+        script = session.create_script(__read_instrumentation_file())
         script.load()
         script.on("message", _on_message)
 
         script.exports_sync.set_program_options(args.__dict__)
         number_hooked, module_name_hooked, functions = script.exports_sync.hook_ssl_functions()
-
-        # with open("out/function_debug_log", "w") as file:
-        #     file.write(json.dumps(functions))
 
         if args.print_function_names:
             input("Press any key to continue...")
@@ -120,6 +117,7 @@ async def run():
             # session.resume()
             device.resume(process.pid)
             logger.debug(f"resumed pid {process.pid}")
+            process.wait()
 
         if args.process_name is not None or args.pid:
             await helpers.keep_script_running(processes)

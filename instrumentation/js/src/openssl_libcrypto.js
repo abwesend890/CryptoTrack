@@ -164,6 +164,7 @@ const intercept_helpers = {
     return ptr;
   },
   readOSSL_param_struct: function (params) {
+    if (params.isNull()) return null;
     // the number and type of arguments returned here differ depending on the OSSL_param object
     let offset = 0;
     const result = {};

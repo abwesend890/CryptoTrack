@@ -2084,6 +2084,172 @@ const intercept = {
       send(result);
     },
   },
+  EVP_DigestVerify: {
+    // int EVP_DigestVerify(EVP_MD_CTX *ctx, const unsigned char *sig,
+    //                      size_t siglen, const unsigned char *tbs, size_t tbslen);
+
+    onEnter: function (args) {
+      _add_meta_information(this, "EVP_DigestVerify");
+      if (this.meta.skip_internal_call) return;
+
+      this.evp_md_ctx_ptr = args[0];
+      this.sig_ptr = args[1];
+      this.siglen = args[2].toInt32();
+      this.tbs_ptr = args[3];
+      this.tbslen = args[4].toInt32();
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        evp_md_ctx_ptr: this.evp_md_ctx_ptr,
+      };
+
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      this.evp_pkey_ctx_ptr = libcrypto_functions.EVP_MD_CTX_get_pkey_ctx(
+        this.evp_md_ctx_ptr,
+      );
+      this.evp_pkey_ptr = libcrypto_functions.EVP_PKEY_CTX_get0_pkey(
+        this.evp_pkey_ctx_ptr,
+      );
+
+      this.sn = intercept_helpers.getSnFromPKEY(this.evp_pkey_ptr);
+      const public_key = intercept_helpers.getPublicKeyFromPKEY(
+        this.evp_pkey_ptr,
+        this.sn,
+      );
+
+      const signature = intercept_helpers.readMemoryAsHexStringFromPtr(
+        this.sig_ptr,
+        this.siglen,
+      );
+
+      const to_be_signed = intercept_helpers.readMemoryAsHexStringFromPtr(
+        this.tbs_ptr,
+        this.tbslen,
+      );
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        evp_md_ctx_ptr: this.evp_md_ctx_ptr,
+        to_be_signed,
+        signature,
+      };
+
+      utils.flatMerge(result, public_key);
+
+      result.retval = retval;
+      send(result);
+    },
+  },
+  EVP_DigestVerifyInit_ex: {
+    // int EVP_DigestVerifyInit_ex(EVP_MD_CTX *ctx, EVP_PKEY_CTX **pctx,
+    //                             const char *mdname, OSSL_LIB_CTX *libctx,
+    //                             const char *props, EVP_PKEY *pkey,
+    //                             const OSSL_PARAM params[]);
+    onEnter: function (args) {
+      _add_meta_information(this, "EVP_DigestVerifyInit_ex");
+      if (this.meta.skip_internal_call) return;
+
+      this.evp_md_ctx_ptr = args[0];
+      this.evp_pkey_ctx_ptr_ptr = args[1];
+      this.mdname_ptr = args[2];
+      this.ossl_lib_ctx_ptr = args[3];
+      this.props_ptr = args[4];
+      this.evp_pkey_ptr = args[5];
+      this.ossl_params_ptr = args[6];
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        evp_md_ctx_ptr: this.evp_md_ctx_ptr,
+      };
+
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      this.evp_pkey_ctx_ptr = libcrypto_functions.EVP_MD_CTX_get_pkey_ctx(
+        this.evp_md_ctx_ptr,
+      );
+      this.evp_pkey_ptr = libcrypto_functions.EVP_PKEY_CTX_get0_pkey(
+        this.evp_pkey_ctx_ptr,
+      );
+
+      this.sn = intercept_helpers.getSnFromPKEY(this.evp_pkey_ptr);
+
+      const public_key = intercept_helpers.getPublicKeyFromPKEY(
+        this.evp_pkey_ptr,
+        this.sn,
+      );
+
+      const mdname = Memory.readUtf8String(this.mdname_ptr);
+
+      this.ossl_params = intercept_helpers.readOSSL_param_struct(
+        this.ossl_params_ptr,
+      );
+
+      if (this.ossl_params == null) {
+        this.ossl_params = "0x00";
+      }
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        evp_md_ctx_ptr: this.evp_md_ctx_ptr,
+        mdname,
+        ossl_params: this.ossl_params,
+      };
+
+      utils.flatMerge(result, public_key);
+
+      result.retval = retval;
+      send(result);
+    },
+  },
+  EVP_DigestVerifyFinal: {
+    // int EVP_DigestVerifyFinal(EVP_MD_CTX *ctx, const unsigned char *sig,
+    //                           size_t siglen);
+    onEnter: function (args) {
+      _add_meta_information(this, "EVP_DigestVerifyFinal");
+      if (this.meta.skip_internal_call) return;
+
+      this.evp_md_ctx_ptr = args[0];
+      this.sig_ptr = args[1];
+      this.siglen = args[2].toInt32();
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        evp_md_ctx_ptr: this.evp_md_ctx_ptr,
+      };
+
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      const signature = intercept_helpers.readMemoryAsHexStringFromPtr(
+        this.sig_ptr,
+        this.siglen,
+      );
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        evp_md_ctx_ptr: this.evp_md_ctx_ptr,
+        signature,
+      };
+
+      result.retval = retval;
+      send(result);
+    },
+  },
   EVP_Q_mac: {
     // unsigned char *EVP_Q_mac(OSSL_LIB_CTX *libctx, const char *name, const char *propq,
     //                      const char *subalg, const OSSL_PARAM *params,

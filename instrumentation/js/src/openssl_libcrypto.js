@@ -316,6 +316,7 @@ const intercept_helpers = {
   getRsaPrivateKeyFromPKEY: function (evp_pkey_ptr) {
     const bignum_ptr_ptr_p = Memory.alloc(Process.pointerSize);
     const bignum_ptr_ptr_q = Memory.alloc(Process.pointerSize);
+    const bignum_ptr_ptr_d = Memory.alloc(Process.pointerSize);
 
     libcrypto_functions.EVP_PKEY_get_bn_param(
       evp_pkey_ptr,
@@ -331,18 +332,29 @@ const intercept_helpers = {
       ),
       bignum_ptr_ptr_q,
     );
+    libcrypto_functions.EVP_PKEY_get_bn_param(
+      evp_pkey_ptr,
+      intercept_helpers.getCCharPointer(
+        libcrypto_constants.core_names.OSSL_PKEY_PARAM_RSA_D,
+      ),
+      bignum_ptr_ptr_d,
+    );
 
     const bignum_ptr_p = Memory.readPointer(bignum_ptr_ptr_p);
     const bignum_ptr_q = Memory.readPointer(bignum_ptr_ptr_q);
+    const bignum_ptr_d = Memory.readPointer(bignum_ptr_ptr_d);
 
     const rsa_private_key_part_p =
       "0x" + Memory.readUtf8String(libcrypto_functions.BN_bn2hex(bignum_ptr_p));
     const rsa_private_key_part_q =
       "0x" + Memory.readUtf8String(libcrypto_functions.BN_bn2hex(bignum_ptr_q));
+    const rsa_private_key_part_d =
+      "0x" + Memory.readUtf8String(libcrypto_functions.BN_bn2hex(bignum_ptr_d));
 
     return {
       rsa_private_key_part_q,
       rsa_private_key_part_p,
+      rsa_private_key_part_d,
     };
   },
   getEcPrivateKeyFromPKEY: function (evp_pkey_ptr) {
@@ -378,7 +390,6 @@ const intercept_helpers = {
   getRsaPublicKeyFromPKEY: function (evp_pkey_ptr) {
     const bignum_ptr_ptr_n = Memory.alloc(Process.pointerSize);
     const bignum_ptr_ptr_e = Memory.alloc(Process.pointerSize);
-    const bignum_ptr_ptr_d = Memory.alloc(Process.pointerSize);
 
     const int_ptr_bits = Memory.alloc(Process.pointerSize);
     Memory.writeUInt(int_ptr_bits, 0);
@@ -397,13 +408,6 @@ const intercept_helpers = {
       ),
       bignum_ptr_ptr_e,
     );
-    libcrypto_functions.EVP_PKEY_get_bn_param(
-      evp_pkey_ptr,
-      intercept_helpers.getCCharPointer(
-        libcrypto_constants.core_names.OSSL_PKEY_PARAM_RSA_D,
-      ),
-      bignum_ptr_ptr_d,
-    );
 
     libcrypto_functions.EVP_PKEY_get_bn_param(
       evp_pkey_ptr,
@@ -415,19 +419,16 @@ const intercept_helpers = {
 
     const bignum_ptr_n = Memory.readPointer(bignum_ptr_ptr_n);
     const bignum_ptr_e = Memory.readPointer(bignum_ptr_ptr_e);
-    const bignum_ptr_d = Memory.readPointer(bignum_ptr_ptr_d);
+
     // const int_bits = Memory.readPointer(int_ptr_bits).readUInt();
 
     const rsa_public_key_part_n =
       "0x" + Memory.readUtf8String(libcrypto_functions.BN_bn2hex(bignum_ptr_n));
-    const rsa_public_key_part_d =
-      "0x" + Memory.readUtf8String(libcrypto_functions.BN_bn2hex(bignum_ptr_d));
     const rsa_public_key_part_e =
       "0x" + Memory.readUtf8String(libcrypto_functions.BN_bn2hex(bignum_ptr_e));
 
     return {
       rsa_public_key_part_e,
-      rsa_public_key_part_d,
       rsa_public_key_part_n,
       // int_bits,
     };

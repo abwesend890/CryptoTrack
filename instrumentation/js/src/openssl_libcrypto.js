@@ -2250,6 +2250,65 @@ const intercept = {
       send(result);
     },
   },
+  X509_verify_cert: {
+    // int X509_verify_cert(X509_STORE_CTX *ctx);
+    onEnter: function (args) {
+      _add_meta_information(this, "X509_verify_cert");
+      if (this.meta.skip_internal_call) return;
+
+      this.x509_store_ctx_ptr = args[0];
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        x509_store_ctx_ptr: this.x509_store_ctx_ptr,
+      };
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        x509_store_ctx_ptr: this.x509_store_ctx_ptr,
+      };
+      result.retval = retval;
+      send(result);
+    },
+  },
+  X509_STORE_CTX_get_error: {
+    // int   X509_STORE_CTX_get_error(const X509_STORE_CTX *ctx);
+    onEnter: function (args) {
+      _add_meta_information(this, "X509_STORE_CTX_get_error");
+      if (this.meta.skip_internal_call) return;
+
+      this.x509_store_ctx_ptr = args[0];
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        x509_store_ctx_ptr: this.x509_store_ctx_ptr,
+      };
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      const return_value_mapping =
+        libcrypto_constants.x509_error_codes[Number(retval)];
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        x509_store_ctx_ptr: this.x509_store_ctx_ptr,
+        return_value_mapping,
+      };
+
+      result.retval = retval;
+      send(result);
+    },
+  },
   EVP_Q_mac: {
     // unsigned char *EVP_Q_mac(OSSL_LIB_CTX *libctx, const char *name, const char *propq,
     //                      const char *subalg, const OSSL_PARAM *params,

@@ -92,7 +92,7 @@ function _get_function_name(context, suffix, functionName, backtrace) {
 function _get_encrypt_decrypt_human_readable_from_flag(flag, self) {
   if (flag !== 1 && flag !== 0 && flag !== -1) {
     logger.warning(
-      `Unexpected encrypt_flag (enc) received: ${flag} in function ${self.meta.functionName}`,
+      `Unexpected encrypt_flag (enc) received: ${flag} in function ${self.meta.functionName}. Interpreting as 'encrypting'`,
     );
   }
   if (flag === -1) return "unchanged";
@@ -164,7 +164,7 @@ const intercept_helpers = {
     return ptr;
   },
   readOSSL_param_struct: function (params) {
-    if (params.isNull()) return null;
+    if (params == null || params.isNull()) return null;
     // the number and type of arguments returned here differ depending on the OSSL_param object
     let offset = 0;
     const result = {};
@@ -215,12 +215,21 @@ const intercept_helpers = {
         logger.error(`Unexpected data type ${dataType}`);
       }
 
-      if (result[key] != null)
-        logger.error(
-          `Attempt to overwrite OSSL param ${key} within result ${JSON.stringify(result)}`,
-        );
+      // From the doc:
+      // Normally, the order of the an OSSL_PARAM array is not relevant.
+      // However, if the responder can handle multiple elements with the same key,
+      // those elements must be handled in the order they are in.
+      let counter = 1;
+      let storing_key = key;
+      while (result[storing_key] != null) {
+        storing_key = key + "_" + counter;
+        counter++;
+      }
 
-      result[key] = value;
+      logger.trace(
+        `OSSLparam; storing key ${key} with counter ${counter} and value ${value}`,
+      );
+      result[storing_key] = value;
 
       offset += Process.pointerSize * 5; // Move to next struct
     }
@@ -828,6 +837,7 @@ const intercept_helpers = {
     send(result);
   },
   handleOnEnter_EVP_DigestInit: function (args, self, functionName) {
+    // int EVP_DigestInit(EVP_MD_CTX *ctx, const EVP_MD *type);
     // int EVP_DigestInit_ex(EVP_MD_CTX *ctx, const EVP_MD *type, ENGINE *impl);
     // int EVP_DigestInit_ex2(EVP_MD_CTX *ctx, const EVP_MD *type, const OSSL_PARAM params[]);
     _add_meta_information(self, functionName);
@@ -836,11 +846,14 @@ const intercept_helpers = {
     self.evp_md_ctx_ptr = args[0];
     self.evp_md_ptr = args[1];
 
+    if (functionName === "EVP_DigestInit_ex2") {
+      self.ossl_params_ptr = args[2];
+    }
+
     const result = {
       functionName: self.meta.functionNameOnEnter,
       backtrace: self.meta.backtrace,
       evp_md_ctx_ptr: self.evp_md_ctx_ptr,
-      // evp_md_ptr: self.evp_md_ptr
     };
 
     send(result);
@@ -851,12 +864,18 @@ const intercept_helpers = {
     const md_name_ptr = libcrypto_functions.EVP_MD_get0_name(this.evp_md_ptr);
     const md_name = Memory.readUtf8String(md_name_ptr);
 
+    this.ossl_params = intercept_helpers.readOSSL_param_struct(
+      this.ossl_params_ptr,
+    );
+
     const result = {
       functionName: this.meta.functionNameOnLeave,
       backtrace: this.meta.backtrace,
       evp_md_ctx_ptr: this.evp_md_ctx_ptr,
       evp_md_name: md_name,
     };
+
+    utils.flatMerge(result, this.ossl_params);
     result.retval = retval;
     send(result);
   },
@@ -1556,10 +1575,6 @@ const intercept = {
       this.addin_ptr = args[5];
       this.addin_len = args[6].toUInt32();
 
-      const out_hex = intercept_helpers.readMemoryAsHexStringFromPtr(
-        this.out_ptr,
-        this.outlen,
-      );
       this.invalue = intercept_helpers.readMemoryAsHexStringFromPtr(
         this.addin_ptr,
         this.addin_len,
@@ -1570,7 +1585,6 @@ const intercept = {
         functionName: this.meta.functionNameOnEnter,
         evp_rand_ctx_ptr: this.evp_cipher_ctx_ptr,
         addinvalue: this.invalue,
-        outvalue: out_hex,
         strength: this.strength,
         prediction_resistance: this.prediction_resistance,
       };
@@ -1676,13 +1690,13 @@ const intercept = {
       send(result);
     },
   },
-  EVP_DigestInit_ex2: {
-    // int EVP_DigestInit_ex2(EVP_MD_CTX *ctx, const EVP_MD *type, const OSSL_PARAM params[]);
+  EVP_DigestInit: {
+    // int EVP_DigestInit(EVP_MD_CTX *ctx, const EVP_MD *type);
     onEnter: function (args) {
       intercept_helpers.handleOnEnter_EVP_DigestInit(
         args,
         this,
-        "EVP_DigestInit_ex2",
+        "EVP_DigestInit",
       );
     },
     onLeave: intercept_helpers.handleOnLeave_EVP_DigestInit,
@@ -1694,6 +1708,17 @@ const intercept = {
         args,
         this,
         "EVP_DigestInit_ex",
+      );
+    },
+    onLeave: intercept_helpers.handleOnLeave_EVP_DigestInit,
+  },
+  EVP_DigestInit_ex2: {
+    // int EVP_DigestInit_ex2(EVP_MD_CTX *ctx, const EVP_MD *type, const OSSL_PARAM params[]);
+    onEnter: function (args) {
+      intercept_helpers.handleOnEnter_EVP_DigestInit(
+        args,
+        this,
+        "EVP_DigestInit_ex2",
       );
     },
     onLeave: intercept_helpers.handleOnLeave_EVP_DigestInit,

@@ -2385,6 +2385,13 @@ const intercept = {
       };
 
       utils.flatMerge(result, ossl_params);
+
+      if (result.data || result.key || result.out || result.retval) {
+        logger.warning(
+          `Unexpected in ${this.meta.functionNameOnLeave}: key within result before assignment. Potential overwrite.`,
+        );
+      }
+
       result.data = data;
       result.key = key;
       result.out = out;

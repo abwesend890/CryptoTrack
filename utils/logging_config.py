@@ -14,7 +14,7 @@ log_level = "INFO"  # (20)
 # log_level = "ERROR" # (40)
 # log_level = "CRITICAL" # (50)
 
-log_default = os.environ.get("LOG_LEVEL", log_level)
+log_default = os.environ.get("LOG_LEVEL", log_level).upper()
 
 # Add a new sink with a custom logger level (e.g., WARNING)
 logger.add(sink=sys.stdout, level=log_default)

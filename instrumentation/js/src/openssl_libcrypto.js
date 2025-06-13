@@ -779,6 +779,7 @@ const intercept_helpers = {
     if (this.meta.skip_internal_call) return;
 
     // int RAND_bytes_ex(OSSL_LIB_CTX *ctx, unsigned char *buf, size_t num, unsigned int strength);
+    this.ossl_lib_ctx_ptr = args[0];
     this.buf_ptr = args[1];
     this.num = args[2].toUInt32();
     this.strength = args[3].toUInt32();
@@ -792,8 +793,12 @@ const intercept_helpers = {
     const result = {
       backtrace: this.meta.backtrace,
       functionName: this.meta.functionNameOnEnter,
+      ossl_lib_ctx_ptr: this.ossl_lib_ctx_ptr.isNull()
+        ? "0x00"
+        : this.ossl_lib_ctx_ptr,
       buf_ptr: this.buf_ptr,
       num: this.num,
+      strength: this.strength,
     };
     send(result);
   },
@@ -829,10 +834,27 @@ const intercept_helpers = {
     const result = {
       backtrace: this.meta.backtrace,
       functionName: this.meta.functionNameOnLeave,
-      buf_ptr: this.buf_ptr,
-      bufValue,
-      num: this.num,
     };
+    if (
+      this.meta.functionName === "RAND_bytes_ex" ||
+      this.meta.functionName === "RAND_priv_bytes_ex"
+    ) {
+      result.ossl_lib_ctx_ptr = this.ossl_lib_ctx_ptr.isNull()
+        ? "0x00"
+        : this.ossl_lib_ctx_ptr;
+    }
+
+    result.buf_ptr = this.buf_ptr;
+    result.bufValue = bufValue;
+    result.num = this.num;
+
+    if (
+      this.meta.functionName === "RAND_bytes_ex" ||
+      this.meta.functionName === "RAND_priv_bytes_ex"
+    ) {
+      result.strength = this.strength;
+    }
+
     result.retval = retval;
     send(result);
   },
@@ -1570,8 +1592,8 @@ const intercept = {
 
       // todo: size_t needs to be retrieved differently?
       this.outlen = args[2].toUInt32();
-      this.strength = args[3];
-      this.prediction_resistance = args[4];
+      this.strength = args[3].toUInt32();
+      this.prediction_resistance = args[4].toUInt32();
       this.addin_ptr = args[5];
       this.addin_len = args[6].toUInt32();
 
@@ -1631,6 +1653,28 @@ const intercept = {
     // int RAND_priv_bytes_ex(OSSL_LIB_CTX *ctx, unsigned char *buf, size_t num, unsigned int strength);
     onEnter: intercept_helpers.handleOnEnter_RAND_priv_bytes_ex,
     onLeave: intercept_helpers.handleOnLeave_EVP_RAND_bytes_all,
+  },
+  EVP_MD_CTX_new: {
+    onEnter: function (args) {
+      _add_meta_information(this, "EVP_MD_CTX_new");
+      if (this.meta.skip_internal_call) return;
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+      };
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+      };
+      result.retval = retval;
+      send(result);
+    },
   },
   EVP_MD_CTX_free: {
     // void EVP_MD_CTX_free(EVP_MD_CTX *ctx);
@@ -2100,8 +2144,6 @@ const intercept = {
         tbs_ptr: this.tbs_ptr,
         tbs_data,
         sig_data,
-        // public_key,
-        // private_key,
       };
       utils.flatMerge(result, public_key);
       utils.flatMerge(result, private_key);

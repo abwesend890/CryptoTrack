@@ -106,13 +106,27 @@ def __parse_sendto(line):
     file_descriptor_socket = int(match.group(1))
     file_descriptors[file_descriptor_socket] = "sendto"
 
+def __parse_accept4(line):
+    _accept4_fmt_s = r'^accept4\(\d+,.*\)\s*=\s*(\d+)$'
+    match = re.match(_accept4_fmt_s, line)
+    if match is None:
+        if __test_error_match(line):
+            return None
+        raise Exception(f"failed to parse accept4: {line}")
+
+    file_descriptor_socket = int(match.group(1))
+    file_descriptors[file_descriptor_socket] = "accept4"
+    logger.debug(f"Found relevant file descriptor number for network communication: {file_descriptor_socket}", )
+    return dict(functionName="accept4", src_fd=str(file_descriptor_socket))
+
+
 def __parse_recvfrom(line):
     _recvfrom_fmt_s = r'^recvfrom\((\d+),.*\)\s*=\s*\d+$'
     match = re.match(_recvfrom_fmt_s, line)
     if match is None:
         if __test_error_match(line):
             return None
-        raise Exception(f"failed to parse read: {line}")
+        raise Exception(f"failed to parse recvfrom: {line}")
 
     file_descriptor_socket = int(match.group(1))
     file_descriptors[file_descriptor_socket] = "recvfrom"
@@ -121,7 +135,8 @@ def __parse_recvfrom(line):
 
 def __test_error_match(line):
     # there may be syscalls which fail and should be repeated, these can be ignored
-    error_match = re.match(r"^\w+\(\d+,\s*0x[0-9A-Fa-f]+,\s*\d+\)\s*=\s*-1\s*EAGAIN.*$", line)
+    # error_match = re.match(r"^\w+\(\d+,\s*0x[0-9A-Fa-f]+,\s*\d+\)\s*=\s*-1\s*EAGAIN.*$", line)
+    error_match = re.match(r"(^.*\s=\s-1\sEAGAIN.*$)", line)
     return error_match is not None
 
 def __parse_read(line):
@@ -147,7 +162,7 @@ def __parse_write(line):
     if match is None:
         if __test_error_match(line):
             return None
-        raise Exception(f"failed to parse read: {line}")
+        raise Exception(f"failed to parse write: {line}")
     file_descriptor_socket = int(match.group(2))
     write_bytes = match.group(3)
     src = file_descriptors.get(file_descriptor_socket)
@@ -155,6 +170,21 @@ def __parse_write(line):
         # if there is no src, this IO write is not relevant for us
         return None
     return dict(functionName="write", src_fd=src, data=write_bytes)
+
+def __parse_writev(line):
+    _writev_fmt_s = r'^(writev)\((\d+),\s?\[\{iov_base=\"([0-9A-Fa-f]*)\",\siov_len=\d+\}\],\s+\d+\s?\)\s?=\s?\d+$'
+    match = re.match(_writev_fmt_s, line)
+    if match is None:
+        if __test_error_match(line):
+            return None
+        raise Exception(f"failed to parse writev: {line}")
+    file_descriptor_socket = int(match.group(2))
+    write_bytes = match.group(3)
+    src = file_descriptors.get(file_descriptor_socket)
+    if src is None:
+        # if there is no src, this IO write is not relevant for us
+        return None
+    return dict(functionName="writev", src_fd=src, data=write_bytes)
 
 # def __mismatch(line):
 #     logger.error("unrecognized line: ", line)
@@ -173,7 +203,7 @@ def __remove_pid_and_time_prefix(line):
 def __get_function_name_of_interest_with_fd_num(line) -> Tuple[str | None, int | None]:
     # returns None if the function is not of interest
     # else, it returns the function name
-    match = re.match(r"^.*(read|write|recvfrom)\s?[(](\d+).*$", line)
+    match = re.match(r"^.*(read|write|writev|recvfrom|accept4)\s?[(](\d+).*$", line)
     if match is None:
         return None, None
     fn_name = match.group(1)
@@ -185,9 +215,8 @@ def __test_is_relevant(line) -> bool:
         return True
     fn_name, fd = __get_function_name_of_interest_with_fd_num(line)
     if fn_name is None:
-        # print(f"[-] WARN: skipped line {line}")
         return False
-    if fn_name == "recvfrom":
+    if fn_name == "recvfrom" or fn_name == "accept4":
         return True
     return not file_descriptors.get(fd) is None
 
@@ -211,15 +240,20 @@ def _get_formatted_line_as_dict(line, do_relevance_rests=True) -> dict | None:
     short_line = __remove_pid_and_time_prefix(line)
     if short_line.startswith("recvfrom("):
         return __parse_recvfrom(short_line)
+    if short_line.startswith("accept4("):
+        return __parse_accept4(short_line)
     if short_line.startswith("read("):
         return __parse_read(short_line)
     if short_line.startswith("write("):
         return __parse_write(short_line)
+    if short_line.startswith("writev("):
+        return __parse_writev(short_line)
 
     raise NotImplementedError(f"Unexpected branch, unknown line start {short_line}")
 
 def _receive_stream(stream, label, cancel_context: CancellationContext, builder: TraceBuilder):
     """Reads a stream line-by-line and reacts to output."""
+    # with open("/tmp/debug_log", "w") as file:
     while not cancel_context.is_canceled():
         try:
             rlist, _, _ = select.select([stream], [], [], 1)  # Check if there is data to read
@@ -232,6 +266,7 @@ def _receive_stream(stream, label, cancel_context: CancellationContext, builder:
             if not line:  # End of stream
                 break
             cleaned_line = line.replace("\\x", "").strip()
+            # file.write(f"strace: {cleaned_line}\n")
             # logger.trace("strace received line: " + str(cleaned_line))
             data = _get_formatted_line_as_dict(cleaned_line)
             # logger.debug("DATA: " + str(data))
@@ -255,8 +290,11 @@ async def _spawn_strace_process(process_name: psutil.Process, pid: str, builder:
     # -f: also follow subprocesses
     # -t: we need to add time in order to prevent logging of partial syscalls
     # -xx hex format
-    args = f"strace -p {pid} -s 65535 -f -t -e signal=none -e trace=read,write,recvfrom,sendto,send -xx".split(
+
+    args = f"strace -p {pid} -s 65535 -f -t -e signal=none -e trace=writev,accept4,read,write,recvfrom,sendto,send -xx".split(
         " ")
+    # args = f"strace -p {pid} -s 65535 -f -t -e signal=none -e trace=all -xx".split(
+    #     " ")
     process = None
     try:
         process = subprocess.Popen(

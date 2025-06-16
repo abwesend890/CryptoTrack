@@ -502,24 +502,18 @@ const intercept_helpers = {
     _add_meta_information(this, "EVP_CipherInit");
     if (this.meta.skip_internal_call) return;
 
-    obj.evp_cipher_ctx_ptr = args[0];
-    obj.evp_cipher_ptr = args[1];
-    obj.key_ptr = args[2];
-    obj.iv_ptr = args[3];
-    obj.enc = args[4];
+    this.evp_cipher_ctx_ptr = args[0];
+    this.evp_cipher_ptr = args[1];
+    this.key_ptr = args[2];
+    this.iv_ptr = args[3];
+    this.enc = args[4];
 
-    // for more efficient rewriting, we split the events printed here also by function name
-    if (!obj.key_ptr.isNull() && !obj.iv_ptr.isNull()) {
-      obj.meta.functioNameOnEnter =
-        obj.meta.functionName +
-        "_IV_AND_KEY_PRESENT" +
-        functionNameSuffix.onEnter;
-    }
+    intercept_helpers.EVP_CipherInit_update_key_iv_enc(this);
 
     const result = {
-      backtrace: obj.meta.backtrace,
-      functionName: obj.meta.functionNameOnEnter,
-      cipher_ctx_ptr: obj.evp_cipher_ctx_ptr,
+      backtrace: this.meta.backtrace,
+      functionName: this.meta.functionNameOnEnter,
+      cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
     };
     send(result);
   },
@@ -532,6 +526,8 @@ const intercept_helpers = {
     this.key_ptr = args[3];
     this.iv_ptr = args[4];
     this.enc = args[5];
+
+    intercept_helpers.EVP_CipherInit_update_key_iv_enc(this);
 
     const result = {
       backtrace: this.meta.backtrace,
@@ -550,13 +546,7 @@ const intercept_helpers = {
     this.iv_ptr = args[3];
     this.enc = args[4];
 
-    // for more efficient rewriting, we split the events printed here also by function name
-    if (!this.key_ptr.isNull() && !this.iv_ptr.isNull()) {
-      this.meta.functioNameOnEnter =
-        this.meta.functionName +
-        "_IV_AND_KEY_PRESENT" +
-        functionNameSuffix.onEnter;
-    }
+    intercept_helpers.EVP_CipherInit_update_key_iv_enc(this);
 
     const result = {
       backtrace: this.meta.backtrace,
@@ -566,6 +556,36 @@ const intercept_helpers = {
     send(result);
   },
   EVP_CipherInit_update_key_iv_enc: function (obj) {
+    // for more efficient rewriting, we split the events printed here also by function name
+    // if (!obj.key_ptr.isNull() && !obj.iv_ptr.isNull()) {
+    //   obj.meta.functionNameOnEnter =
+    //     obj.meta.functionName +
+    //     "_IV_AND_KEY_PRESENT" +
+    //     functionNameSuffix.onEnter;
+    //   obj.meta.functionNameOnLeave =
+    //     obj.meta.functionName +
+    //     "_IV_AND_KEY_PRESENT" +
+    //     functionNameSuffix.onLeave;
+    // }
+    if (obj.key_ptr.isNull() && obj.iv_ptr.isNull()) {
+      obj.meta.functionNameOnEnter =
+        obj.meta.functionName + "_NO_KEY_NO_IV" + functionNameSuffix.onEnter;
+      obj.meta.functionNameOnLeave =
+        obj.meta.functionName + "_NO_KEY_NO_IV" + functionNameSuffix.onLeave;
+    }
+    if (obj.key_ptr.isNull() && !obj.iv_ptr.isNull()) {
+      obj.meta.functionNameOnEnter =
+        obj.meta.functionName + "_NO_KEY" + functionNameSuffix.onEnter;
+      obj.meta.functionNameOnLeave =
+        obj.meta.functionName + "_NO_KEY" + functionNameSuffix.onLeave;
+    }
+    if (!obj.key_ptr.isNull() && obj.iv_ptr.isNull()) {
+      obj.meta.functionNameOnEnter =
+        obj.meta.functionName + "_NO_IV" + functionNameSuffix.onEnter;
+      obj.meta.functionNameOnLeave =
+        obj.meta.functionName + "_NO_IV" + functionNameSuffix.onLeave;
+    }
+
     // retrieve key info
     obj.hexStringKey = "0x00";
     if (!obj.key_ptr.isNull()) {
@@ -602,15 +622,6 @@ const intercept_helpers = {
     if (this.meta.skip_internal_call) return;
 
     intercept_helpers.EVP_CipherInit_update_key_iv_enc(this);
-
-    if (!this.key_ptr.isNull() && !this.iv_ptr.isNull()) {
-      // this.meta.functioNameOnEnter =
-      //   this.meta.functionName + functionNameSuffix.onEnter;
-      this.meta.functionNameOnLeave =
-        this.meta.functionName +
-        "_IV_AND_KEY_PRESENT" +
-        functionNameSuffix.onLeave;
-    }
 
     const result = {
       backtrace: this.meta.backtrace,

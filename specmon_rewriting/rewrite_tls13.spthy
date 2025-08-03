@@ -1,0 +1,504 @@
+theory TLS13Rewrite
+
+begin
+
+// -----------------------------------------------
+// Network Calls
+// -----------------------------------------------
+
+rule recvfrom [no-decomp, trigger=[<recvfrom(src_fd), <>>]]:
+	[ ] --[ ]-> [ network_recv(src_fd) ]
+
+rule accept4 [no-decomp, trigger=[<accept4(src_fd), <>>]]:
+	[ ] --[ ]-> [ network_recv(src_fd) ]
+
+
+
+// -----------------------------------------------
+// read / write syscall with recvfrom
+// -----------------------------------------------
+
+rule read[no-decomp, trigger=[
+	<read(srcFd, data), <>>]]:
+	[ !network_recv(src_fd) ] --[PPEvent(<receive(), <data>>)]-> [ ]	
+
+rule write[no-decomp, trigger=[
+	<write(srcFd, data), <>>]]:
+	[ !network_recv(src_fd) ] --[PPEvent(<send(), <data>>)]-> [ ]		
+
+rule writev[no-decomp, trigger=[
+	<writev(srcFd, data), <>>]]:
+	[ !network_recv(src_fd) ] --[PPEvent(<send(), <data>>)]-> [ ]		
+
+
+// -----------------------------------------------
+// EVP_Q_mac
+// -----------------------------------------------
+
+rule EVP_Q_mac[no-decomp, trigger=[
+	<EVP_Q_mac_onEnter(out_ptr, outsize), <>>, 
+	<EVP_Q_mac_onLeave(out_ptr, outsize, 'HMAC', subalg, ossl_param_data, ossl_param_key, ossl_param_salt, key, data, out), retval>]]:
+	[ ] --[ PPEvent(<HMAC(subalg, key, data), <out>>) ]-> [ ]	
+
+
+
+
+
+// -----------------------------------------------
+// EVP_PKEY
+// -----------------------------------------------
+
+
+rule EVP_PKEY_keygen[no-decomp, trigger=[
+	<EVP_PKEY_keygen_onEnter(pkey_ctx_ptr, pkey_ptr_ptr), <>>, 
+	<EVP_PKEY_keygen_onLeave(pkey_ctx_ptr, pkey_ptr_ptr, pkey_ptr, pkey_sn_id, private_key, public_key, seed, generator), retval>]]:
+	[ ] --[
+		// PPEvent(ECDH_key_share(public_key)), // this contains the ECDH key share in the TLS 1.3 protocol
+		PPEvent(<EVP_PKEY_keygen(pkey_ctx_ptr, pkey_ptr_ptr, pkey_ptr, pkey_sn_id), <seed, generator, private_key, public_key>>)
+		]-> 
+	// [ EVP_PKEY_keygen(pkey_ctx_ptr, pkey_ptr_ptr, pkey_ptr, pkey_sn_id, private_key, public_key, seed, generator) ]	
+	[ EVP_PKEY_keygen(pkey_sn_id, private_key, public_key, seed, generator) ]	
+
+
+
+rule EVP_PKEY_derive_set_peer [no-decomp, trigger=[
+	<EVP_PKEY_derive_set_peer_onEnter(pkey_ctx_ptr, pkey_peer_ptr), <>>, 
+	<EVP_PKEY_derive_set_peer_onLeave(pkey_ctx_ptr, pkey_peer_ptr, peer_public_key, peer_seed, peer_generator), retval>]]:
+	[ EVP_PKEY_keygen(pkey_sn_id, private_key, public_key, seed, generator) ] 
+	--[
+		Eq(peer_generator, generator), Eq(seed, peer_seed)
+		// PPEvent(EVP_PKEY_derive_set_peer(pkey_ctx_ptr, pkey_ptr_ptr, pkey_ptr, pkey_sn_id, private_key, public_key, peer_public_key, seed, generator))
+	]-> 
+	// [  EVP_PKEY_keygen_with_peer(pkey_ctx_ptr, pkey_ptr_ptr, pkey_ptr, pkey_sn_id, private_key, public_key, peer_public_key, seed, generator) ]	
+	[  EVP_PKEY_keygen_with_peer(pkey_ctx_ptr, pkey_sn_id, private_key, public_key, peer_public_key, seed, generator) ]	
+
+
+rule EVP_PKEY_derive_onEnter[no-decomp, trigger=[
+	<EVP_PKEY_derive_onEnter(pkey_ctx_ptr), <>>, 
+	<EVP_PKEY_derive_onLeave(pkey_ctx_ptr, outkey), retval>]]:
+	[ EVP_PKEY_keygen_with_peer(pkey_ctx_ptr, pkey_sn_id, private_key, public_key, peer_public_key, seed, generator) ] 
+	--[
+		// PPEvent(<ephemeral_secret(seed, generator, private_key, public_key), <outkey>>), // this contains the ephemeral secret in the TLS 1.3 protocol
+		PPEvent(<EVP_PKEY_derive(seed, generator, private_key, public_key, peer_public_key), <outkey>>)
+		]-> 
+	// [ Ephemeral_secret(outkey) ]	
+	[ ]	
+
+
+rule EVP_PKEY_CTX_free[no-decomp, trigger=[
+	<EVP_PKEY_CTX_free_onEnter(pkey_ctx_ptr), <>>, 
+	<EVP_PKEY_CTX_free_onLeave(pkey_ctx_ptr), retval>]]:
+	[ ] --[]-> [ ]	
+
+rule EVP_PKEY_free[no-decomp, trigger=[
+	<EVP_PKEY_free_onEnter(pkey_ctx_ptr), <>>, 
+	<EVP_PKEY_free_onLeave(pkey_ctx_ptr), retval>]]:
+	[ ] --[]-> [ ]	
+
+
+
+// -----------------------------------------------
+// EVP_KDF:  general secrets derivation
+// -----------------------------------------------
+
+rule EVP_KDF_derive_TLS_12[no-decomp, trigger=[
+	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
+	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, ossl_param_salt, ossl_param_secret, ossl_param_seed, ossl_param_seed_1, ossl_param_seed_2, ossl_param_seed_3, ossl_param_seed_4), retval>]]:
+	[ ] --[PPEvent(<EVP_KDF_derive_TLS12(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, ossl_param_salt, ossl_param_secret, ossl_param_seed, ossl_param_seed_1, ossl_param_seed_2, ossl_param_seed_3, ossl_param_seed_4), <outkey>>)]-> [ ]	
+
+rule EVP_KDF_derive_TLS_13[no-decomp, trigger=[
+	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
+	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, ossl_param_label, ossl_param_mode, ossl_param_prefix, ossl_param_salt), retval>]]:
+	[ ] --[PPEvent(<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, ossl_param_label, ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>)]-> [ ]	
+
+
+
+
+// rule EVP_KDF_derive_TLS_13[no-decomp, trigger=[
+// 	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
+// 	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, outkey, ossl_param_data, ossl_param_digest, '0x00', 'derived', ossl_param_mode, ossl_param_prefix, ossl_param_salt), retval>]]:
+// 	[ ] --[PPEvent(<EVP_KDF_derive_TLS_13_derived_salt(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, '0x00', 'derived', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>)]-> [ KDF_derived_salt(outkey) ]	
+
+// rule EVP_KDF_derive_TLS_13[no-decomp, trigger=[
+// 	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
+// 	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, 'derived', ossl_param_mode, ossl_param_prefix, ossl_param_salt), retval>]]:
+// 	[ KDF_derived_salt(ossl_param_salt), Ephemeral_secret(ossl_param_key) ] --[PPEvent(<EVP_KDF_derive_TLS_13_derived_early_secret(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'derived', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>)]-> [ KDF_derived_early_secret(outkey), KDF_derived_early_secret(outkey)]	
+
+
+// rule EVP_KDF_derive_TLS_13[no-decomp, trigger=[
+// 	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
+// 	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, 's hs traffic', ossl_param_mode, ossl_param_prefix, ossl_param_salt), retval>]]:
+// 	[ KDF_derived_early_secret(ossl_param_key) ] --[PPEvent(<EVP_KDF_derive_TLS_13_derived_s_hs_traffic(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 's hs traffic', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>)]-> [ KDF_s_hs_traffic(outkey), KDF_s_hs_traffic(outkey), KDF_s_hs_traffic(outkey) ]
+
+// rule EVP_KDF_derive_TLS_13[no-decomp, trigger=[
+// 	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
+// 	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, 'c hs traffic', ossl_param_mode, ossl_param_prefix, ossl_param_salt), retval>]]:
+// 	[ KDF_derived_early_secret(ossl_param_key) ] --[PPEvent(<EVP_KDF_derive_TLS_13_derived_s_hs_traffic(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 's hs traffic', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>)]-> [ KDF_c_hs_traffic(outkey) ]
+
+
+// rule EVP_KDF_derive_TLS_13[no-decomp, trigger=[
+// 	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
+// 	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, 'key', ossl_param_mode, ossl_param_prefix, ossl_param_salt), retval>]]:
+// 	[ KDF_s_hs_traffic(ossl_param_key) ] --[PPEvent(<EVP_KDF_derive_TLS_13_derived_key(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'key', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>)]-> [ KDF_finished_secret_key_marker() ]
+
+
+// rule EVP_KDF_derive_TLS_13[no-decomp, trigger=[
+// 	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
+// 	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, 'iv', ossl_param_mode, ossl_param_prefix, ossl_param_salt), retval>]]:
+// 	[ KDF_s_hs_traffic(ossl_param_key) ] --[PPEvent(<EVP_KDF_derive_TLS_13_derived_iv(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'iv', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>)]-> [ KDF_finished_secret_iv_marker() ]
+
+
+// rule EVP_KDF_derive_TLS_13[no-decomp, trigger=[
+// 	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
+// 	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, 'finished', ossl_param_mode, ossl_param_prefix, ossl_param_salt), retval>]]:
+// 	[ KDF_s_hs_traffic(ossl_param_key), KDF_finished_secret_key_marker(), KDF_finished_secret_iv_marker() ] --[PPEvent(<EVP_KDF_derive_TLS_13_derived_finished(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'finished', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>)]-> [ KDF_finished_secret(outkey)]	
+
+
+
+
+
+// -----------------------------------------------
+// X509:  certificate stuff
+// -----------------------------------------------
+
+rule X509_verify_cert[no-decomp, trigger=[
+	<X509_verify_cert_onEnter(store_ctx_ptr), <>>, 
+	<X509_verify_cert_onLeave(store_ctx_ptr), retval>]]:
+	[ ] --[ PPEvent(VerifyCert(retval))]-> [ ]	
+
+
+// -----------------------------------------------
+// RAND_bytes
+// -----------------------------------------------
+
+rule RAND_bytes_ex [no-decomp, trigger=[
+	<RAND_bytes_ex_onEnter(lib_crx_ptr, buf_ptr, num, strength), <>>, 
+	<RAND_bytes_ex_onLeave(lib_crx_ptr, buf_ptr, bufValueOut, num, strength), retval>]]:
+	[ ] --[PPEvent(<RAND_bytes_ex(), <bufValueOut>>) ]-> [ ]	
+
+
+
+// -----------------------------------------------
+// Digest
+// -----------------------------------------------
+
+
+rule NewDigestContext [no-decomp, trigger=[
+	<EVP_MD_CTX_new_onEnter(), <>>, 
+	<EVP_MD_CTX_new_onLeave(), <evp_md_ctx_ptr>>]]:
+	[ ] --[ ]-> [ DigestContextNew(evp_md_ctx_ptr) ]	
+
+
+rule DigestInit [no-decomp, trigger=[
+	<EVP_DigestInit_ex_onEnter(evp_md_ctx_ptr), <>>, 
+	<EVP_DigestInit_ex_onLeave(evp_md_ctx_ptr, evp_md_name), retval>]]:
+	[ DigestContextNew(evp_md_ctx_ptr) ] --[ ]-> [ DigestInitStarted(evp_md_ctx_ptr, evp_md_name) ]	
+
+rule DigestUpdate [no-decomp, trigger=[
+	<EVP_DigestUpdate_onEnter(evp_md_ctx_ptr, data, cnt), <>>, 
+	<EVP_DigestUpdate_onLeave(evp_md_ctx_ptr, data, cnt), retval>]]:
+	[ DigestInitStarted(evp_md_ctx_ptr, evp_md_name) ] --[ ]-> [ DigestUpdated(evp_md_ctx_ptr, evp_md_name, data) ]	
+
+rule DigestUpdateCont [no-decomp, trigger=[
+	<EVP_DigestUpdate_onEnter(evp_md_ctx_ptr, newData, cnt), <>>, 
+	<EVP_DigestUpdate_onLeave(evp_md_ctx_ptr, newData, cnt), <retval>>
+	]]:
+	[ DigestUpdated(evp_md_ctx_ptr, evp_md_name, presentData) ] --[ ]-> [ DigestUpdated(evp_md_ctx_ptr, evp_md_name, cat(byte(presentData), byte(newData))) ]		
+
+rule DigestFinal [no-decomp, trigger=[
+	<EVP_DigestFinal_ex_onEnter(evp_md_ctx_ptr, mdvalueIn, mdsize), <>>, 
+	<EVP_DigestFinal_ex_onLeave(evp_md_ctx_ptr, mdvalueOut, mdsize), retval>]]:
+	[ DigestUpdated(evp_md_ctx_ptr, evp_md_name, data) ] --[ PPEvent(<hash(evp_md_name, data), <mdvalueOut>>) ]-> [ DigestInitFinalized(evp_md_ctx_ptr, evp_md_name, data, mdvalueOut) ]	
+
+rule DigestContextCopyAfterInit [no-decomp, trigger=[
+	<EVP_MD_CTX_copy_ex_onEnter(md_ctx_ptr_out, md_ctx_ptr_in), <>>, 
+	<EVP_MD_CTX_copy_ex_onLeave(md_ctx_ptr_out, md_ctx_ptr_in), retval>]]:
+	[ DigestContextNew(md_ctx_ptr_out), DigestInitStarted(md_ctx_ptr_in, evp_md_name) ] --[ ]-> [ DigestInitStarted(md_ctx_ptr_in, evp_md_name), DigestInitStarted(md_ctx_ptr_out, evp_md_name) ]	
+rule DigestContextCopyAfterUpdate [no-decomp, trigger=[
+	<EVP_MD_CTX_copy_ex_onEnter(md_ctx_ptr_out, md_ctx_ptr_in), <>>, 
+	<EVP_MD_CTX_copy_ex_onLeave(md_ctx_ptr_out, md_ctx_ptr_in), retval>]]:
+	[ DigestContextNew(md_ctx_ptr_out), DigestUpdated(md_ctx_ptr_in, evp_md_name, data) ] --[ ]-> [ DigestUpdated(md_ctx_ptr_in, evp_md_name, data), DigestUpdated(md_ctx_ptr_out, evp_md_name, data) ]	
+rule DigestContextCopyAfterFinal [no-decomp, trigger=[
+	<EVP_MD_CTX_copy_ex_onEnter(md_ctx_ptr_out, md_ctx_ptr_in), <>>, 
+	<EVP_MD_CTX_copy_ex_onLeave(md_ctx_ptr_out, md_ctx_ptr_in), retval>]]:
+	[ DigestContextNew(md_ctx_ptr_out), DigestInitFinalized(md_ctx_ptr_in, evp_md_name, data, mdvalueOut) ] --[ ]-> [ DigestInitFinalized(md_ctx_ptr_in, evp_md_name, data, mdvalueOut), DigestInitFinalized(md_ctx_ptr_out, evp_md_name, data, mdvalueOut) ]	
+
+
+rule EVP_MD_CTX_free_after_new [no-decomp, trigger=[
+	<EVP_MD_CTX_free_onEnter(evp_md_ctx_ptr), <>>, 
+	<EVP_MD_CTX_free_onLeave(evp_md_ctx_ptr), retval>]]:
+	[ DigestContextNew(evp_md_ctx_ptr) ] --[ ]-> [ ]	
+
+rule EVP_MD_CTX_free_after_init [no-decomp, trigger=[
+	<EVP_MD_CTX_free_onEnter(md_ctx_ptr), <>>, 
+	<EVP_MD_CTX_free_onLeave(md_ctx_ptr), retval>]]:
+	[ DigestInitStarted(md_ctx_ptr, evp_md_name) ] --[ ]-> [ ]	
+
+rule EVP_MD_CTX_free_after_update [no-decomp, trigger=[
+	<EVP_MD_CTX_free_onEnter(md_ctx_ptr), <>>, 
+	<EVP_MD_CTX_free_onLeave(md_ctx_ptr), retval>]]:
+	[ DigestUpdated(md_ctx_ptr, evp_md_name, data) ] --[ ]-> [ ]	
+
+rule EVP_MD_CTX_free_after_final [no-decomp, trigger=[
+	<EVP_MD_CTX_free_onEnter(md_ctx_ptr), <>>, 
+	<EVP_MD_CTX_free_onLeave(md_ctx_ptr), retval>]]:
+	[ DigestInitFinalized(md_ctx_ptr, evp_md_name, data, mdvalue) ] --[ ]-> [ ]	
+
+
+
+// -----------------------------------------------
+// DigestSign
+// -----------------------------------------------
+
+// we set DigestSignInit_ex as precondition for EVP_MD_CTX_free_after_DigestSignInit
+rule EVP_DigestSignInit_ex [no-decomp, trigger=[
+	<EVP_DigestSignInit_ex_onEnter(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name), <>>, 
+	<EVP_DigestSignInit_ex_onLeave(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name, rsa_public_key_part_e, rsa_public_key_part_d, rsa_public_key_part_n, rsa_private_key_part_q, rsa_private_key_part_p), retval>]]:
+	[ DigestContextNew(md_ctx_ptr) ] --[ ]-> [ DigestSignInit_ex(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name, rsa_public_key_part_e, rsa_public_key_part_d, rsa_public_key_part_n, rsa_private_key_part_q, rsa_private_key_part_p) ]	 
+
+rule EVP_DigestSign [no-decomp, trigger=[
+	<EVP_DigestSign_onEnter(md_ctx_ptr, sig_ptr, tbs_ptr), <>>, 
+	<EVP_DigestSign_onLeave(md_ctx_ptr, sig_ptr, tbs_ptr, tbs_data, sig_data, rsa_public_key_part_e, rsa_public_key_part_d, rsa_public_key_part_n, rsa_private_key_part_q, rsa_private_key_part_p), retval>]]:
+	[ DigestSignInit_ex(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name, rsa_public_key_part_e, rsa_public_key_part_d, rsa_public_key_part_n, rsa_private_key_part_q, rsa_private_key_part_p) ] --[ PPEvent(<DigestSign(md_name, rsa_private_key_part_q, rsa_private_key_part_p, rsa_public_key_part_e, rsa_public_key_part_d, rsa_public_key_part_n, tbs_data), <sig_data>>)]-> [ DigestSign(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name, rsa_public_key_part_e, rsa_public_key_part_d, rsa_public_key_part_n, rsa_private_key_part_q, rsa_private_key_part_p) ]	
+
+rule EVP_MD_CTX_free_after_DigestSign [no-decomp, trigger=[
+	<EVP_MD_CTX_free_onEnter(md_ctx_ptr), <>>, 
+	<EVP_MD_CTX_free_onLeave(md_ctx_ptr), retval>]]:
+	[ DigestSign(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name, rsa_public_key_part_e, rsa_public_key_part_d, rsa_public_key_part_n, rsa_private_key_part_q, rsa_private_key_part_p) ] --[ ]-> [ ]	
+
+
+// -----------------------------------------------
+// Cipher
+// -----------------------------------------------
+
+// we skip calls to cipher init without interest to us
+rule EVP_CipherInit_ex_NoKey_NoIV [no-decomp, trigger=[
+	<EVP_CipherInit_ex_NO_KEY_NO_IV_onEnter(cipher_ctx_ptr), <>>, 
+	<EVP_CipherInit_ex_NO_KEY_NO_IV_onLeave(cipher_ctx_ptr, '0x00', '0x00', enc_readable), retval>]]:
+	[ ] --[ ]-> [ ]		
+
+// we want to obseve in which cases we work on a fresh cipher, this fact helps
+rule EVP_CIPHER_CTX_new [no-decomp, trigger=[
+	<EVP_CIPHER_CTX_new_onEnter(), <>>, 
+	<EVP_CIPHER_CTX_new_onLeave(), <retval>>]]:
+	[] --[ ]-> [ EVP_CIPHER_CTX_new(retval) ]		
+
+// there is no rule present which allows for direct initialization of both variables, 
+// we provide this rule for completeness; but it is untested
+// we leave it commented out for this work
+// rule EVP_CipherInit_ex_NoIV [no-decomp, trigger=[
+// 	<EVP_CipherInit_ex(cipher_ctx_ptr), <>>, 
+// 	<EVP_CipherInit_ex(cipher_ctx_ptr, iv, key, enc_readable), <retval>>]]:
+// 	[ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ] --[ Neq(key, '0x00'), Neq(iv, '0x00') ]-> [ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv) ]	
+
+// either the first call initializes the key
+rule EVP_CipherInit_ex_NoIV [no-decomp, trigger=[
+	<EVP_CipherInit_ex_NO_IV_onEnter(cipher_ctx_ptr), <>>, 
+	<EVP_CipherInit_ex_NO_IV_onLeave(cipher_ctx_ptr, '0x00', key, enc_readable), <retval>>]]:
+	[ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ] --[ Neq(key, '0x00') ]-> [ EVP_CipherInit_ex(cipher_ctx_ptr, key, '0x00') ]	
+
+// or the first call initializes the iv
+rule EVP_CipherInit_ex_NoKey [no-decomp, trigger=[
+	<EVP_CipherInit_ex_NO_KEY_onEnter(cipher_ctx_ptr), <>>, 
+	<EVP_CipherInit_ex_NO_KEY_onLeave(cipher_ctx_ptr, iv, '0x00', enc_readable), retval>]]:
+	[ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ] --[ Neq(iv, '0x00') ]-> [ EVP_CipherInit_ex(cipher_ctx_ptr, '0x00', iv) ]		
+
+// subsequently initialize the iv
+rule EVP_CipherInit_ex_NoKey_to_Init [no-decomp, trigger=[
+	<EVP_CipherInit_ex_NO_KEY_onEnter(cipher_ctx_ptr), <>>, 
+	<EVP_CipherInit_ex_NO_KEY_onLeave(cipher_ctx_ptr, iv, '0x00', enc_readable), retval>]]:
+	[ EVP_CipherInit_ex(cipher_ctx_ptr, key, anyiv) ] --[ Neq(iv, '0x00') ]-> [ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv) ]		
+
+// subsequently initialize the key
+rule EVP_CipherInit_ex_NoIV_to_Init [no-decomp, trigger=[
+	<EVP_CipherInit_ex_NO_IV_onEnter(cipher_ctx_ptr), <>>, 
+	<EVP_CipherInit_ex_NO_IV_onLeave(cipher_ctx_ptr, '0x00', key, enc_readable), retval>]]:
+	[ EVP_CipherInit_ex(cipher_ctx_ptr, anykey, iv) ] --[ Neq(key, '0x00') ]-> [ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv) ]		
+
+
+// BEGIN violates SHOULD in documentation
+// ----- these functions allow to reinitialize the context despite one SHOULD call reset if one intends to reuse the context
+
+// allow to initialize a key from a already used cipher with unknown tag
+rule EVP_CipherInit_ex_NoIV__from_CipherFinal_ex [no-decomp, trigger=[
+	<EVP_CipherInit_ex_NO_IV_onEnter(cipher_ctx_ptr), <>>, 
+	<EVP_CipherInit_ex_NO_IV_onLeave(cipher_ctx_ptr, '0x00', key, enc_readable), retval>]]:
+	[ EVP_CipherFinal_ex(cipher_ctx_ptr, iv, old_key, description, enc, aad, invalue, outvalue) ] --[ Neq(key,'0x00') ]-> [ EVP_CipherInit_ex(cipher_ctx_ptr, iv, key) ]	
+
+// allow to initialize a iv from a already used cipher with unknown tag
+rule EVP_CipherInit_ex_NoKEY__from_CipherFinal_ex [no-decomp, trigger=[
+	<EVP_CipherInit_ex_NO_KEY_onEnter(cipher_ctx_ptr), <>>, 
+	<EVP_CipherInit_ex_NO_KEY_onLeave(cipher_ctx_ptr, iv, '0x00', enc_readable), retval>]]:
+	[ EVP_CipherFinal_ex(cipher_ctx_ptr, old_iv, key, description, enc, aad, invalue, outvalue) ] --[ Neq(iv,'0x00') ]-> [ EVP_CipherInit_ex(cipher_ctx_ptr, iv, key) ]	
+
+// allow to initialize a key from a already used cipher with known tag
+rule EVP_CipherInit_ex_NoIV_to_Init__from_CipherFinal_ex_tag [no-decomp, trigger=[
+	<EVP_CipherInit_ex_NO_IV_onEnter(cipher_ctx_ptr), <>>, 
+	<EVP_CipherInit_ex_NO_IV_onLeave(cipher_ctx_ptr, '0x00', key, enc_readable), retval>]]:
+	[ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, tag, iv, old_key, aad, description, invalue, outvalue) ] --[ Neq(key, '0x00') ]-> [ EVP_CipherInit_ex(cipher_ctx_ptr, iv, key) ]		
+
+// allow to initialize a iv from a already used cipher with known tag
+rule EVP_CipherInit_ex_NoKey_to_Init__from_CipherFinal_ex_tag [no-decomp, trigger=[
+	<EVP_CipherInit_ex_NO_KEY_onEnter(cipher_ctx_ptr), <>>, 
+	<EVP_CipherInit_ex_NO_KEY_onLeave(cipher_ctx_ptr, iv, '0x00', enc_readable), retval>]]:
+	[ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, tag, old_iv, key, aad, description, invalue, outvalue) ] --[ Neq(iv, '0x00') ]-> [ EVP_CipherInit_ex(cipher_ctx_ptr, iv, key) ]		
+
+// END violates SHOULD
+
+
+// if output parameter is set to NULL pointer, the call defines AAD
+rule EVP_CipherUpdateAAD [no-decomp, trigger=[
+	<EVP_CipherUpdate_onEnter(cipher_ctx_ptr, description, enc, aad, '0x00'), <>>, 
+	<EVP_CipherUpdate_onLeave(cipher_ctx_ptr, description, enc, aad, '0x00', outlen, out), retval>]]:
+	[ EVP_CipherInit_ex(cipher_ctx_ptr, iv, key) ] --[ ]-> [ EVP_CipherInit_ex_aead(cipher_ctx_ptr, iv, key, description, enc, aad) ]	
+
+// after AAD has been defined, the data to encrypt/decrypt is defined
+rule EVP_CipherUpdateAfterAAD [no-decomp, trigger=[
+	<EVP_CipherUpdate_onEnter(cipher_ctx_ptr, description, enc, invalue, out_ptr), <>>, 
+	<EVP_CipherUpdate_onLeave(cipher_ctx_ptr, description, enc, invalue, out_ptr, outlen, outvalue), retval>]]:
+	[ EVP_CipherInit_ex_aead(cipher_ctx_ptr, iv, key, description, enc, aad) ] --[ ]-> [ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, enc, invalue, outvalue, aad)  ]	
+
+// This rule was present to also allow encryption operations without setting AAD before; 
+// but this leads to non-determinism in rule application(and is not required in out example?)
+// NOTE: i notice the non-determinism due to my debug setup; but in the end also with this rule there is only one configuration
+// rule EVP_CipherUpdate1 [no-decomp, trigger=[
+// 	<EVP_CipherUpdate_onEnter(cipher_ctx_ptr, description, enc, invalue, out_ptr), <>>, 
+// 	<EVP_CipherUpdate_onLeave(cipher_ctx_ptr, description, enc, invalue, out_ptr, outlen, outvalue), retval>]]:
+// 	[ EVP_CipherInit_ex(cipher_ctx_ptr, iv, key) ] --[ ]-> [ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, enc, invalue, outvalue, '0x00')  ]	
+
+// This rule is present to allow for concatenation cipher blocks; but it is not needed in our application (prbly due to the stream cipher?)
+// rule EVP_CipherUpdateCont [no-decomp, trigger=[
+// 	<EVP_CipherUpdate_onEnter(cipher_ctx_ptr, description, enc, invalue, out_ptr), <>>, 
+// 	<EVP_CipherUpdate_onLeave(cipher_ctx_ptr, description, enc, invalue, out_ptr, outlen, outvalue), retval>]]:
+// 	[ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, enc, invalue_old, outvalue_old, aad) ] --[ ]-> [ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, enc, cat(byte(invalue_old), byte(invalue)), cat(byte(outvalue_old), byte(outvalue)), aad) ]	
+
+rule EVP_CipherFinal_ex__encrypting [no-decomp, trigger=[
+	<EVP_CipherFinal_ex_onEnter(cipher_ctx_ptr, description), <>>, 
+	<EVP_CipherFinal_ex_onLeave(cipher_ctx_ptr, description, outvalue), retval>]]:
+	[ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, 'encrypting', invalue, outvalue_old, aad) ] --[ ]-> [ EVP_CipherFinal_ex(cipher_ctx_ptr, iv, key, description, 'encrypting', aad, invalue, cat(byte(outvalue_old), byte(outvalue))) ]	
+
+// when decrypting the tag is encoded in the ciphertext and thus does not need to be retrieved from the context?
+rule EVP_CipherFinal_ex__decrypting [no-decomp, trigger=[
+	<EVP_CipherFinal_ex_onEnter(cipher_ctx_ptr, description), <>>, 
+	<EVP_CipherFinal_ex_onLeave(cipher_ctx_ptr, description, outvalue), retval>]]:
+	[ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, 'decrypting', invalue, outvalue_old, aad) ] --[ PPEvent(<dec_aead(description, iv, key, '0x00', aad, invalue), cat(byte(outvalue_old), byte(outvalue))>) ]-> [ EVP_CipherFinal_ex(cipher_ctx_ptr, iv, key, description, 'decrypting', aad, invalue, cat(byte(outvalue_old), byte(outvalue))) ]	
+
+// 16 is the identifier for get tag, here encoded in hex
+rule EVP_CIPHER_get_tag [no-decomp, trigger=[
+	<EVP_CIPHER_CTX_ctrl_onEnter(evp_rand_ctx_ptr, 'EVP_CTRL_AEAD_GET_TAG | EVP_CTRL_GCM_GET_TAG | EVP_CTRL_CCM_GET_TAG', '0x10'), <>>, 
+	<EVP_CIPHER_CTX_ctrl_onLeave(evp_rand_ctx_ptr, 'EVP_CTRL_AEAD_GET_TAG | EVP_CTRL_GCM_GET_TAG | EVP_CTRL_CCM_GET_TAG', '0x10', tag), retval>]]:
+	[ EVP_CipherFinal_ex(cipher_ctx_ptr, iv, key, description, 'encrypting', aad, invalue, outvalue) ]  --[ PPEvent(<enc_aead(description, iv, key, tag, aad, invalue), outvalue>) ]-> [ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, tag, iv, key, aad, description, invalue, outvalue) ]
+
+rule EVP_CIPHER_set_tag [no-decomp, trigger=[
+	<EVP_CIPHER_CTX_ctrl_onEnter(evp_rand_ctx_ptr, 'EVP_CTRL_AEAD_SET_TAG | EVP_CTRL_GCM_SET_TAG | EVP_CTRL_CCM_SET_TAG', '0x10'), <>>, 
+	<EVP_CIPHER_CTX_ctrl_onLeave(evp_rand_ctx_ptr, 'EVP_CTRL_AEAD_SET_TAG | EVP_CTRL_GCM_SET_TAG | EVP_CTRL_CCM_SET_TAG', '0x10', tag), retval>]]:
+	[ ] --[ ]-> [ ]
+
+// p2value holds the encryption tag
+rule EVP_CIPHER_set_ivlen [no-decomp, trigger=[
+	<EVP_CIPHER_CTX_ctrl_onEnter(evp_rand_ctx_ptr, 'EVP_CTRL_AEAD_SET_IVLEN | EVP_CTRL_GCM_SET_IVLEN | EVP_CTRL_CCM_SET_IVLEN', '0x0c'), <>>, 
+	<EVP_CIPHER_CTX_ctrl_onLeave(evp_rand_ctx_ptr, 'EVP_CTRL_AEAD_SET_IVLEN | EVP_CTRL_GCM_SET_IVLEN | EVP_CTRL_CCM_SET_IVLEN', '0x0c', p2value), retval>]]:
+	[ ] --[ ]-> [ ]	
+
+// p2value holds the encryption tag
+rule EVP_CIPHER_set_iv [no-decomp, trigger=[
+	<EVP_CIPHER_CTX_ctrl_onEnter(evp_rand_ctx_ptr, 'EVP_CTRL_AEAD_SET_IV_FIXED | EVP_CTRL_GCM_SET_IV_FIXED | EVP_CTRL_CCM_SET_IV_FIXED', ivlen), <>>, 
+	<EVP_CIPHER_CTX_ctrl_onLeave(evp_rand_ctx_ptr, 'EVP_CTRL_AEAD_SET_IV_FIXED | EVP_CTRL_GCM_SET_IV_FIXED | EVP_CTRL_CCM_SET_IV_FIXED', ivlen, p2value_iv), retval>]]:
+	[ EVP_CipherInit_ex_NoIV(cipher_ctx_ptr, key) ] --[ ]-> [ EVP_CipherInit_ex(cipher_ctx_ptr, p2value_iv, key) ]		
+
+rule EVP_CTRL_AEAD_TLS1_AAD [no-decomp, trigger=[
+	<EVP_CIPHER_CTX_ctrl_onEnter(evp_rand_ctx_ptr, 'EVP_CTRL_AEAD_TLS1_AAD', p1), <>>, 
+	<EVP_CIPHER_CTX_ctrl_onLeave(evp_rand_ctx_ptr, 'EVP_CTRL_AEAD_TLS1_AAD', p1, p2value), retval>]]:
+	[ ] --[ ]-> [ ]		
+
+// only in trace for completeness but does not add relevant info
+rule EVP_CIPHER_CTX_set_params [no-decomp, trigger=[
+	<EVP_CIPHER_CTX_set_params_onEnter(evp_cipher_ctx_ptr), <>>, 
+	<EVP_CIPHER_CTX_set_params_onLeave(evp_cipher_ctx_ptr, ossl_param_data, ossl_param_key, ossl_param_salt, ossl_param_tls_mac_size, ossl_param_tls_version), retval>]]:
+	[ ] --[ ]-> [ ]		
+
+
+
+// rule PRINT_EVP_EncryptFinal_ex:
+// 	[Encrypt(cipher_ctx_ptr, tag, iv, key, description, invalue, outvalue, aad)] 
+// 	--[PPEvent(<enc_aead(cipher_ctx_ptr, iv, key, aad, description, invalue), <tag, outvalue>>)]-> 
+// 	[EVP_CipherFinal_ex_PRINTED(cipher_ctx_ptr, iv, key, aad, description, invalue, outvalue)] 
+
+// rule PRINT_EVP_DecryptFinal_ex:
+// 	[Decrypt(cipher_ctx_ptr, iv, key, description, invalue, outvalue, aad)] 
+// 	--[PPEvent(<dec_aead(cipher_ctx_ptr, iv, key, aad, description, invalue), <outvalue>>)]-> 
+// 	[EVP_CipherFinal_ex_PRINTED(cipher_ctx_ptr, iv, key, aad, description, invalue, outvalue)] 	
+
+
+
+// rule EVP_CipherInit_ex__from_CipherFinal_ex_tag [no-decomp, trigger=[
+// 	<EVP_CipherInit_ex_onEnter(cipher_ctx_ptr), <>>, 
+// 	<EVP_CipherInit_ex_onLeave(cipher_ctx_ptr, iv, '0x00', enc_readable), retval>]]:
+// 	[ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, tag, old_iv, key, aad, description, invalue, outvalue) ] --[ ]-> [ EVP_CipherInit_ex(cipher_ctx_ptr, iv, key) ]	
+
+
+ 
+
+// rule EVP_CIPHER_CTX_reset_NO_CONSUME [no-decomp, trigger=[
+// 	<EVP_CIPHER_CTX_reset_onEnter(cipher_ctx_ptr), <>>, 
+// 	<EVP_CIPHER_CTX_reset_onLeave(cipher_ctx_ptr), retval>]]:
+// 	[ ] --[ ]-> [ ]	
+rule EVP_CIPHER_CTX_reset_INIT [no-decomp, trigger=[
+	<EVP_CIPHER_CTX_reset_onEnter(cipher_ctx_ptr), <>>, 
+	<EVP_CIPHER_CTX_reset_onLeave(cipher_ctx_ptr), retval>]]:
+	[ EVP_CipherInit_ex(cipher_ctx_ptr, iv, key) ] --[ ]-> [ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ]	
+rule EVP_CIPHER_CTX_reset_UPDATE [no-decomp, trigger=[
+	<EVP_CIPHER_CTX_reset_onEnter(cipher_ctx_ptr), <>>, 
+	<EVP_CIPHER_CTX_reset_onLeave(cipher_ctx_ptr), retval>]]:
+	[ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, enc, invalue, outvalue) ] --[ ]-> [ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ]		
+rule EVP_CIPHER_CTX_reset_FINISHED [no-decomp, trigger=[
+	<EVP_CIPHER_CTX_reset_onEnter(cipher_ctx_ptr), <>>, 
+	<EVP_CIPHER_CTX_reset_onLeave(cipher_ctx_ptr), retval>]]:
+	[ EVP_CipherFinal_ex(cipher_ctx_ptr, iv, key, description, enc, aad, invalue, outvalue) ] --[ ]-> [ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ]			
+rule EVP_CIPHER_CTX_reset_FINISHED [no-decomp, trigger=[
+	<EVP_CIPHER_CTX_reset_onEnter(cipher_ctx_ptr), <>>, 
+	<EVP_CIPHER_CTX_reset_onLeave(cipher_ctx_ptr), retval>]]:
+	[ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, tag, iv, key, aad, description, invalue, outvalue) ] --[ ]-> [ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ]			
+
+
+
+
+// rule EVP_CIPHER_CTX_free_INIT [no-decomp, trigger=[
+// 	<EVP_CIPHER_CTX_free_onEnter(cipher_ctx_ptr), <>>, 
+// 	<EVP_CIPHER_CTX_free_onLeave(cipher_ctx_ptr), retval>]]:
+// 	[ EVP_CipherInit_ex(cipher_ctx_ptr, iv, key) ] --[ ]-> [ ]	
+// rule EVP_CIPHER_CTX_free_UPDATE [no-decomp, trigger=[
+// 	<EVP_CIPHER_CTX_free_onEnter(cipher_ctx_ptr), <>>, 
+// 	<EVP_CIPHER_CTX_free_onLeave(cipher_ctx_ptr), retval>]]:
+// 	[ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, enc, invalue, outvalue, aad) ] --[ PPEvent(<enc(iv, key, invalue), outvalue>) ]-> [ ]		
+// rule EVP_CIPHER_CTX_free_FINISHED [no-decomp, trigger=[
+// 	<EVP_CIPHER_CTX_free_onEnter(cipher_ctx_ptr), <>>, 
+// 	<EVP_CIPHER_CTX_free_onLeave(cipher_ctx_ptr), retval>]]:
+// 	[ EVP_CipherFinal_ex_PRINTED(cipher_ctx_ptr, iv, key, aad, description, invalue, outvalue) ] --[ ]-> [ ]			
+
+
+rule EVP_CIPHER_CTX_free_FINISHED [no-decomp, trigger=[
+	<EVP_CIPHER_CTX_free_onEnter(cipher_ctx_ptr), <>>, 
+	<EVP_CIPHER_CTX_free_onLeave(cipher_ctx_ptr), retval>]]:
+	[ EVP_CipherFinal_ex(cipher_ctx_ptr, iv, key, description, enc, aad, invalue, outvalue)  ] --[ ]-> [ ]			
+
+
+rule EVP_CIPHER_CTX_free_FINISHED [no-decomp, trigger=[
+	<EVP_CIPHER_CTX_free_onEnter(cipher_ctx_ptr), <>>, 
+	<EVP_CIPHER_CTX_free_onLeave(cipher_ctx_ptr), retval>]]:
+	[ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, iv, key, description, enc, aad, invalue, outvalue)  ] --[ ]-> [ ]			
+
+
+
+
+
+
+
+// rule CRYPTO_free [no-decomp, trigger=[
+// 	<CRYPTO_free_onEnter(ptr), <>>, 
+// 	<CRYPTO_free_onLeave(ptr), retval>]]:
+// 	[ ] --[ ]-> [ CRYPTO_free(ptr) ]	
+
+
+
+end

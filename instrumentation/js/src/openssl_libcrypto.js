@@ -1443,6 +1443,28 @@ const intercept = {
     },
     onLeave: intercept_helpers.handleOnLeave_EVP_CipherFinal,
   },
+  EVP_CIPHER_CTX_new: {
+    onEnter: function (args) {
+      _add_meta_information(this, "EVP_CIPHER_CTX_new");
+      if (this.meta.skip_internal_call) return;
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+      };
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+      };
+      result.retval = retval;
+      send(result);
+    },
+  },
   EVP_CIPHER_CTX_free: {
     onEnter: function (args) {
       _add_meta_information(this, "EVP_CIPHER_CTX_free");

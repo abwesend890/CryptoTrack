@@ -38,6 +38,8 @@ rule EVP_PKEY_derive [trigger=[<EVP_PKEY_derive(seed, generator, private_key, pu
 	[ ] --[ ]-> [ PeerPublicKey(peer_public_key), PublicKey(public_key), EphemeralSecret(outkey) ]	
 
 
+
+// I probably get the ltk through the Digest Sign Operation; but for now we continue with the order
 // rule (modulo E) Register_pk:
 //    [ Fr( ~ltkA ) ]
 //   --[ GenLtk( $A, ~ltkA ), HonestUse( ~ltkA ) ]->
@@ -60,31 +62,26 @@ rule EVP_KDF_derive_TLS_13[no-decomp, trigger=[ <EVP_KDF_derive_TLS_13(kdf_ctx_p
 
 
 rule EVP_KDF_derive_TLS_13[no-decomp, trigger=[
-	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
-	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, 's hs traffic', ossl_param_mode, ossl_param_prefix, ossl_param_salt), retval>]]:
+	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 's hs traffic', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>]]:
 	[ KDF_derived_early_secret(ossl_param_key) ] --[PPEvent(<EVP_KDF_derive_TLS_13_derived_s_hs_traffic(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 's hs traffic', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>)]-> [ KDF_s_hs_traffic(outkey), KDF_s_hs_traffic(outkey), KDF_s_hs_traffic(outkey) ]
 
 rule EVP_KDF_derive_TLS_13[no-decomp, trigger=[
-	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
-	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, 'c hs traffic', ossl_param_mode, ossl_param_prefix, ossl_param_salt), retval>]]:
-	[ KDF_derived_early_secret(ossl_param_key) ] --[PPEvent(<EVP_KDF_derive_TLS_13_derived_s_hs_traffic(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 's hs traffic', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>)]-> [ KDF_c_hs_traffic(outkey) ]
+	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'c hs traffic', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>]]:
+	[ KDF_derived_early_secret(ossl_param_key) ] --[PPEvent(<EVP_KDF_derive_TLS_13_derived_c_hs_traffic(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'c hs traffic', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>)]-> [ KDF_c_hs_traffic(outkey) ]
 
 
 rule EVP_KDF_derive_TLS_13[no-decomp, trigger=[
-	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
-	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, 'key', ossl_param_mode, ossl_param_prefix, ossl_param_salt), retval>]]:
+	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'key', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>]]:
 	[ KDF_s_hs_traffic(ossl_param_key) ] --[PPEvent(<EVP_KDF_derive_TLS_13_derived_key(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'key', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>)]-> [ KDF_finished_secret_key_marker() ]
 
 
 rule EVP_KDF_derive_TLS_13[no-decomp, trigger=[
-	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
-	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, 'iv', ossl_param_mode, ossl_param_prefix, ossl_param_salt), retval>]]:
+	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'iv', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>]]:
 	[ KDF_s_hs_traffic(ossl_param_key) ] --[PPEvent(<EVP_KDF_derive_TLS_13_derived_iv(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'iv', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>)]-> [ KDF_finished_secret_iv_marker() ]
 
 
 rule EVP_KDF_derive_TLS_13[no-decomp, trigger=[
-	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
-	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, 'finished', ossl_param_mode, ossl_param_prefix, ossl_param_salt), retval>]]:
+	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'finished', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>]]:
 	[ KDF_s_hs_traffic(ossl_param_key), KDF_finished_secret_key_marker(), KDF_finished_secret_iv_marker() ] --[PPEvent(<EVP_KDF_derive_TLS_13_derived_finished(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'finished', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>)]-> [ KDF_finished_secret(outkey)]	
 
 

@@ -9,6 +9,12 @@ begin
 
 
 
+
+// ----------------------------
+// ------ NOT IMPLEMENTED -----
+// ----------------------------
+
+
 rule Receive [trigger=[<receive(), <data>>]]:
 	[ ] --[ ]-> [  ]
 	// [ ] --[ ]-> [ receivedData(data) ]
@@ -54,6 +60,10 @@ rule EVP_PKEY_derive [trigger=[<EVP_PKEY_derive(seed, generator, private_key, pu
 //    [ PublicKey(pk) ] --[  ]-> [ !Ltk( $A, ~ltkA ), !Pk( $A, pk(~ltkA) ), Out( pk(~ltkA) ) ]
 
 // -------------------
+
+// ----------------------------
+// ------ Signatures ----------
+// ----------------------------
 
 
 

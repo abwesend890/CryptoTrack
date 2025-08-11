@@ -174,7 +174,7 @@ rule X509_verify_cert[no-decomp, trigger=[
 rule RAND_bytes_ex [no-decomp, trigger=[
 	<RAND_bytes_ex_onEnter(lib_crx_ptr, buf_ptr, num, strength), <>>, 
 	<RAND_bytes_ex_onLeave(lib_crx_ptr, buf_ptr, bufValueOut, num, strength), retval>]]:
-	[ ] --[PPEvent(<RAND_bytes_ex(), <bufValueOut>>) ]-> [ ]	
+	[ ] --[PPEvent(<newRandom(), <bufValueOut>>) ]-> [ ]	
 
 
 

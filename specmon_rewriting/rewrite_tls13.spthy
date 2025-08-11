@@ -37,7 +37,7 @@ rule writev[no-decomp, trigger=[
 
 rule EVP_Q_mac[no-decomp, trigger=[
 	<EVP_Q_mac_onEnter(out_ptr, outsize), <>>, 
-	<EVP_Q_mac_onLeave(out_ptr, outsize, 'HMAC', subalg, ossl_param_data, ossl_param_key, ossl_param_salt, key, data, out), retval>]]:
+	<EVP_Q_mac_onLeave(out_ptr, outsize, 'HMAC', subalg, ossl_param_data, ossl_param_key, ossl_param_salt, data, key, out), retval>]]:
 	[ ] --[ PPEvent(<HMAC(subalg, key, data), <out>>) ]-> [ ]	
 
 

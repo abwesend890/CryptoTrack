@@ -1,0 +1,106 @@
+theory TLS13Rewrite
+
+begin
+
+
+// if I want to start from the Tamarin .spthy files, I find myself @RegisterLTK; 
+// this information I am already missing; 
+// AFAIK I may find it in the ServerHello somewhere, but to get that I need to parse the network streams
+
+
+
+rule Receive [trigger=[<receive(), <data>>]]:
+	[ ] --[ ]-> [ receivedData(data) ]
+
+rule Send [trigger=[<send(), <data>>]]:
+	[ ] --[ ]-> [ sentData(data) ]
+
+
+
+rule newRandom [trigger=[<newRandom(), <data>>]]:
+	[ ] --[ ]-> [ newRandom(data) ]
+
+
+rule hashSomethingTodo [trigger=[<hash(mdName, indata), <outdata>>]]:
+	[ ] --[ ]-> [ hashed(indata, outdata) ]
+
+
+
+
+
+
+// this event is already included in <EVP_PKEY_derive(seed, generator, private_key, public_key, peer_public_key), <outkey>>
+rule EVP_PKEY_keygen [trigger=[<EVP_PKEY_keygen(pkey_ctx_ptr, pkey_ptr_ptr, pkey_ptr, pkey_sn_id), <seed, generator, private_key, public_key>>]]:
+	[ ] --[ ]-> [  ]
+
+
+rule EVP_PKEY_derive [trigger=[<EVP_PKEY_derive(seed, generator, private_key, public_key, peer_public_key), <outkey>>]]:
+	[ ] --[ ]-> [ PeerPublicKey(peer_public_key), PublicKey(public_key), EphemeralSecret(outkey) ]	
+
+
+// rule (modulo E) Register_pk:
+//    [ Fr( ~ltkA ) ]
+//   --[ GenLtk( $A, ~ltkA ), HonestUse( ~ltkA ) ]->
+//    [ !Ltk( $A, ~ltkA ), !Pk( $A, pk(~ltkA) ), Out( pk(~ltkA) ) ]
+
+// rule (modulo E) Register_pk:
+//    [ PublicKey(pk) ] --[  ]-> [ !Ltk( $A, ~ltkA ), !Pk( $A, pk(~ltkA) ), Out( pk(~ltkA) ) ]
+
+// -------------------
+
+
+// rule EVP_KDF_derive_TLS_13 [trigger=[<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, ossl_param_label, ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>]]:
+// 	[ ] --[ ]-> [ kdfResult(outkey) ]	
+
+rule EVP_KDF_derive_salt_TLS_13[no-decomp, trigger=[<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, '0x00', 'derived', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>]]:
+	[ ] --[PPEvent(<EVP_KDF_derive_TLS_13_derived_salt(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, '0x00', 'derived', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>)]-> [ KDF_derived_salt(outkey) ]	
+
+rule EVP_KDF_derive_TLS_13[no-decomp, trigger=[ <EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'derived', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>> ]]:
+	[ KDF_derived_salt(ossl_param_salt), EphemeralSecret(ossl_param_key) ] --[PPEvent(<EVP_KDF_derive_TLS_13_derived_early_secret(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'derived', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>)]-> [ KDF_derived_early_secret(outkey), KDF_derived_early_secret(outkey)]	
+
+
+rule EVP_KDF_derive_TLS_13[no-decomp, trigger=[
+	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
+	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, 's hs traffic', ossl_param_mode, ossl_param_prefix, ossl_param_salt), retval>]]:
+	[ KDF_derived_early_secret(ossl_param_key) ] --[PPEvent(<EVP_KDF_derive_TLS_13_derived_s_hs_traffic(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 's hs traffic', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>)]-> [ KDF_s_hs_traffic(outkey), KDF_s_hs_traffic(outkey), KDF_s_hs_traffic(outkey) ]
+
+rule EVP_KDF_derive_TLS_13[no-decomp, trigger=[
+	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
+	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, 'c hs traffic', ossl_param_mode, ossl_param_prefix, ossl_param_salt), retval>]]:
+	[ KDF_derived_early_secret(ossl_param_key) ] --[PPEvent(<EVP_KDF_derive_TLS_13_derived_s_hs_traffic(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 's hs traffic', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>)]-> [ KDF_c_hs_traffic(outkey) ]
+
+
+rule EVP_KDF_derive_TLS_13[no-decomp, trigger=[
+	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
+	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, 'key', ossl_param_mode, ossl_param_prefix, ossl_param_salt), retval>]]:
+	[ KDF_s_hs_traffic(ossl_param_key) ] --[PPEvent(<EVP_KDF_derive_TLS_13_derived_key(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'key', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>)]-> [ KDF_finished_secret_key_marker() ]
+
+
+rule EVP_KDF_derive_TLS_13[no-decomp, trigger=[
+	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
+	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, 'iv', ossl_param_mode, ossl_param_prefix, ossl_param_salt), retval>]]:
+	[ KDF_s_hs_traffic(ossl_param_key) ] --[PPEvent(<EVP_KDF_derive_TLS_13_derived_iv(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'iv', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>)]-> [ KDF_finished_secret_iv_marker() ]
+
+
+rule EVP_KDF_derive_TLS_13[no-decomp, trigger=[
+	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
+	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, 'finished', ossl_param_mode, ossl_param_prefix, ossl_param_salt), retval>]]:
+	[ KDF_s_hs_traffic(ossl_param_key), KDF_finished_secret_key_marker(), KDF_finished_secret_iv_marker() ] --[PPEvent(<EVP_KDF_derive_TLS_13_derived_finished(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'finished', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>)]-> [ KDF_finished_secret(outkey)]	
+
+
+
+
+
+
+
+
+// --------------------------------
+
+
+
+
+rule enc_aead [trigger=[<enc_aead(description, iv, key, tag, aad, invalue), outvalue>]]:
+	[ ] --[ ]-> [ enc_aead(description, iv, key, tag, aad, invalue, outvalue) ]	
+
+
+end

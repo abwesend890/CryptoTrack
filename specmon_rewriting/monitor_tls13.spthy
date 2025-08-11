@@ -10,19 +10,23 @@ begin
 
 
 rule Receive [trigger=[<receive(), <data>>]]:
-	[ ] --[ ]-> [ receivedData(data) ]
+	[ ] --[ ]-> [  ]
+	// [ ] --[ ]-> [ receivedData(data) ]
 
 rule Send [trigger=[<send(), <data>>]]:
-	[ ] --[ ]-> [ sentData(data) ]
+	[ ] --[ ]-> [  ]
+	// [ ] --[ ]-> [ sentData(data) ]
 
 
 
 rule newRandom [trigger=[<newRandom(), <data>>]]:
-	[ ] --[ ]-> [ newRandom(data) ]
+	[ ] --[ ]-> [  ]
+	// [ ] --[ ]-> [ newRandom(data) ]
 
 
 rule hashSomethingTodo [trigger=[<hash(mdName, indata), <outdata>>]]:
-	[ ] --[ ]-> [ hashed(indata, outdata) ]
+	[ ] --[ ]-> [  ]
+	// [ ] --[ ]-> [ hashed(indata, outdata) ]
 
 
 

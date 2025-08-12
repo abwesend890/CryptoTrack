@@ -64,6 +64,15 @@ rule EVP_PKEY_derive [trigger=[<EVP_PKEY_derive(seed, generator, private_key, pu
 // -------------------
 
 // ----------------------------
+// ------ HMAC ----------
+// ----------------------------
+// what to do in the postcondition?
+rule HMAC[no-decomp, trigger=[<HMAC(subalg, key, hmac_in_data), <out>>]]:
+	[ KDF_s_finished_secret(key), hashed(hashed_data, hmac_in_data) ] --[]-> [ ]	
+
+
+
+// ----------------------------
 // ------ Signatures ----------
 // ----------------------------
 

@@ -67,14 +67,13 @@ rule HMAC[no-decomp, trigger=[<HMAC(subalg, key, hmac_in_data), <out>>]]:
 // ----------------------------
 // ------ Signatures ----------
 // ----------------------------
+// Notes:
+//	544c5320312e332c2073657276657220436572746966696361746556657269667900 = 'TLS 1.3, server CertificateVerify[null ptr]'
 
-// printed event:
-// PPEvent(<DigestSign(md_name, rsa_private_key_part_p, rsa_private_key_part_q, rsa_public_key_part_d, rsa_public_key_part_e, rsa_public_key_part_n, tbs_data), <sig_data>>)
 rule EVP_DigestSign[no-decomp, trigger=[<DigestSign(md_name, rsa_private_key_part_p, rsa_private_key_part_q, rsa_private_key_part_d, rsa_public_key_part_e, rsa_public_key_part_n, tbs_data), <sig_data>>]]:
 	let 
 		public_key = rsa_pk(rsa_public_key_part_e, rsa_public_key_part_n)
 		private_key = rsa_sk(rsa_private_key_part_p, rsa_private_key_part_q, rsa_private_key_part_d, public_key) 
-		// 544c5320312e332c2073657276657220436572746966696361746556657269667900 = 'TLS 1.3, server CertificateVerify[null ptr]'
 		prefix = '0x544c5320312e332c2073657276657220436572746966696361746556657269667900'
 		tbs_data = cat(byte(padding, '64'), byte(prefix, '34'), byte(digest))
 	in
@@ -86,6 +85,10 @@ rule EVP_DigestSign[no-decomp, trigger=[<DigestSign(md_name, rsa_private_key_par
 // ----------------------------
 // ------ KEY DERIVATION ------
 // ----------------------------
+// Notes:
+// 	ossl_param_prefix is 746c73313320 = 'tls13 ' in hex
+// 	mode 1 is HKDF extract
+//  mode 2 is HKDF expand
 
 // relevant information of this event is already retrieved through EVP_PKEY_derive_emphemeral_secret
 rule EVP_PKEY_keygen [trigger=[<EVP_PKEY_keygen(pkey_ctx_ptr, pkey_ptr_ptr, pkey_ptr, pkey_sn_id), <seed, generator, private_key, public_key>>]]:
@@ -95,68 +98,72 @@ rule EVP_PKEY_keygen [trigger=[<EVP_PKEY_keygen(pkey_ctx_ptr, pkey_ptr_ptr, pkey
 rule EVP_PKEY_derive_emphemeral_secret [trigger=[<EVP_PKEY_derive(seed, generator, private_key, public_key, peer_public_key), <outkey>>]]:
 	[ ] --[ ]-> [ PeerPublicKey(peer_public_key), PublicKey(public_key), EphemeralSecret(outkey) ]	
 
-// ossl_param_prefix is 746c73313320 = 'tls13 ' in hex
-rule EVP_KDF_derive_early_secret_TLS_13[no-decomp, trigger=[<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, '0x00', 'derived', ossl_param_mode, '0x746c73313320', '0x00'), <outkey>>]]:
+rule EVP_KDF_derive_early_secret_TLS_13[no-decomp, trigger=[<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, '0x00', 'derived', 1, '0x746c73313320', '0x00'), <outkey>>]]:
 	[ ] --[]-> [ EarlySecret(outkey)]	
 
 // Handshake Secret Stuff
-rule EVP_KDF_derive_handshake_secret_TLS_13[no-decomp, trigger=[ <EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'derived', ossl_param_mode, '0x746c73313320', ossl_param_salt), <outkey>> ]]:
+rule EVP_KDF_derive_handshake_secret_TLS_13[no-decomp, trigger=[ <EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'derived', 1, '0x746c73313320', ossl_param_salt), <outkey>> ]]:
 	[ EarlySecret(ossl_param_salt), EphemeralSecret(ossl_param_key) ] --[ ]-> [ !HandshakeSecret(outkey)]	
 
 rule EVP_KDF_derive_s_hs_traffic_TLS_13[no-decomp, trigger=[
-	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 's hs traffic', ossl_param_mode, '0x746c73313320', ossl_param_salt), <outkey>>]]:
+	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 's hs traffic', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
 	[ !HandshakeSecret(ossl_param_key) ] --[ ]-> [ KDF_s_hs_traffic(outkey), KDF_s_hs_traffic(outkey), KDF_s_hs_traffic(outkey) ]
 
 rule EVP_KDF_derive_c_hs_traffic_TLS_13[no-decomp, trigger=[
-	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'c hs traffic', ossl_param_mode, '0x746c73313320', ossl_param_salt), <outkey>>]]:
+	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'c hs traffic', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
 	[ !HandshakeSecret(ossl_param_key) ] --[ ]-> [ KDF_c_hs_traffic(outkey), KDF_c_hs_traffic(outkey), KDF_c_hs_traffic(outkey) ]
 
 
 rule EVP_KDF_derive_key_TLS_13[no-decomp, trigger=[
-	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'key', ossl_param_mode, '0x746c73313320', ossl_param_salt), <outkey>>]]:
+	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'key', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
 	[ KDF_s_hs_traffic(ossl_param_key) ] --[ ]-> [ KDF_s_finished_secret_key_marker() ]
 
 
 rule EVP_KDF_derive_iv_TLS_13[no-decomp, trigger=[
-	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'iv', ossl_param_mode, '0x746c73313320', ossl_param_salt), <outkey>>]]:
+	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'iv', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
 	[ KDF_s_hs_traffic(ossl_param_key) ] --[ ]-> [ KDF_s_finished_secret_iv_marker() ]
 
 
 rule EVP_KDF_derive_s_finished_secret_TLS_13[no-decomp, trigger=[
-	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'finished', ossl_param_mode, '0x746c73313320', ossl_param_salt), <outkey>>]]:
-	[ KDF_s_hs_traffic(ossl_param_key), KDF_s_finished_secret_key_marker(), KDF_s_finished_secret_iv_marker() ] --[PPEvent(<EVP_KDF_derive_TLS_13_derived_finished(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'finished', ossl_param_mode, '0x746c73313320', ossl_param_salt), <outkey>>)]-> [ !KDF_s_finished_secret(outkey)]	
+	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'finished', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
+	[ KDF_s_hs_traffic(ossl_param_key), KDF_s_finished_secret_key_marker(), KDF_s_finished_secret_iv_marker() ] --[ ]-> [ !KDF_s_finished_secret(outkey)]	
 
 
 rule EVP_KDF_derive_key_TLS_13[no-decomp, trigger=[
-	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'key', ossl_param_mode, '0x746c73313320', ossl_param_salt), <outkey>>]]:
-	[ KDF_c_hs_traffic(ossl_param_key) ] --[PPEvent(<EVP_KDF_derive_TLS_13_derived_key(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'key', ossl_param_mode, '0x746c73313320', ossl_param_salt), <outkey>>)]-> [ KDF_c_finished_secret_key_marker() ]
+	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'key', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
+	[ KDF_c_hs_traffic(ossl_param_key) ] --[ ]-> [ KDF_c_finished_secret_key_marker() ]
 
 
 rule EVP_KDF_derive_iv_TLS_13[no-decomp, trigger=[
-	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'iv', ossl_param_mode, '0x746c73313320', ossl_param_salt), <outkey>>]]:
-	[ KDF_c_hs_traffic(ossl_param_key) ] --[PPEvent(<EVP_KDF_derive_TLS_13_derived_iv(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'iv', ossl_param_mode, '0x746c73313320', ossl_param_salt), <outkey>>)]-> [ KDF_c_finished_secret_iv_marker() ]
+	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'iv', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
+	[ KDF_c_hs_traffic(ossl_param_key) ] --[ ]-> [ KDF_c_finished_secret_iv_marker() ]
 
 
 rule EVP_KDF_derive_c_finished_secret_TLS_13[no-decomp, trigger=[
-	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'finished', ossl_param_mode, '0x746c73313320', ossl_param_salt), <outkey>>]]:
-	[ KDF_c_hs_traffic(ossl_param_key), KDF_c_finished_secret_key_marker(), KDF_c_finished_secret_iv_marker() ] --[PPEvent(<EVP_KDF_derive_TLS_13_derived_finished(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'finished', ossl_param_mode, '0x746c73313320', ossl_param_salt), <outkey>>)]-> [ !KDF_c_finished_secret(outkey)]	
+	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'finished', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
+	[ KDF_c_hs_traffic(ossl_param_key), KDF_c_finished_secret_key_marker(), KDF_c_finished_secret_iv_marker() ] --[ ]-> [ !KDF_c_finished_secret(outkey)]	
 
 
-// Application Secret Stuff
-rule EVP_KDF_derive_master_secret_TLS_13[no-decomp, trigger=[<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, '0x00', 'derived', ossl_param_mode, '0x746c73313320', ossl_param_salt), <outkey>>]]:
+// Master & Application Secret Stuff
+rule EVP_KDF_derive_master_secret_TLS_13[no-decomp, trigger=[<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, '0x00', 'derived', 1, '0x746c73313320', ossl_param_salt), <outkey>>]]:
 	[ HandshakeSecret(ossl_param_salt) ] --[Neq(ossl_param_salt, '0x00')]-> [ !MasterSecret(outkey)]	
 
 rule EVP_KDF_derive_s_ap_traffic_TLS_13[no-decomp, trigger=[
-	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 's ap traffic', ossl_param_mode, '0x746c73313320', ossl_param_salt), <outkey>>]]:
-	[ MasterSecret(ossl_param_key) ] --[ ]-> [ !KDF_s_ap_traffic(outkey)]	
+	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 's ap traffic', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
+	[ !MasterSecret(ossl_param_key) ] --[ ]-> [ !KDF_s_ap_traffic(outkey)]	
 
 rule EVP_KDF_derive_key_TLS_13[no-decomp, trigger=[
-	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'key', ossl_param_mode, '0x746c73313320', ossl_param_salt), <outkey>>]]:
+	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'key', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
 	[ !KDF_s_ap_traffic(ossl_param_key) ] --[ ]-> [ KDF_s_ap_traffic_key_marker(outkey) ]
 
 rule EVP_KDF_derive_iv_TLS_13[no-decomp, trigger=[
-	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'iv', ossl_param_mode, '0x746c73313320', ossl_param_salt), <outkey>>]]:
+	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'iv', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
 	[ !KDF_s_ap_traffic(ossl_param_key) ] --[ ]-> [ KDF_s_ap_traffic_iv_marker(outkey) ]
+
+
+rule EVP_KDF_derive_exporter_master_TLS_13[no-decomp, trigger=[
+	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'exp master', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
+	[  !MasterSecret(ossl_param_key) ] --[ ]-> [  !ExporterMasterSecret(outkey)]
 
 
 

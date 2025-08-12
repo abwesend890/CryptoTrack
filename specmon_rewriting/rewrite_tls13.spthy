@@ -253,18 +253,18 @@ rule EVP_MD_CTX_free_after_final [no-decomp, trigger=[
 // we set DigestSignInit_ex as precondition for EVP_MD_CTX_free_after_DigestSignInit
 rule EVP_DigestSignInit_ex [no-decomp, trigger=[
 	<EVP_DigestSignInit_ex_onEnter(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name), <>>, 
-	<EVP_DigestSignInit_ex_onLeave(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name, rsa_public_key_part_e, rsa_public_key_part_d, rsa_public_key_part_n, rsa_private_key_part_q, rsa_private_key_part_p), retval>]]:
-	[ DigestContextNew(md_ctx_ptr) ] --[ ]-> [ DigestSignInit_ex(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name, rsa_public_key_part_e, rsa_public_key_part_d, rsa_public_key_part_n, rsa_private_key_part_q, rsa_private_key_part_p) ]	 
+	<EVP_DigestSignInit_ex_onLeave(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name, rsa_public_key_part_e, rsa_private_key_part_d, rsa_public_key_part_n, rsa_private_key_part_q, rsa_private_key_part_p), retval>]]:
+	[ DigestContextNew(md_ctx_ptr) ] --[ ]-> [ DigestSignInit_ex(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name, rsa_public_key_part_e, rsa_private_key_part_d, rsa_public_key_part_n, rsa_private_key_part_q, rsa_private_key_part_p) ]	 
 
 rule EVP_DigestSign [no-decomp, trigger=[
 	<EVP_DigestSign_onEnter(md_ctx_ptr, sig_ptr, tbs_ptr), <>>, 
-	<EVP_DigestSign_onLeave(md_ctx_ptr, sig_ptr, tbs_ptr, tbs_data, sig_data, rsa_public_key_part_e, rsa_public_key_part_d, rsa_public_key_part_n, rsa_private_key_part_q, rsa_private_key_part_p), retval>]]:
-	[ DigestSignInit_ex(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name, rsa_public_key_part_e, rsa_public_key_part_d, rsa_public_key_part_n, rsa_private_key_part_q, rsa_private_key_part_p) ] --[ PPEvent(<DigestSign(md_name, rsa_private_key_part_p, rsa_private_key_part_q, rsa_public_key_part_d, rsa_public_key_part_e, rsa_public_key_part_n, tbs_data), <sig_data>>)]-> [ DigestSign(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name, rsa_public_key_part_e, rsa_public_key_part_d, rsa_public_key_part_n, rsa_private_key_part_q, rsa_private_key_part_p) ]	
+	<EVP_DigestSign_onLeave(md_ctx_ptr, sig_ptr, tbs_ptr, tbs_data, sig_data, rsa_public_key_part_e, rsa_private_key_part_d, rsa_public_key_part_n, rsa_private_key_part_q, rsa_private_key_part_p), retval>]]:
+	[ DigestSignInit_ex(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name, rsa_public_key_part_e, rsa_private_key_part_d, rsa_public_key_part_n, rsa_private_key_part_q, rsa_private_key_part_p) ] --[ PPEvent(<DigestSign(md_name, rsa_private_key_part_p, rsa_private_key_part_q, rsa_private_key_part_d, rsa_public_key_part_e, rsa_public_key_part_n, tbs_data), <sig_data>>)]-> [ DigestSign(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name, rsa_public_key_part_e, rsa_private_key_part_d, rsa_public_key_part_n, rsa_private_key_part_q, rsa_private_key_part_p) ]	
 
 rule EVP_MD_CTX_free_after_DigestSign [no-decomp, trigger=[
 	<EVP_MD_CTX_free_onEnter(md_ctx_ptr), <>>, 
 	<EVP_MD_CTX_free_onLeave(md_ctx_ptr), retval>]]:
-	[ DigestSign(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name, rsa_public_key_part_e, rsa_public_key_part_d, rsa_public_key_part_n, rsa_private_key_part_q, rsa_private_key_part_p) ] --[ ]-> [ ]	
+	[ DigestSign(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name, rsa_public_key_part_e, rsa_private_key_part_d, rsa_public_key_part_n, rsa_private_key_part_q, rsa_private_key_part_p) ] --[ ]-> [ ]	
 
 
 // -----------------------------------------------

@@ -7,7 +7,9 @@ begin
 // this information I am already missing; 
 // AFAIK I may find it in the ServerHello somewhere, but to get that I need to parse the network streams
 
-
+functions:
+  rsa_sk/3,
+  rsa_pk/1
 
 
 // ----------------------------
@@ -31,8 +33,8 @@ rule newRandom [trigger=[<newRandom(), <data>>]]:
 
 
 rule hashSomethingTodo [trigger=[<hash(mdName, indata), <outdata>>]]:
-	[ ] --[ ]-> [  ]
-	// [ ] --[ ]-> [ hashed(indata, outdata) ]
+	// [ ] --[ ]-> [  ]
+	[ ] --[ ]-> [ hashed(indata, outdata) ]
 
 
 
@@ -64,6 +66,19 @@ rule EVP_PKEY_derive [trigger=[<EVP_PKEY_derive(seed, generator, private_key, pu
 // ----------------------------
 // ------ Signatures ----------
 // ----------------------------
+
+// printed event:
+// PPEvent(<DigestSign(md_name, rsa_private_key_part_p, rsa_private_key_part_q, rsa_public_key_part_d, rsa_public_key_part_e, rsa_public_key_part_n, tbs_data), <sig_data>>)
+rule EVP_DigestSign[no-decomp, trigger=[<DigestSign(md_name, rsa_private_key_part_p, rsa_private_key_part_q, rsa_private_key_part_d, rsa_public_key_part_e, rsa_public_key_part_n, tbs_data), <sig_data>>]]:
+	let 
+		public_key = rsa_pk(rsa_public_key_part_e, rsa_public_key_part_n)
+		private_key = rsa_sk(rsa_private_key_part_p, rsa_private_key_part_q, rsa_private_key_part_d, public_key) 
+		// 544c5320312e332c2073657276657220436572746966696361746556657269667900 = 'TLS 1.3, server CertificateVerify[null ptr]'
+		prefix = '0x544c5320312e332c2073657276657220436572746966696361746556657269667900'
+		tbs_data = cat(byte(padding, '64'), byte(prefix, '34'), byte(digest))
+	in
+	[ hashed(hashed_data, digest) ] --[]-> [ ltkS(private_key) ]	
+
 
 
 
@@ -131,7 +146,8 @@ rule EVP_KDF_derive_TLS_13[no-decomp, trigger=[
 
 
 rule enc_aead [trigger=[<enc_aead(description, iv, key, tag, aad, invalue), outvalue>]]:
-	[ ] --[ ]-> [ enc_aead(description, iv, key, tag, aad, invalue, outvalue) ]	
+	[ ] --[ ]-> [ ]	
+	// [ ] --[ ]-> [ enc_aead(description, iv, key, tag, aad, invalue, outvalue) ]	
 
 
 end

@@ -350,13 +350,13 @@ rule EVP_CipherInit_ex_NoKey_to_Init__from_CipherFinal_ex_tag [no-decomp, trigge
 rule EVP_CipherUpdateAAD [no-decomp, trigger=[
 	<EVP_CipherUpdate_onEnter(cipher_ctx_ptr, description, enc, aad, '0x00'), <>>, 
 	<EVP_CipherUpdate_onLeave(cipher_ctx_ptr, description, enc, aad, '0x00', outlen, out), retval>]]:
-	[ EVP_CipherInit_ex(cipher_ctx_ptr, iv, key) ] --[ ]-> [ EVP_CipherInit_ex_aead(cipher_ctx_ptr, iv, key, description, enc, aad) ]	
+	[ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv) ] --[ ]-> [ EVP_CipherInit_ex_aead(cipher_ctx_ptr, key, iv, description, enc, aad) ]	
 
 // after AAD has been defined, the data to encrypt/decrypt is defined
 rule EVP_CipherUpdateAfterAAD [no-decomp, trigger=[
 	<EVP_CipherUpdate_onEnter(cipher_ctx_ptr, description, enc, invalue, out_ptr), <>>, 
 	<EVP_CipherUpdate_onLeave(cipher_ctx_ptr, description, enc, invalue, out_ptr, outlen, outvalue), retval>]]:
-	[ EVP_CipherInit_ex_aead(cipher_ctx_ptr, iv, key, description, enc, aad) ] --[ ]-> [ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, enc, invalue, outvalue, aad)  ]	
+	[ EVP_CipherInit_ex_aead(cipher_ctx_ptr, key, iv, description, enc, aad) ] --[ ]-> [ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, enc, invalue, outvalue, aad)  ]	
 
 // This rule was present to also allow encryption operations without setting AAD before; 
 // but this leads to non-determinism in rule application(and is not required in out example?)

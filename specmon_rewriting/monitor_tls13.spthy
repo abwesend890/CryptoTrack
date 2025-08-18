@@ -116,12 +116,12 @@ rule EVP_KDF_derive_c_hs_traffic_TLS_13[no-decomp, trigger=[
 
 rule EVP_KDF_derive_key_TLS_13[no-decomp, trigger=[
 	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'key', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
-	[ KDF_s_hs_traffic(ossl_param_key) ] --[ ]-> [ KDF_s_finished_secret_key_marker() ]
+	[ KDF_s_hs_traffic(ossl_param_key) ] --[ ]-> [ KDF_s_finished_secret_key_marker(), !KDF_s_hs_traffic_key(outkey) ]
 
 
 rule EVP_KDF_derive_iv_TLS_13[no-decomp, trigger=[
 	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'iv', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
-	[ KDF_s_hs_traffic(ossl_param_key) ] --[ ]-> [ KDF_s_finished_secret_iv_marker() ]
+	[ KDF_s_hs_traffic(ossl_param_key) ] --[ ]-> [ KDF_s_finished_secret_iv_marker(), !KDF_s_hs_traffic_iv(outkey) ]
 
 
 rule EVP_KDF_derive_s_finished_secret_TLS_13[no-decomp, trigger=[
@@ -131,12 +131,12 @@ rule EVP_KDF_derive_s_finished_secret_TLS_13[no-decomp, trigger=[
 
 rule EVP_KDF_derive_key_TLS_13[no-decomp, trigger=[
 	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'key', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
-	[ KDF_c_hs_traffic(ossl_param_key) ] --[ ]-> [ KDF_c_finished_secret_key_marker() ]
+	[ KDF_c_hs_traffic(ossl_param_key) ] --[ ]-> [ KDF_c_finished_secret_key_marker(), KDF_c_hs_traffic_key(outkey) ]
 
 
 rule EVP_KDF_derive_iv_TLS_13[no-decomp, trigger=[
 	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'iv', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
-	[ KDF_c_hs_traffic(ossl_param_key) ] --[ ]-> [ KDF_c_finished_secret_iv_marker() ]
+	[ KDF_c_hs_traffic(ossl_param_key) ] --[ ]-> [ KDF_c_finished_secret_iv_marker(), KDF_c_hs_traffic_iv(outkey) ]
 
 
 rule EVP_KDF_derive_c_finished_secret_TLS_13[no-decomp, trigger=[
@@ -181,6 +181,11 @@ rule EVP_KDF_derive_exporter_master_TLS_13[no-decomp, trigger=[
 rule enc_aead [trigger=[<enc_aead(description, iv, key, tag, aad, invalue), outvalue>]]:
 	[ ] --[ ]-> [ ]	
 	// [ ] --[ ]-> [ enc_aead(description, iv, key, tag, aad, invalue, outvalue) ]	
+
+
+rule dec_aead [trigger=[<dec_aead(description, iv, key, tag, aad, invalue), outvalue>]]:
+	[ !KDF_c_hs_traffic_key(key), !KDF_c_hs_traffic_iv(iv) ] --[ ]-> [ DecryptedAAD(aad, invalue, outvalue) ]	
+
 
 
 end

@@ -182,6 +182,13 @@ rule EVP_KDF_derive_exporter_master_TLS_13[no-decomp, trigger=[
 	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'exp master', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
 	[  !MasterSecret(ossl_param_key) ] --[ ]-> [  !ExporterMasterSecret(outkey)]
 
+rule EVP_KDF_derive_resumption_master_TLS_13[no-decomp, trigger=[
+	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'res master', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
+	[  !MasterSecret(ossl_param_key) ] --[ ]-> [  !ResumptionMasterSecret(outkey)]
+
+rule EVP_KDF_derive_resumption_secret_TLS_13[no-decomp, trigger=[
+	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'resumption', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
+	[  !ResumptionMasterSecret(ossl_param_key) ] --[ ]-> [  ResumptionSecret(outkey)]
 
 
 

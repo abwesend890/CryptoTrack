@@ -59,8 +59,12 @@ rule hashSomethingTodo [trigger=[<hash(mdName, indata), <outdata>>]]:
 // ------ HMAC ----------
 // ----------------------------
 // what to do in the postcondition?
-rule HMAC[no-decomp, trigger=[<HMAC(subalg, key, hmac_in_data), <out>>]]:
-	[ KDF_s_finished_secret(key), hashed(hashed_data, hmac_in_data) ] --[]-> [ ]	
+rule HMAC_server[no-decomp, trigger=[<HMAC(subalg, key, indata), <out>>]]:
+	[ KDF_s_finished_secret(key), hashed(hashed_data, indata) ] --[]-> [ ]	
+
+
+rule HMAC_client[no-decomp, trigger=[<HMAC(subalg, key, indata), <out>>]]:
+	[ KDF_c_finished_secret(key), hashed(hashed_data, indata) ] --[]-> [ ]	
 
 
 

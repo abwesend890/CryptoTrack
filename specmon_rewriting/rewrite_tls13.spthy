@@ -447,10 +447,10 @@ rule EVP_CIPHER_CTX_reset_INIT [no-decomp, trigger=[
 	<EVP_CIPHER_CTX_reset_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CIPHER_CTX_reset_onLeave(cipher_ctx_ptr), retval>]]:
 	[ EVP_CipherInit_ex(cipher_ctx_ptr, iv, key) ] --[ ]-> [ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ]	
-rule EVP_CIPHER_CTX_reset_UPDATE [no-decomp, trigger=[
-	<EVP_CIPHER_CTX_reset_onEnter(cipher_ctx_ptr), <>>, 
-	<EVP_CIPHER_CTX_reset_onLeave(cipher_ctx_ptr), retval>]]:
-	[ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, enc, invalue, outvalue) ] --[ ]-> [ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ]		
+// rule EVP_CIPHER_CTX_reset_UPDATE [no-decomp, trigger=[
+// 	<EVP_CIPHER_CTX_reset_onEnter(cipher_ctx_ptr), <>>, 
+// 	<EVP_CIPHER_CTX_reset_onLeave(cipher_ctx_ptr), retval>]]:
+// 	[ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, enc, invalue, outvalue) ] --[ ]-> [ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ]		
 rule EVP_CIPHER_CTX_reset_FINISHED [no-decomp, trigger=[
 	<EVP_CIPHER_CTX_reset_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CIPHER_CTX_reset_onLeave(cipher_ctx_ptr), retval>]]:

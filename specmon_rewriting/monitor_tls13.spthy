@@ -130,7 +130,7 @@ rule EVP_KDF_derive_iv_TLS_13[no-decomp, trigger=[
 
 rule EVP_KDF_derive_s_finished_secret_TLS_13[no-decomp, trigger=[
 	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'finished', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
-	[ KDF_s_hs_traffic(ossl_param_key), KDF_s_finished_secret_key_marker(), KDF_s_finished_secret_iv_marker() ] --[ ]-> [ !KDF_s_finished_secret(outkey)]	
+	[ KDF_s_hs_traffic(ossl_param_key), KDF_s_finished_secret_key_marker(), KDF_s_finished_secret_iv_marker() ] --[ ]-> [ KDF_s_finished_secret(outkey)]	
 
 
 rule EVP_KDF_derive_key_TLS_13[no-decomp, trigger=[

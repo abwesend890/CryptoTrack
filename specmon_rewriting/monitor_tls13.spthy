@@ -202,11 +202,21 @@ rule EVP_KDF_derive_resumption_secret_TLS_13[no-decomp, trigger=[
 
 
 
+// We need to decrement here but it seems to not work
+// rule enc_aead [trigger=[<enc_aead(description, iv, key, tag, aad, invalue), outvalue>]]:
+// 	let 
+// 		iv_first_8 		= slice(iv, '0', '4') // ‘0’ -> ‘from the beginning'	
+//     iv_last_8     = slice(iv, '4', '0') // ‘0’ -> ‘until the end'
+//     iv_dec_last_8 = reverse(reverse(iv_last_8) %+ %1)
+//     decremented_iv = cat(byte(iv_first_8), byte(iv_dec_last_8))
+// 	in
+// 	[ !KDF_s_hs_traffic_key(key), KDF_s_hs_traffic_iv(iv) ] --[ ]-> [ KDF_s_hs_traffic_iv(decremented_iv) ]	
+
 rule enc_aead [trigger=[<enc_aead(description, iv, key, tag, aad, invalue), outvalue>]]:
-	[ ] --[ ]-> [ ]	
-	// [ ] --[ ]-> [ enc_aead(description, iv, key, tag, aad, invalue, outvalue) ]	
+	[]  --[]-> []
 
 
+// TODO: check if we relly need the persistent
 rule dec_aead [trigger=[<dec_aead(description, iv, key, tag, aad, invalue), outvalue>]]:
 	let 
 		iv_first_8 		= slice(iv, '0', '4') // ‘0’ -> ‘from the beginning'	

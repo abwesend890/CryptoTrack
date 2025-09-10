@@ -165,6 +165,19 @@ rule EVP_KDF_derive_iv_TLS_13[no-decomp, trigger=[
 	[ !KDF_s_ap_traffic(ossl_param_key) ] --[ ]-> [ KDF_s_ap_traffic_iv_marker(outkey) ]
 
 
+rule EVP_KDF_derive_c_ap_traffic_TLS_13[no-decomp, trigger=[
+	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'c ap traffic', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
+	[ !MasterSecret(ossl_param_key) ] --[ ]-> [ !KDF_c_ap_traffic(outkey)]	
+
+rule EVP_KDF_derive_key_TLS_13[no-decomp, trigger=[
+	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'key', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
+	[ !KDF_c_ap_traffic(ossl_param_key) ] --[ ]-> [ KDF_c_ap_traffic_key_marker(outkey) ]
+
+rule EVP_KDF_derive_iv_TLS_13[no-decomp, trigger=[
+	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'iv', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
+	[ !KDF_c_ap_traffic(ossl_param_key) ] --[ ]-> [ KDF_c_ap_traffic_iv_marker(outkey) ]
+
+
 rule EVP_KDF_derive_exporter_master_TLS_13[no-decomp, trigger=[
 	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'exp master', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
 	[  !MasterSecret(ossl_param_key) ] --[ ]-> [  !ExporterMasterSecret(outkey)]

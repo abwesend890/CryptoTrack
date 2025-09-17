@@ -18,11 +18,19 @@ functions:
 
 
 rule Receive [trigger=[<receive(), <data>>]]:
-	[ ] --[ ]-> [  ]
-	// [ ] --[ ]-> [ receivedData(data) ]
+	let
+		header = slice(data, '0', '5')
+		record = slice(data, '5', '0')
+	in
+	[ ] --[ ]-> [ ReceivedData(data), Received(header, record) ]
+
 
 rule Send [trigger=[<send(), <data>>]]:
-	[ ] --[ ]-> [  ]
+	let
+		header = slice(data, '0', '5')
+		record = slice(data, '5', '0')
+	in
+	[ ] --[ ]-> [ SendData(data), Send(header, record) ]
 	// [ ] --[ ]-> [ sentData(data) ]
 
 

@@ -153,7 +153,7 @@ def __parse_read(line):
         # if there is no src, this IO write is not relevant for us
         return None
     read_bytes = match.group(3)
-    return dict(functionName="read", src_fd=src, data=read_bytes)
+    return dict(functionName="read", src_fd=src, data="0x" + read_bytes)
 
 def __parse_write(line):
     _write_fmt_s = r'(write)\((\d+),\s?\"([0-9A-Fa-f]*)\"[\s,\d)=]+'
@@ -169,7 +169,7 @@ def __parse_write(line):
     if src is None:
         # if there is no src, this IO write is not relevant for us
         return None
-    return dict(functionName="write", src_fd=src, data=write_bytes)
+    return dict(functionName="write", src_fd=src, data="0x" + write_bytes)
 
 def __parse_writev(line):
     _writev_fmt_s = r'^(writev)\((\d+),\s?\[\{iov_base=\"([0-9A-Fa-f]*)\",\siov_len=\d+\}\],\s+\d+\s?\)\s?=\s?\d+$'
@@ -184,7 +184,7 @@ def __parse_writev(line):
     if src is None:
         # if there is no src, this IO write is not relevant for us
         return None
-    return dict(functionName="writev", src_fd=src, data=write_bytes)
+    return dict(functionName="writev", src_fd=src, data="0x" + write_bytes)
 
 # def __mismatch(line):
 #     logger.error("unrecognized line: ", line)

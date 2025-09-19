@@ -128,7 +128,7 @@ rule EVP_KDF_derive_c_hs_traffic_TLS_13[no-decomp, trigger=[
 
 rule EVP_KDF_derive_key_TLS_13[no-decomp, trigger=[
 	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'key', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
-	[ KDF_s_hs_traffic(ossl_param_key) ] --[ ]-> [ KDF_s_finished_secret_key_marker(), !KDF_s_hs_traffic_key(outkey) ]
+	[ KDF_s_hs_traffic(ossl_param_key) ] --[ ]-> [ KDF_s_finished_secret_key_marker(), !KDF_s_hs_traffic_key(outkey), ServerHandshakeSequenceNr('0x00') ]
 
 
 rule EVP_KDF_derive_iv_TLS_13[no-decomp, trigger=[
@@ -166,7 +166,7 @@ rule EVP_KDF_derive_s_ap_traffic_TLS_13[no-decomp, trigger=[
 
 rule EVP_KDF_derive_key_TLS_13[no-decomp, trigger=[
 	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'key', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
-	[ !KDF_s_ap_traffic(ossl_param_key) ] --[ ]-> [ !KDF_s_ap_traffic_key(outkey) ]
+	[ !KDF_s_ap_traffic(ossl_param_key) ] --[ ]-> [ !KDF_s_ap_traffic_key(outkey), ServerApplicationSequenceNumber('0x00') ]
 
 rule EVP_KDF_derive_iv_TLS_13[no-decomp, trigger=[
 	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'iv', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
@@ -179,7 +179,7 @@ rule EVP_KDF_derive_c_ap_traffic_TLS_13[no-decomp, trigger=[
 
 rule EVP_KDF_derive_key_TLS_13[no-decomp, trigger=[
 	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'key', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
-	[ !KDF_c_ap_traffic(ossl_param_key) ] --[ ]-> [ !KDF_c_ap_traffic_key(outkey) ]
+	[ !KDF_c_ap_traffic(ossl_param_key) ] --[ ]-> [ !KDF_c_ap_traffic_key(outkey), ClientSequenceNr('0x00') ]
 
 rule EVP_KDF_derive_iv_TLS_13[no-decomp, trigger=[
 	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'iv', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
@@ -213,7 +213,7 @@ rule enc_aead_hs_init [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
 		serverSequenceNr = '0x00'
 		serverSequenceNr_inc = reverse(reverse(serverSequenceNr) %+ %1)
 	in
-	[ !KDF_s_hs_traffic_key(key), !KDF_s_hs_traffic_iv(nonce)]  --[]-> [ ServerHandshakeSequenceNr(serverSequenceNr_inc) ]
+	[ !KDF_s_hs_traffic_key(key), !KDF_s_hs_traffic_iv(nonce), ServerHandshakeSequenceNr(serverSequenceNr)]  --[]-> [ ServerHandshakeSequenceNr(serverSequenceNr_inc) ]
 
 rule enc_aead_hs_cont [trigger=[<enc_aead(description, nonce, key, tag, aad, invalue), outvalue>]]:
 	let 
@@ -228,7 +228,7 @@ rule enc_aead_ap_init [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
     serverSequenceNr = '0x00'
 		sqNr_inc = reverse(reverse(serverSequenceNr) %+ %1)
 	in
-	[ !KDF_s_ap_traffic_key(key), !KDF_s_ap_traffic_iv(iv)]  --[]-> [ ServerApplicationSequenceNumber(sqNr_inc)]
+	[ !KDF_s_ap_traffic_key(key), !KDF_s_ap_traffic_iv(iv), ServerApplicationSequenceNumber(serverSequenceNr)]  --[]-> [ ServerApplicationSequenceNumber(sqNr_inc)]
 
 
 rule enc_aead_ap_cont [trigger=[<enc_aead(description, nonce, key, tag, aad, invalue), outvalue>]]:
@@ -253,7 +253,7 @@ rule dec_aead_ap_init [trigger=[<dec_aead(description, nonce, key, tag, aad, inv
 		clientSequenceNr = '0x00'
 		clientSequenceNr_inc = reverse(reverse(clientSequenceNr) %+ %1)
 	in
-	[ !KDF_c_ap_traffic_key(key), !KDF_c_ap_traffic_iv(iv)  ] --[ ]-> [ ClientSequenceNr(clientSequenceNr_inc), DecryptedApplicationAAD(aad, invalue, outvalue)]	
+	[ !KDF_c_ap_traffic_key(key), !KDF_c_ap_traffic_iv(iv), ClientSequenceNr(clientSequenceNr)  ] --[ ]-> [ ClientSequenceNr(clientSequenceNr_inc), DecryptedApplicationAAD(aad, invalue, outvalue)]	
 
 
 rule dec_aead_ap_cont [trigger=[<dec_aead(description, nonce, key, tag, aad, invalue), outvalue>]]:

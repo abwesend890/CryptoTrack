@@ -3,13 +3,30 @@ theory TLS13Rewrite
 begin
 
 
-// if I want to start from the Tamarin .spthy files, I find myself @RegisterLTK; 
-// this information I am already missing; 
-// AFAIK I may find it in the ServerHello somewhere, but to get that I need to parse the network streams
-
 functions:
+	parse_record/1,
   rsa_sk/3,
   rsa_pk/1
+
+
+equations:
+	parse_record(data) = <header, record>
+	// parse_handshake(plain_data) = grpc('localhost:50051', 'Tls13Parser.TlsParser', 'Handshake', plain_data)
+	// a(plain_data) = parse_handshake(plain_data)
+	// parse_handshake(t, b, m) = <t, b, m>
+
+
+// #ifdef MONITOR
+macros:
+  parse_record(data) = <slice('0', '5', data), slice('5', '0', data)>
+// macro name      data             server name        service name            Request Name   parameter
+  // parse_handshake(plain_data) = grpc('localhost:50051', 'Tls13Parser.TlsParser', 'Handshake', plain_data)
+  // a, b = parse_handshake(plain_data)
+  // parse_handshake(plain_data) = a, b
+  // parse_handshake(data) = something_parsed(slice(data))
+   // <slice('0', '5', data), slice('5', '0', data)> = parse_record(data)
+// #endif
+
 
 
 // ----------------------------
@@ -21,8 +38,9 @@ rule Receive [trigger=[<receive(), <data>>]]:
 	let
 		header = slice(data, '0', '5')
 		record = slice(data, '5', '0')
+		a = parse_record(data)
 	in
-	[ ] --[ ]-> [ ReceivedData(data), Received(header, record) ]
+	[ ] --[ ]-> [DEBUG_RECEIVE(a), ReceivedData(data), Received(header, record) ]
 
 
 rule Send [trigger=[<send(), <data>>]]:
@@ -223,8 +241,9 @@ rule enc_aead_hs_init [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
 	let 
 		serverSequenceNr = '0x00'
 		serverSequenceNr_inc = reverse(reverse(serverSequenceNr) %+ %1)
+		debug_parse_value = parse_handshake(invalue)
 	in
-	[ !KDF_s_hs_traffic_key(key), !KDF_s_hs_traffic_iv(nonce), ServerHandshakeSequenceNr(serverSequenceNr)]  --[]-> [ ServerHandshakeSequenceNr(serverSequenceNr_inc), DEBUG_enc(invalue, outvalue) ]
+	[ !KDF_s_hs_traffic_key(key), !KDF_s_hs_traffic_iv(nonce), ServerHandshakeSequenceNr(serverSequenceNr)]  --[]-> [ ServerHandshakeSequenceNr(serverSequenceNr_inc), DEBUG_PARSE(debug_parse_value), DEBUG_enc(invalue, outvalue) ]
 
 rule enc_aead_hs_cont [trigger=[<enc_aead(description, nonce, key, tag, aad, invalue), outvalue>]]:
 	let 

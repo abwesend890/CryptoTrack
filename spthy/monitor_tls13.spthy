@@ -6,11 +6,13 @@ begin
 functions:
 	parse_record/1,
   rsa_sk/3,
-  rsa_pk/1
+  rsa_pk/1,
+  arg_first/2,
+  arg_second/2
 
 
 equations:
-	parse_record(data) = <header, record>
+	parse_record(data) = <header, payload>
 	// parse_handshake(plain_data) = grpc('localhost:50051', 'Tls13Parser.TlsParser', 'Handshake', plain_data)
 	// a(plain_data) = parse_handshake(plain_data)
 	// parse_handshake(t, b, m) = <t, b, m>
@@ -18,7 +20,9 @@ equations:
 
 // #ifdef MONITOR
 macros:
-  parse_record(data) = <slice('0', '5', data), slice('5', '0', data)>
+  parse_record(data) = <slice('0', '5', data), slice('5', '0', data)>,
+  arg_first(a,b) = a,
+  arg_second(a,b) = b
 // macro name      data             server name        service name            Request Name   parameter
   // parse_handshake(plain_data) = grpc('localhost:50051', 'Tls13Parser.TlsParser', 'Handshake', plain_data)
   // a, b = parse_handshake(plain_data)
@@ -38,9 +42,11 @@ rule Receive [trigger=[<receive(), <data>>]]:
 	let
 		header = slice(data, '0', '5')
 		record = slice(data, '5', '0')
-		a = parse_record(data)
+		parsed_record = parse_record(data)
+		a = arg_first(parsed_record)
+		b = arg_second(parsed_record)
 	in
-	[ ] --[ ]-> [DEBUG_RECEIVE(a), ReceivedData(data), Received(header, record) ]
+	[ ] --[ ]-> [DEBUG_RECEIVE(a, b), ReceivedData(data), Received(header, record) ]
 
 
 rule Send [trigger=[<send(), <data>>]]:

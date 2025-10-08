@@ -12,19 +12,30 @@ functions:
 
 
 equations:
-	parse_record(data) = <header, payload>
-	// parse_handshake(plain_data) = grpc('localhost:50051', 'Tls13Parser.TlsParser', 'Handshake', plain_data)
+	parse_record(data) = <header, payload>,
+	arg_first(a,b) = a,
+	arg_second(a,b) = b
+	// parse_handshake(plain_data) = grpc('127.0.0.1:50051', 'Tls13Parser.TlsParser', 'Handshake', plain_data)
 	// a(plain_data) = parse_handshake(plain_data)
 	// parse_handshake(t, b, m) = <t, b, m>
 
 
+// NOTE @ Kevin: does not work with monitor if i leave the ifdef here
 // #ifdef MONITOR
-macros:
-  parse_record(data) = <slice('0', '5', data), slice('5', '0', data)>,
-  arg_first(a,b) = a,
-  arg_second(a,b) = b
+// macros:
 // macro name      data             server name        service name            Request Name   parameter
-  // parse_handshake(plain_data) = grpc('localhost:50051', 'Tls13Parser.TlsParser', 'Handshake', plain_data)
+  // parse_handshake(plain_data) = grpc('127.0.0.1:50051', 'Tls13Parser.TlsParser', 'Handshake', plain_data)
+  // NOTE @ Kevin: where is the decision point when such function vars are to be resolved? in my final logs the contained Facts are still slice functions holding the big value
+  // parse_record(data) = <slice(data, '0', '5'), slice(data, '5', '0')>,
+  // NOTE @ Kevin: same here, in my final logs the contained Facts are still arg_first/arg_second functions holding both values
+  // especially b will be the value I'd want to send to the parser, but resolved and not with slice function etc.
+  // counterexample where slices are directly resolved in Receive Rule below using header = slice(data, ...) in let directly
+  // arg_first(a,b) = a,
+  // arg_second(a,b) = b
+
+
+
+
   // a, b = parse_handshake(plain_data)
   // parse_handshake(plain_data) = a, b
   // parse_handshake(data) = something_parsed(slice(data))
@@ -40,13 +51,28 @@ macros:
 
 rule Receive [trigger=[<receive(), <data>>]]:
 	let
-		header = slice(data, '0', '5')
-		record = slice(data, '5', '0')
-		parsed_record = parse_record(data)
-		a = arg_first(parsed_record)
-		b = arg_second(parsed_record)
-	in
-	[ ] --[ ]-> [DEBUG_RECEIVE(a, b), ReceivedData(data), Received(header, record) ]
+		a = data
+		res1 = grpc('127.0.0.1:50051', 'Tls13Parser.TlsParser', 'Handshake', data)
+	in		
+	// [ ] --[ ]-> [ DEBUG_DATA(data)]
+	[ ] --[ ]-> [ DEBUG_RECEIVE1(res1) , DEBUG_DATA(data)]
+		// NOTE @ Kevin: how to make DEBUG_RECEIVE hold the same value as DEBUG_RECEIVE1 while still using macros?"
+		// NOTE @ Kevin: if i use the slices directly the values themselves are written to "Received(header, payload)"
+		// header1 = slice(data, '0', '5')
+		// payload1 = slice(data, '5', '0')
+		// parsed_record = parse_record(data)
+		// // NOTE @ Kevin: how to automatically deconstruct? would be so useful; i.e. allow such things
+		// a, b = parse_record(data)
+		// // NOTE @ Kevin: instead, we need to manually take values out which is tedious, especially if I need for binary -> a,b , teritary-> a,b,c, etc. functions
+		// header = arg_first(parsed_record)
+		// payload = arg_second(parsed_record)
+		// res1 = parse_handshake(payload1)
+		
+		// res = parse_handshake(payload)
+
+	// [ ] --[ ]-> [DEBUG_RECEIVE(res), DEBUG_RECEIVE1(res1)  , ReceivedData(data), Received(header, payload) ]
+	// [ ] --[ ]-> [DEBUG_RECEIVE1(res1), DEBUG_RECEIVE(res) , ReceivedData(data), Received(header, payload) ]
+	
 
 
 rule Send [trigger=[<send(), <data>>]]:
@@ -247,9 +273,10 @@ rule enc_aead_hs_init [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
 	let 
 		serverSequenceNr = '0x00'
 		serverSequenceNr_inc = reverse(reverse(serverSequenceNr) %+ %1)
-		debug_parse_value = parse_handshake(invalue)
+		// debug_parse_value = parse_handshake(invalue)
 	in
-	[ !KDF_s_hs_traffic_key(key), !KDF_s_hs_traffic_iv(nonce), ServerHandshakeSequenceNr(serverSequenceNr)]  --[]-> [ ServerHandshakeSequenceNr(serverSequenceNr_inc), DEBUG_PARSE(debug_parse_value), DEBUG_enc(invalue, outvalue) ]
+	[ !KDF_s_hs_traffic_key(key), !KDF_s_hs_traffic_iv(nonce), ServerHandshakeSequenceNr(serverSequenceNr)]  --[]-> [ ServerHandshakeSequenceNr(serverSequenceNr_inc), DEBUG_enc(invalue, outvalue) ]
+	// [ !KDF_s_hs_traffic_key(key), !KDF_s_hs_traffic_iv(nonce), ServerHandshakeSequenceNr(serverSequenceNr)]  --[]-> [ ServerHandshakeSequenceNr(serverSequenceNr_inc), DEBUG_PARSE(debug_parse_value), DEBUG_enc(invalue, outvalue) ]
 
 rule enc_aead_hs_cont [trigger=[<enc_aead(description, nonce, key, tag, aad, invalue), outvalue>]]:
 	let 

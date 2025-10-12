@@ -51,37 +51,16 @@ equations:
 
 rule Receive [trigger=[<receive(), <data>>]]:
 	let
-		a = data
-		res1 = grpc('127.0.0.1:50051', 'Tls13Parser.TlsParser', 'Handshake', data)
+		answer = snd(grpc('127.0.0.1:50051', 'Tls13Parser.TlsParser', 'Parse', data))
 	in		
-	// [ ] --[ ]-> [ DEBUG_DATA(data)]
-	[ ] --[ ]-> [ DEBUG_RECEIVE1(res1) , DEBUG_DATA(data)]
-		// NOTE @ Kevin: how to make DEBUG_RECEIVE hold the same value as DEBUG_RECEIVE1 while still using macros?"
-		// NOTE @ Kevin: if i use the slices directly the values themselves are written to "Received(header, payload)"
-		// header1 = slice(data, '0', '5')
-		// payload1 = slice(data, '5', '0')
-		// parsed_record = parse_record(data)
-		// // NOTE @ Kevin: how to automatically deconstruct? would be so useful; i.e. allow such things
-		// a, b = parse_record(data)
-		// // NOTE @ Kevin: instead, we need to manually take values out which is tedious, especially if I need for binary -> a,b , teritary-> a,b,c, etc. functions
-		// header = arg_first(parsed_record)
-		// payload = arg_second(parsed_record)
-		// res1 = parse_handshake(payload1)
-		
-		// res = parse_handshake(payload)
-
-	// [ ] --[ ]-> [DEBUG_RECEIVE(res), DEBUG_RECEIVE1(res1)  , ReceivedData(data), Received(header, payload) ]
-	// [ ] --[ ]-> [DEBUG_RECEIVE1(res1), DEBUG_RECEIVE(res) , ReceivedData(data), Received(header, payload) ]
-	
+	[ ] --[ ]-> [ Received(data), ParesedReceived(answer) ]	
 
 
 rule Send [trigger=[<send(), <data>>]]:
 	let
-		header = slice(data, '0', '5')
-		record = slice(data, '5', '0')
+		answer = snd(grpc('127.0.0.1:50051', 'Tls13Parser.TlsParser', 'Parse', data))
 	in
-	[ ] --[ ]-> [ SendData(data), Send(header, record) ]
-	// [ ] --[ ]-> [ sentData(data) ]
+	[ ] --[ ]-> [ Send(data), ParsedSend(answer) ]
 
 
 

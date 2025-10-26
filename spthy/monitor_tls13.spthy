@@ -4,28 +4,18 @@ begin
 
 
 functions:
-	parse_record/1,
   rsa_sk/3,
   rsa_pk/1,
-  arg_first/2,
-  arg_second/2
 
-
-equations:
-	parse_record(data) = <header, payload>,
-	arg_first(a,b) = a,
-	arg_second(a,b) = b
-	// parse_handshake(plain_data) = grpc('127.0.0.1:50051', 'Tls13Parser.TlsParser', 'Handshake', plain_data)
-	// a(plain_data) = parse_handshake(plain_data)
-	// parse_handshake(t, b, m) = <t, b, m>
 
 
 // NOTE @ Kevin: does not work with monitor if i leave the ifdef here
 // #ifdef MONITOR
 macros:
 // macro name      data             server name        service name            Request Name   parameter
-  parse_TLS(plain_data) = getFromPairByIndex(grpc('127.0.0.1:50051', 'Tls13Parser.TlsParser', 'Parse', plain_data), '0')
+  parse_TLS(plain_data) = getFromPairByIndex(grpc('127.0.0.1:50051', 'Tls13Parser.TlsParser', 'Parse', plain_data), '0'),
   // Note: we unwrap with getFromPairByIndex as the parser returns a list of parsed messages, for now i assume only 1 message is returned
+  parse_TLSHelloRetryRequest(plain_data) = getFromPairByIndex(grpc('127.0.0.1:50051', 'Tls13Parser.TlsParser', 'ParseHelloRetryRequest', plain_data), '0')
 
   // if i use macros and want to put snd outside of the macro, it errors as grpc is not yet resolved
 // #endif
@@ -103,7 +93,7 @@ rule newRandom [trigger=[<newRandom(), <data>>]]:
 
 
 // We need to specify all the next recvs?
-rule Receive [trigger=[<receive(), <data>>]]:
+rule ReceiveClientHello [trigger=[<receive(), <data>>]]:
 	let
 		client_hello_message = parse_TLS(data)
 
@@ -124,11 +114,13 @@ rule Receive [trigger=[<receive(), <data>>]]:
 rule SendServerHello [trigger=[<send(), <data>>]]:
 	let
 		// answer = parse_TLS(data)
-		answer = grpc('127.0.0.1:50051', 'Tls13Parser.TlsParser', 'ParseHelloRetryRequest', data)
+		hrr_message = parse_TLSHelloRetryRequest(data)
+		hrr_object = getFromPairByIndex(getFromPairByIndex(hrr_message, '1'), '0')
+		css_object = getFromPairByIndex(getFromPairByIndex(hrr_message, '1'), '1')
 	in
 	[ !RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions) ] 
 	--[ ]-> 
-	[ Send(data), ParsedSend(answer), SERVER_HELLO(answer) ]
+	[ Send(data), ParsedSend(hrr_message), SERVER_HELLO(hrr_object), CHANGED_CIPHER_SPEC(css_object) ]
 
 
 

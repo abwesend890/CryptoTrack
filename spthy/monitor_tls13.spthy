@@ -97,11 +97,15 @@ rule newRandom [trigger=[<newRandom(), <data>>]]:
 // We need to specify all the next recvs?
 rule ReceiveClientHello [trigger=[<receive(), <data>>]]:
 	let
-		client_hello_message = parse_TLS(data)
+		parsed_message = parse_TLS(data)
+		messages_list = getFromPairByIndex(parsed_message, '1')
+		first_message_container = getFromPairByIndex(messages_list, '0')
+		first_message_object = getFromPairByIndex(first_message_container, '0')
+		first_message_content = getFromPairByIndex(first_message_object, '1')
+		message_header_pair = getFromPairByIndex(first_message_container, '1')
 
-		client_hello_object = getFromPairByIndex(getFromPairByIndex(client_hello_message, '1'), '0')
-		client_hello_name = getFromPairByIndex(client_hello_object, '0')
-		client_hello_content = getFromPairByIndex(client_hello_object, '1')
+		client_hello_name = getFromPairByIndex(first_message_object, '0')
+		client_hello_content = first_message_content
 
 		legacy_version = getFromPairByIndex(getFromPairByIndex(client_hello_content, '0'), '1')
 		random = getFromPairByIndex(getFromPairByIndex(client_hello_content, '1'), '1')
@@ -112,7 +116,7 @@ rule ReceiveClientHello [trigger=[<receive(), <data>>]]:
 	in		
 	[ CAN_RECEIVE_CLIENT_HELLO() ] 
 	--[ Eq(client_hello_name, 'client_hello') ]-> 
-	[ 	DEBUG_RECEIVED(client_hello_message), 
+	[ 	DEBUG_RECEIVED(first_message_container), 
 			DEBUG_CLIENT_HELLO(client_hello_content), 
 			CAN_SEND_SERVER_HELLO(),
 			!RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions), 
@@ -122,7 +126,8 @@ rule ReceiveClientHello [trigger=[<receive(), <data>>]]:
 rule SendHelloRetryRequestAndChangeCipherSpec [trigger=[<send(), <data>>]]:
 	let
 		hrr_message = parse_TLSHelloRetryRequest(data)
-		hrr_object = getFromPairByIndex(getFromPairByIndex(hrr_message, '1'), '0')
+		hrr_container = getFromPairByIndex(getFromPairByIndex(hrr_message, '1'), '0')
+		hrr_object = getFromPairByIndex(hrr_container, '0')
 		hrr_content = getFromPairByIndex(hrr_object, '1')
 		hrr_name = getFromPairByIndex(hrr_object, '0')
 		css_object = getFromPairByIndex(getFromPairByIndex(hrr_message, '1'), '1')
@@ -146,9 +151,11 @@ rule SendHelloRetryRequestAndChangeCipherSpec [trigger=[<send(), <data>>]]:
 rule ReceiveChangeCipherSpecAndClientHello [trigger=[<receive(), <data>>]]:
 	let
 		ccs_message = parse_TLS(data)
-		client_css_object = getFromPairByIndex(getFromPairByIndex(ccs_message, '1'), '0')
-		
-		client_hello_object = getFromPairByIndex(getFromPairByIndex(ccs_message, '1'), '1')
+		client_css_container = getFromPairByIndex(getFromPairByIndex(ccs_message, '1'), '0')
+		client_css_object = getFromPairByIndex(client_css_container, '0')
+
+		client_hello_container = getFromPairByIndex(getFromPairByIndex(ccs_message, '1'), '1')
+		client_hello_object = getFromPairByIndex(client_hello_container, '0')
 		client_hello_name = getFromPairByIndex(client_hello_object, '0')
 		client_hello_content = getFromPairByIndex(client_hello_object, '1')
 
@@ -433,7 +440,7 @@ rule secondHash [trigger=[<hash(mdName, indata), <outdata>>]]:
 							byte('0x020000db03033b0e3cdb04ce48fa21c76d9ad8939499a51741ea98dcccbc73717fc7e1bbca1a20704bb9bc0d3e1fe1c3a4705740b50a1a446a52069cb6d2e68eeb3c0595a32bcd1302000093002b00020304003300890019008504013a21f2661442b5965fce42b5c34ff4dd906ec30e41749f60c9f107f0ef076d42bf0253452418e0cda6b685f312353737b823a8c3687b8568dc0b6abe0175738d07008117569923f58fb8df26c1b54ecd6535c8b72e995a69abb7b2c30e042c33ee3eacb3753fc0510606ddb6dc329e9da18f98df16b930623bb2fbb60168fedc8154ca')
 							)
 	in
-	[ hashed(client_hello_message, client_hello_hash), HRR_TRANSCRIPT(hrr_raw_transmitted) ] --[ Eq(indata, indata1)]-> [ hashed(indata, outdata) ]
+	[ hashed(client_hello_message, client_hello_hash), !HRR_TRANSCRIPT(hrr_raw_transmitted) ] --[ Eq(indata, indata1)]-> [ hashed(indata, outdata) ]
 
 
 

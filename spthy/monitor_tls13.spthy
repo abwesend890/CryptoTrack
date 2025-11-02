@@ -127,8 +127,8 @@ rule SendHelloRetryRequestAndChangeCipherSpec [trigger=[<send(), <data>>]]:
 	let
 		hrr_message = parse_TLSHelloRetryRequest(data)
 		hrr_container = getFromPairByIndex(getFromPairByIndex(hrr_message, '1'), '0')
-		hrr_message_header = getFromPairByIndex(getFromPairByIndex(hrr_container, '1'), '1')
-		hrr_raw_transmitted = getFromPairByIndex(getFromPairByIndex(hrr_container, '2'), '1')
+		hrr_raw_transmitted = getFromPairByIndex(getFromPairByIndex(hrr_container, '1'), '1')
+		// hrr_message_header = getFromPairByIndex(getFromPairByIndex(hrr_container, '1'), '1')
 		hrr_object = getFromPairByIndex(hrr_container, '0')
 		hrr_content = getFromPairByIndex(hrr_object, '1')
 		hrr_name = getFromPairByIndex(hrr_object, '0')
@@ -147,7 +147,7 @@ rule SendHelloRetryRequestAndChangeCipherSpec [trigger=[<send(), <data>>]]:
 	[ CAN_SEND_SERVER_HELLO(), 
 		!RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions) ] 
 	--[ Eq(hrr_name, 'hello_retry_request')]-> 
-	[ Send(data), ParsedSend(hrr_message), CHANGED_CIPHER_SPEC(css_object), DEBUG_HRR_MESSAGE_HEADER(hrr_message_header),DEBUG_SERVER_HELLO(hrr_object),  HRR_TRANSCRIPT(hrr_raw_transmitted)]
+	[ Send(data), ParsedSend(hrr_message), CHANGED_CIPHER_SPEC(css_object), DEBUG_SERVER_HELLO(hrr_object),  HRR_TRANSCRIPT(hrr_raw_transmitted)]
 
 
 rule ReceiveChangeCipherSpecAndClientHello [trigger=[<receive(), <data>>]]:
@@ -430,6 +430,8 @@ rule firstHash [trigger=[<hash(mdName, indata), <outdata>>]]:
 // 010001fc03035909822da030a9cebbc655dc694f96470ecd9fb87a66678fd6d701160c35999d20704bb9bc0d3e1fe1c3a4705740b50a1a446a52069cb6d2e68eeb3c0595a32bcd003e130213031301c02cc030009fcca9cca8ccaac02bc02f009ec024c028006bc023c0270067c00ac0140039c009c0130033009d009c003d003c0035002f00ff01000175000000190017000014646f636b65722e636f6d706f73652e6c6f63616c000b000403000102000a00160014001d0017001e0019001801000101010201030104337400000010000e000c02683208687474702f312e31001600000017000000310000000d002a0028040305030603080708080809080a080b080408050806040105010601030303010302040205020602002b00050403040303002d000201010033008b0089001900850400001e61859bf91a1272043ef1b1b6bac39d52c7551eaa0cb8d0c587b95882498d5ce33cef64df2fba1617a8da8c7ec27351b1fffaa46197867b2e1c52cfa6fa36c10131c63bd7cec1c2420494dc819d1233f7e98adcafc59cb9aa76cdacd997d6dc9ec755d6c50e355d3171e975cb301c502620da5df5812e2e38a9aa6d3df0a8f46fdc001500440000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
 // 020000db03033b0e3cdb04ce48fa21c76d9ad8939499a51741ea98dcccbc73717fc7e1bbca1a20704bb9bc0d3e1fe1c3a4705740b50a1a446a52069cb6d2e68eeb3c0595a32bcd1302000093002b00020304003300890019008504013a21f2661442b5965fce42b5c34ff4dd906ec30e41749f60c9f107f0ef076d42bf0253452418e0cda6b685f312353737b823a8c3687b8568dc0b6abe0175738d07008117569923f58fb8df26c1b54ecd6535c8b72e995a69abb7b2c30e042c33ee3eacb3753fc0510606ddb6dc329e9da18f98df16b930623bb2fbb60168fedc8154ca # client hello after HRR
 rule secondHash [trigger=[<hash(mdName, indata), <outdata>>]]:
+	// we cannot just slice as in fristHash as we have two messages parsed here (extra change cipher spec), 
+	// we'd need to also slice aways the CSS which whould be possible though
 	let 
 		indata1 = cat(
 							byte('0xfe'),  // message hash constant

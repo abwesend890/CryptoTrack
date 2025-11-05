@@ -63,7 +63,7 @@ rule secondHash_for_derive_secret_and_transcript [trigger=[<hash(mdName, indata)
 		// --[ Eq(indata, indata1)]-> 
 	[ 
 		// verification needs to be delayed as the related network-data is not yet available
-		TO_VE_VERIFIED_AT_SEND_hashed(indata, outdata),
+		TO_BE_VERIFIED_AT_SEND_hashed(indata, outdata),
 		PRE_SERVER_HELLO_TRANSCRIPT(pre_server_hello_transcript)
 	]
 
@@ -179,7 +179,7 @@ rule ReceiveClientHello [trigger=[<receive(), <data>>]]:
 	--[ Eq(client_hello_name, 'client_hello') ]-> 
 	[ 	DEBUG_RECEIVED(first_message_container), 
 			DEBUG_CLIENT_HELLO(client_hello_content), 
-			CAN_SEND_SERVER_HELLO(),
+			CAN_SEND_SERVER_HELLO_RETRY_REQUEST(),
 			!RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions), 
 			RECEIVED_RECORD__TO_BE_HASHED_FOR_TRANSCRIPT(data) ]	
 
@@ -205,10 +205,16 @@ rule SendHelloRetryRequestAndChangeCipherSpec [trigger=[<send(), <data>>]]:
 		// we can not just use the data from the trigger as this also contains a change cipher spec
 		// hrr_raw_transmitted = cat(byte(hrr_message_header), byte(hrr_legacy_version), byte(hrr_random), byte(hrr_legacy_session_id_echo), byte(hrr_cipher_suites), byte(hrr_legacy_compression_methods), byte(hrr_extensions))
 	in
-	[ CAN_SEND_SERVER_HELLO(), 
-		RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions) ] 
+	[ 
+		CAN_SEND_SERVER_HELLO_RETRY_REQUEST(), 
+		RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions) 
+	] 
 	--[ Eq(hrr_name, 'hello_retry_request')]-> 
-	[ Send(data), ParsedSend(hrr_message), CHANGED_CIPHER_SPEC(css_object), DEBUG_SERVER_HELLO(hrr_object),  !HRR_TRANSCRIPT(hrr_raw_transmitted)]
+	[ 
+		Send(data), ParsedSend(hrr_message), CHANGED_CIPHER_SPEC(css_object), 
+		DEBUG_SERVER_HELLO_RETRY_REQUEST(hrr_object),  
+		!HRR_TRANSCRIPT(hrr_raw_transmitted)
+	]
 
 
 rule ReceiveChangeCipherSpecAndClientHello [trigger=[<receive(), <data>>]]:
@@ -243,6 +249,36 @@ rule ReceiveChangeCipherSpecAndClientHello [trigger=[<receive(), <data>>]]:
 
 
 
+
+rule SendServerHello [trigger=[<send(), <data>>]]:
+	let
+		sh_message = parse_TLSHelloRetryRequest(data)
+		sh_container = getFromPairByIndex(getFromPairByIndex(sh_message, '1'), '0')
+		sh_raw_transmitted = getFromPairByIndex(getFromPairByIndex(sh_container, '1'), '1')
+		// sh_message_header = getFromPairByIndex(getFromPairByIndex(sh_container, '1'), '1')
+		sh_object = getFromPairByIndex(sh_container, '0')
+		sh_content = getFromPairByIndex(sh_object, '1')
+		sh_name = getFromPairByIndex(sh_object, '0')
+		application_data_object = getFromPairByIndex(getFromPairByIndex(sh_message, '1'), '1')
+
+		// reconstruct raw transmitted Server Hello message
+		sh_legacy_version = getFromPairByIndex(getFromPairByIndex(sh_content, '0'), '1')
+		sh_random = getFromPairByIndex(getFromPairByIndex(sh_content, '1'), '1')
+		sh_legacy_session_id_echo = getFromPairByIndex(getFromPairByIndex(sh_content, '2'), '1')
+		sh_cipher_suites = getFromPairByIndex(getFromPairByIndex(sh_content, '3'), '1')
+		sh_legacy_compression_methods = getFromPairByIndex(getFromPairByIndex(sh_content, '4'), '1')
+		sh_extensions = getFromPairByIndex(getFromPairByIndex(sh_content, '5'), '1')
+		// we can not just use the data from the trigger as this also contains a change cipher spec
+		// sh_raw_transmitted = cat(byte(sh_message_header), byte(sh_legacy_version), byte(sh_random), byte(sh_legacy_session_id_echo), byte(sh_cipher_suites), byte(sh_legacy_compression_methods), byte(sh_extensions))
+	in
+	[ CAN_SEND_SERVER_HELLO(), 
+		RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions) ] 
+	--[ Eq(sh_name, 'server_hello')]-> 
+	[ Send(data), ParsedSend(sh_message), DEBUG_APPLICATION_DATA(application_data_object), DEBUG_SERVER_HELLO(sh_object),  !SH_TRANSCRIPT(sh_raw_transmitted)]
+
+
+
+
 // rule ReceiveChangeCipherSpec:
 // 	let
 // 		ccs_object = getFromPairByIndex(getFromPairByIndex(ccs_message, '1'), '0')
@@ -269,13 +305,13 @@ rule ReceiveChangeCipherSpecAndClientHello [trigger=[<receive(), <data>>]]:
 // ----------------------------
 // ------ HMAC ----------
 // ----------------------------
-// what to do in the postcondition?
+// what to do in the conclusion?
 rule HMAC_server[no-decomp, trigger=[<HMAC(subalg, key, indata), <out>>]]:
-	[ KDF_s_finished_secret(key), hashed(hashed_data, indata) ] --[]-> [ ]	
+	[ KDF_s_finished_secret(key), TO_BE_VERIFIED_AT_SEND_hashed(hashed_data, indata) ] --[]-> [ ]	
 
 
 rule HMAC_client[no-decomp, trigger=[<HMAC(subalg, key, indata), <out>>]]:
-	[ KDF_c_finished_secret(key), hashed(hashed_data, indata) ] --[]-> [ ]	
+	[ KDF_c_finished_secret(key), TO_BE_VERIFIED_AT_SEND_hashed(hashed_data, indata) ] --[]-> [ ]	
 
 
 
@@ -292,7 +328,7 @@ rule EVP_DigestSign[no-decomp, trigger=[<DigestSign(md_name, rsa_private_key_par
 		prefix = '0x544c5320312e332c2073657276657220436572746966696361746556657269667900'
 		tbs_data = cat(byte(padding, '64'), byte(prefix, '34'), byte(digest))
 	in
-	[ TO_VE_VERIFIED_AT_SEND_hashed(hashed_data, digest) ] --[]-> [ signed(ltkS(private_key), tbs_data), TO_VE_VERIFIED_AT_SEND_hashed(hashed_data, digest) ]	
+	[ TO_BE_VERIFIED_AT_SEND_hashed(hashed_data, digest) ] --[]-> [ signed(ltkS(private_key), tbs_data), TO_BE_VERIFIED_AT_SEND_hashed(hashed_data, digest) ]	
 
 
 

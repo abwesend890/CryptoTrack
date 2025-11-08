@@ -37,7 +37,7 @@ rule hashInitialClientMessage [trigger=[<hash(mdName, indata), <outdata>>]]:
 
 
 
-rule secondHash_for_derive_secret_and_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
+rule secondHash_for_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
 	// we cannot just slice as in fristHash as we have two messages parsed here (extra change cipher spec), 
 	// possible if we also slice away the CSS, but we just rely on the parser
 	let 
@@ -55,22 +55,53 @@ rule secondHash_for_derive_secret_and_transcript [trigger=[<hash(mdName, indata)
 							)
 	in
 	[ 
-		!INITIAL_CLIENT_HELLO_HASH(client_hello_1_hash), 
-		!HRR_TRANSCRIPT(hrr_raw_transmitted),
-		!CLIENT_HELLO_2_TRANSCRIPT(client_hello_2_transcript) 
+		INITIAL_CLIENT_HELLO_HASH(client_hello_1_hash), 
+		HRR_TRANSCRIPT(hrr_raw_transmitted),
+		CLIENT_HELLO_2_TRANSCRIPT(client_hello_2_transcript) 
 	] 
 		--[ ]-> 
 		// --[ Eq(indata, indata1)]-> 
 	[ 
-		// verification needs to be delayed as the related network-data is not yet available
-		TO_BE_VERIFIED_AT_SEND_hashed(indata, outdata),
+		// verification needs to be delayed as the related data is not yet available
+		TO_BE_VERIFIED_AT_SEND_hashed_pre_server_hello(indata, outdata),
 		PRE_SERVER_HELLO_TRANSCRIPT(pre_server_hello_transcript)
 	]
 
+// this is equal to the second hash rule, but the result is used for key derivation
+// we just verify that this event is equal to the previous one
+rule thirdHash_for_key_derivation [trigger=[<hash(mdName, indata), <outdata>>]]:
+	[ TO_BE_VERIFIED_AT_SEND_hashed_pre_server_hello(indata, outdata) ] --[]-> [ TO_BE_VERIFIED_AT_SEND_hashed_pre_server_hello(indata, outdata) ]
 
 
+// this rule is not equal to the previous ones; still we want this to be triggered AFTER the previous hash iterations
+// this is added at the 4th hash iteration (-> likely plaintext encrypted extensions (0x08) payload)
+// 080000150013000000000010000b000908687474702f312e31
+// this also still belongs to the forth rule and is also appended (but this is already the Certificate message)
+// 0b00045e0000045a00045530820451308202b9a003020102021007af3b70d84d9fea53777a4f8c675818300d06092a864886f70d01010b0500306d311e301c060355040a13156d6b6365727420646576656c6f706d656e742043413121301f060355040b0c186e69636f4078312d6320284e69636f6c6173205472616e293128302606035504030c1f6d6b63657274206e69636f4078312d6320284e69636f6c6173205472616e29301e170d3235303131343136313032375a170d3237303431343135313032375a304c31273025060355040a131e6d6b6365727420646576656c6f706d656e742063657274696669636174653121301f060355040b0c186e69636f4078312d6320284e69636f6c6173205472616e2930820122300d06092a864886f70d01010105000382010f003082010a0282010100dfef2d938b4cbb3e98cab4432d7f6a33d9ee29ab4984a42515274042177ea7086b6907a215734f66afe8e3d723d5aaa3c42aae0d96fd24838df12ac142b528c92cad0ff4cc59620d6adb678ce0a009800327ba441d8027023497399f518864287a4fc0ec3b8fe4fe61e0e0cce1b038f5d1a095193db7e918de0613a87feef3134171c28e6c1b883e5dbb7ec6ca4ab72f109596effa6918adb13dc176f4b91ce63d0fde1a8eec7900e8877c22b7c93ae3577c97ef43ec09cb638594a6194ad138ace80ee0b5f9a8353d2429519e99409ea2049d67c4cd6e57e29d60e47526dab844118eef4d43db6b7613d69bb72366c8bde48e1d0e2adb0e6a08e37af49b3a2b0203010001a3818d30818a300e0603551d0f0101ff0404030205a030130603551d25040c300a06082b06010505070301301f0603551d230418301680142b0d464755dc30baba16e8b411cbbc2ab8fd8ac730420603551d11043b30398214646f636b65722e636f6d706f73652e6c6f63616c82096c6f63616c686f737487047f000001871000000000000000000000000000000001300d06092a864886f70d01010b05000382018100204cbdff39669ebd195c98d3320fb637da77b1387fc72e17c8904ba9cbe5365ebae4acb1725ef71da181ad13314d39106394afa36901b412d4275e268609fb22ba74dd8591fbe202e6d3119aa6e30e13e6383dd7cb0cded063963c2cddff51d19b5338e3034bebb423f56b5cea17b02fd405eb77181f2ec10b67337d016ce3a3cc1d85b4b5410130c94c5a6ff5c8643d58524cdf1931e1811493ad75415bc210f3257aeec4a64d2af87e0a0933e09b5df95a4124e26ebcd3551397b628ef592b47f63f96cfe8776cb4576f92cd402d02870ccd4860cb36311591f2851d72227c14cdfa7d96deb48a3b8309255efa84140761f0cb72866a7c01a724212ecf10070abcade6c3ccff52c8b953891282a01d301f55645bea0cb89f6aa2feb14c83bc7d75f1a01f4228c84744239fef2f65b74e3b8ca6663a5a10af9795ae910df37df29f771e14c3f2113479a3b0a39b1634a6d9df20d64084cceb2e9d5a21172f36236bc5e6d1c869101dc57d9363ad103d718ca7397acf22fd01e25d28fee3ac1b0000
+// afterward (will be next iteration but i already note it here), we have (likely CertificateVerify (0x0f))
+// 0f0001040804010059b6e0d5e4fcca49133d29798ab0943fb4af3c7c0d69ce5c010d6d7c90032b53b818447022daff6fc9865fdc3d79d7a2c0cea783422ca984060e4d2add15ce9a7ca7acdf8919d17edad5809d41c4d8dd82f18e742a2bbc99a186540531f312e4265113a6bec26f8dd340c60df2c288656580b63c3061c3bbb625b83256111803a60c466ad9532b630042fe4425f4ead5df4f852bd454edc7163acfb02984772b34f135cce9ba74b030e1619afe3960175b031d911a583f8e092e9beb8f036ac08415db4bc4af94c69f7339ab527cb381aabc4441daa9ec6b2604fe0b13805e28c6064ef79ecc431886d817c564e3c095191e2cd3e8379c35aff2f3434d392bfb
+// AND (in the same hash operation)
+// 14000030a11129631d7e81ec6e1061f72e928ae4f5685c0f81ace52250f4875939b6338759c726f919749d45229b86b581686b5c (server finished message)
+// now, the hash including the CertificateVerifiy is finished twice, likely for key derivation, thus we will need another rule here
+// THEN, the last hash operation appends the client finished message
+// 14000030ca6b4b0d8404541973e2de31c21f473bbf29f2b63061a0b0bb21a5993f3de61baedcdb52ed077588537ba00d1b2eea46
+// --- as we are still missing the server hello transcript which is to be validated before we may think of validating that one...
+rule fourthHash_for_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
+	let 
+		// 
+		indata = cat(byte(in_server_hello), byte(in_application_data))
+	in
+	[ TO_BE_VERIFIED_AT_SEND_hashed_pre_server_hello(in_server_hello, outdata_sh) ] 
+	--[	]-> 
+	[ 
+		// pass through fact
+		TO_BE_VERIFIED_AT_SEND_hashed_pre_server_hello(in_server_hello, outdata_sh), 
+		// create new fact with plaintext app data (SH, EE, C, CV)
+		TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(indata, outdata) ,
+		DEBUG_REST_APPLICATION_DATA_FOURTH_HASH(in_application_data)
+	]
 
-// does the transcript hash restart after changecipherspec? it only includes the unencrypted content I assume
+
 
 // rule hash [trigger=[<hash(mdName, indata), <outdata>>]]:
 // 	let 
@@ -268,13 +299,34 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		sh_cipher_suites = getFromPairByIndex(getFromPairByIndex(sh_content, '3'), '1')
 		sh_legacy_compression_methods = getFromPairByIndex(getFromPairByIndex(sh_content, '4'), '1')
 		sh_extensions = getFromPairByIndex(getFromPairByIndex(sh_content, '5'), '1')
-		// we can not just use the data from the trigger as this also contains a change cipher spec
-		// sh_raw_transmitted = cat(byte(sh_message_header), byte(sh_legacy_version), byte(sh_random), byte(sh_legacy_session_id_echo), byte(sh_cipher_suites), byte(sh_legacy_compression_methods), byte(sh_extensions))
+
+		// verification of TO_BE_VERIFIED_AT_SEND_hashed_pre_server_hello
+		// NOTES: 
+		// currently not sure why but the DEBUG_HASH_INPUT_DATA_ORIGINAL we get here seems to 
+		// be the full message (SH, EE, C, CV, F) and not only the upto the Server hello (included)
+		// thse are encrypted in the stream
+		// thus for the transcript hash we need to concat the plaintext messages
+		// CARE however: The whole TLSInnerPlaintext object is encrypted (5.2. Record Payload Protection)
+		// 			BUT the Transcript hash only includes the opaque content itself in the hash
+		// 			THUS: we need to potentially strip the zero padding AND the content type appended to the opaque content
+		hash_input_data1 = cat(byte(pre_server_hello_transcript), byte(sh_raw_transmitted))
 	in
-	[ CAN_SEND_SERVER_HELLO(), 
-		RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions) ] 
-	--[ Eq(sh_name, 'server_hello')]-> 
-	[ Send(data), ParsedSend(sh_message), DEBUG_APPLICATION_DATA(application_data_object), DEBUG_SERVER_HELLO(sh_object),  !SH_TRANSCRIPT(sh_raw_transmitted)]
+	[
+		CAN_SEND_SERVER_HELLO(), 
+		RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions),
+		TO_BE_VERIFIED_AT_SEND_hashed_pre_server_hello(hash_input_data, hash_digest),
+		PRE_SERVER_HELLO_TRANSCRIPT(pre_server_hello_transcript)
+	] 
+	--[ Eq(sh_name, 'server_hello') ]-> 
+	[ 
+		DEBUG_HASH_INPUT_DATA_CRAFTED(hash_input_data1),
+		DEBUG_HASH_INPUT_DATA_ORIGINAL(hash_input_data),
+		Send(data), 
+		ParsedSend(sh_message), 
+		DEBUG_APPLICATION_DATA(application_data_object), 
+		DEBUG_SERVER_HELLO(sh_object),  
+		!SH_TRANSCRIPT(sh_raw_transmitted)
+	]
 
 
 
@@ -307,11 +359,20 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 // ----------------------------
 // what to do in the conclusion?
 rule HMAC_server[no-decomp, trigger=[<HMAC(subalg, key, indata), <out>>]]:
-	[ KDF_s_finished_secret(key), TO_BE_VERIFIED_AT_SEND_hashed(hashed_data, indata) ] --[]-> [ ]	
+	[ 
+		KDF_s_finished_secret(key), 
+		// assert correct indata is used
+		TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(hashed_data, indata) 
+	] 
+	--[]-> 
+	[ 
+		// We keep this for later verification
+		TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(hashed_data, indata) 
+	]	
 
 
 rule HMAC_client[no-decomp, trigger=[<HMAC(subalg, key, indata), <out>>]]:
-	[ KDF_c_finished_secret(key), TO_BE_VERIFIED_AT_SEND_hashed(hashed_data, indata) ] --[]-> [ ]	
+	[ KDF_c_finished_secret(key), TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(hashed_data, indata) ] --[]-> [ TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(hashed_data, indata) ]	
 
 
 
@@ -328,7 +389,8 @@ rule EVP_DigestSign[no-decomp, trigger=[<DigestSign(md_name, rsa_private_key_par
 		prefix = '0x544c5320312e332c2073657276657220436572746966696361746556657269667900'
 		tbs_data = cat(byte(padding, '64'), byte(prefix, '34'), byte(digest))
 	in
-	[ TO_BE_VERIFIED_AT_SEND_hashed(hashed_data, digest) ] --[]-> [ signed(ltkS(private_key), tbs_data), TO_BE_VERIFIED_AT_SEND_hashed(hashed_data, digest) ]	
+	// [ TO_BE_VERIFIED_AT_SEND_hashed_pre_server_hello(hashed_data, digest) ] --[]-> [ signed(ltkS(private_key), tbs_data), TO_BE_VERIFIED_AT_SEND_hashed_pre_server_hello(hashed_data, digest) ]	
+	[ TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(hashed_data, digest) ] --[]-> [ signed(ltkS(private_key), tbs_data), TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(hashed_data, digest) ]	
 
 
 

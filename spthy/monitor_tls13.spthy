@@ -366,19 +366,26 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		chh_hrr_ch_network_sh_transcript = cat(byte(pre_server_hello_transcript), byte(sh_raw_transmitted))
 		// NOTE @Kevin: matching these in the premise does not work which i had expected
 		// chh_hrr_ch_sh_hashed_transcript = cat(byte(pre_server_hello_transcript), byte(sh_raw_transmitted))
+
+
+		// verify that parsed encrypted extensions match the computed encrypted extensions
+		computed_enc_encrypted_extensions = cat(byte(encryption_output), byte(encryption_tag))
 	in
 	[
 		CAN_SEND_SERVER_HELLO(), 
 		!CHH_HRR_CH_SH_TRANSCRIPT(chh_hrr_ch_sh_hashed_transcript),
 		RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions),
 		// CLIENT_HELLO_2_TRANSMITTED(pre_server_hello_transcript)
-		!CHH_HRR_CH_TRANSCRIPT(pre_server_hello_transcript)
+		!CHH_HRR_CH_TRANSCRIPT(pre_server_hello_transcript),
+		AEAD(encryption_input, encryption_output, encryption_tag)
 	] 
 	--[ 
 		// verify that we indeed parsed a server hello
 		Eq(sh_name, 'server_hello') , 
 		// verify that the tranmitted parsed server hello part is correctly used in the transcript hash
-		Eq(chh_hrr_ch_sh_hashed_transcript, chh_hrr_ch_network_sh_transcript)
+		Eq(chh_hrr_ch_sh_hashed_transcript, chh_hrr_ch_network_sh_transcript),
+
+		Eq(computed_enc_encrypted_extensions, enc_encrypted_extensions)
 	]-> 
 	[ 
 		// DEBUG_HASH_INPUT_DATA_CRAFTED(hash_input_data_1),

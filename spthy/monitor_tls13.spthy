@@ -33,11 +33,11 @@ rule hashInitialClientMessage [trigger=[<hash(mdName, indata), <outdata>>]]:
 		// get the content from the record
 		indata = slice(tls_record, '5', '0')
 	in
-	[ RECEIVED_RECORD__TO_BE_HASHED_FOR_TRANSCRIPT(tls_record) ] --[ ]-> [ !INITIAL_CLIENT_HELLO_HASH(outdata) ]
+	[ RECEIVED_RECORD__TO_BE_HASHED_FOR_TRANSCRIPT(tls_record) ] --[ ]-> [ !INITIAL_CLIENT_HELLO_HASH(outdata), helper_nexthash_1() ]
 
 
 
-rule secondHash_for_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
+rule secondHash_init_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
 	// we cannot just slice as in fristHash as we have two messages parsed here (extra change cipher spec), 
 	// possible if we also slice away the CSS, but we just rely on the parser
 	let 
@@ -48,29 +48,46 @@ rule secondHash_for_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
 							// byte(l, '1'),
 							byte(client_hello_1_hash),
 							byte(hrr_raw_transmitted),
-							byte(client_hello_2_transcript)
+							byte(client_hello_2_transmitted)
 							// problematic, next up is the server hello transcript, but the event stream has not seen this yet
 							//  -> delay verification
 							// byte('0x020000db0303a4d2fbb3505431b55c544e20979521e7663e7babc5cdebe0d8ade50ff6cc1fdf2069e64661b584649269d0f4a87050ded7d0e50a6bfa5160248f5014548d3bcc6a1302000093002b00020304003300890019008504000876a8c9a06c78033574891ade4c4ec1865252f36076d7e31a3b971044900429150b5a97a287c7a4acd7c5b5352bcdfb1d9be30a7baacc8bb2ba8c673b5c585059001c6d0440369efc6d5d26df0c31c3b93d6a71b55e457d770cffc2121a73a63cb89fa012f6b4849617b21f3c00ecf3dc6b9387a1a670227d372beae86b2fd1bdff0c')
 							)
+		indata = cat(byte(pre_server_hello_transcript), byte(post_server_hello_transcript))
 	in
 	[ 
+		helper_nexthash_1(),
 		INITIAL_CLIENT_HELLO_HASH(client_hello_1_hash), 
-		HRR_TRANSCRIPT(hrr_raw_transmitted),
-		CLIENT_HELLO_2_TRANSCRIPT(client_hello_2_transcript) 
+		HELLO_RETRY_REQUEST_TRANSMITTED(hrr_raw_transmitted),
+		CLIENT_HELLO_2_TRANSMITTED(client_hello_2_transmitted) 
 	] 
 		--[ ]-> 
 		// --[ Eq(indata, indata1)]-> 
 	[ 
 		// verification needs to be delayed as the related data is not yet available
-		TO_BE_VERIFIED_AT_SEND_hashed_pre_server_hello(indata, outdata),
-		PRE_SERVER_HELLO_TRANSCRIPT(pre_server_hello_transcript)
+		helper_nexthash_2(),
+		// TO_BE_VERIFIED_AT_SEND_hashed_pre_server_hello(indata, outdata),
+		!CHH_HRR_CH_TRANSCRIPT(pre_server_hello_transcript),
+		!SH_EE_C_CV_TRANSCRIPT(post_server_hello_transcript)
 	]
 
 // this is equal to the second hash rule, but the result is used for key derivation
 // we just verify that this event is equal to the previous one
 rule thirdHash_for_key_derivation [trigger=[<hash(mdName, indata), <outdata>>]]:
-	[ TO_BE_VERIFIED_AT_SEND_hashed_pre_server_hello(indata, outdata) ] --[]-> [ TO_BE_VERIFIED_AT_SEND_hashed_pre_server_hello(indata, outdata) ]
+let
+	indata = cat(byte(pre_server_hello_transcript), byte(post_server_hello_transcript))
+in
+	[ 
+		helper_nexthash_2(),
+		!CHH_HRR_CH_TRANSCRIPT(pre_server_hello_transcript),
+		!SH_EE_C_CV_TRANSCRIPT(post_server_hello_transcript)
+		// TO_BE_VERIFIED_AT_SEND_hashed_pre_server_hello(indata, outdata) 
+	] --[]-> 
+	[ 
+		helper_nexthash_3(),
+		!CHH_HRR_CH_SH_EE_C_CV_TRANSCRIPT(indata)
+		// TO_BE_VERIFIED_AT_SEND_hashed_pre_server_hello(indata, outdata) 
+	]
 
 
 // this rule is not equal to the previous ones; still we want this to be triggered AFTER the previous hash iterations
@@ -88,28 +105,46 @@ rule thirdHash_for_key_derivation [trigger=[<hash(mdName, indata), <outdata>>]]:
 // --- as we are still missing the server hello transcript which is to be validated before we may think of validating that one...
 rule fourthHash_for_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
 	let 
-		// 
-		indata = cat(byte(in_server_hello), byte(in_application_data))
+		indata = cat(byte(till_cv_transcript), byte(in_ee_c_data))
 	in
-	[ TO_BE_VERIFIED_AT_SEND_hashed_pre_server_hello(in_server_hello, outdata_sh) ] 
+	[ 
+		helper_nexthash_3(),
+		!CHH_HRR_CH_SH_EE_C_CV_TRANSCRIPT(till_cv_transcript)
+		// TO_BE_VERIFIED_AT_SEND_hashed_pre_server_hello(in_server_hello, outdata_sh) 
+	] 
 	--[	]-> 
 	[ 
+		helper_nexthash_4(),
+		DIGEST_FOR_SIGNATURE(indata, outdata),
+		!ENCRYPTED_EXTENSIONS_CERTIFICATE_TRANSCRIPT(in_ee_c_data),
+		!CHH_HRR_CH_SH_EE_C_TRANSCRIPT(indata)
 		// pass through fact
-		TO_BE_VERIFIED_AT_SEND_hashed_pre_server_hello(in_server_hello, outdata_sh), 
+		// TO_BE_VERIFIED_AT_SEND_hashed_pre_server_hello(in_server_hello, outdata_sh), 
 		// create new fact with plaintext app data (SH, EE, C, CV)
-		TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(indata, outdata) ,
-		DEBUG_REST_APPLICATION_DATA_FOURTH_HASH(in_application_data)
+		// TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(indata, outdata) ,
+		// DEBUG_REST_APPLICATION_DATA_FOURTH_HASH(in_application_data)
 	]
 
 
 
-// rule hash [trigger=[<hash(mdName, indata), <outdata>>]]:
-// 	let 
-// 		// get the content from the record
-// 		indata = slice(tls_record, '5', '0')
-// 	in
-// 	[ SENT__TO_BE_HASHED_FOR_TRANSCRIPT(tls_record) ] --[ ]-> [ hashed(indata, outdata) ]
-
+rule fifthHash [trigger=[<hash(mdName, indata), <outdata>>]]:
+	let 
+		indata = cat(byte(till_ee_transcript), byte(certificate_verify_transcript))
+	in
+	[ 
+		helper_nexthash_4(),
+		!CHH_HRR_CH_SH_EE_C_TRANSCRIPT(till_ee_transcript)
+		// TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(indata_previous, outdata_previous)
+	] 
+	--[	]-> 
+	[ 
+		helper_nexthash_5(),
+		// pass through fact
+		// TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(indata_previous, outdata_previous) ,
+		!CERTIFICATE_VERIFY_TRANSCRIPT(certificate_verify_transcript),
+		DIGEST_FOR_HMAC(indata, outdata),
+		!CHH_HRR_CH_SH_EE_C_CV_TRANSCRIPT(indata)
+	]
 
 
 
@@ -244,7 +279,7 @@ rule SendHelloRetryRequestAndChangeCipherSpec [trigger=[<send(), <data>>]]:
 	[ 
 		Send(data), ParsedSend(hrr_message), CHANGED_CIPHER_SPEC(css_object), 
 		DEBUG_SERVER_HELLO_RETRY_REQUEST(hrr_object),  
-		!HRR_TRANSCRIPT(hrr_raw_transmitted)
+		HELLO_RETRY_REQUEST_TRANSMITTED(hrr_raw_transmitted)
 	]
 
 
@@ -274,7 +309,7 @@ rule ReceiveChangeCipherSpecAndClientHello [trigger=[<receive(), <data>>]]:
 			DEBUG_RECEIVED(data), 
 			DEBUG_CLIENT_HELLO(client_hello_content), 
 			CAN_SEND_SERVER_HELLO(),
-			!CLIENT_HELLO_2_TRANSCRIPT(client_hello_transcript),
+			CLIENT_HELLO_2_TRANSMITTED(client_hello_transcript),
 			RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions), 
 			RECEIVED_RECORD__TO_BE_HASHED_FOR_TRANSCRIPT(data) ]	
 
@@ -309,18 +344,17 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		// CARE however: The whole TLSInnerPlaintext object is encrypted (5.2. Record Payload Protection)
 		// 			BUT the Transcript hash only includes the opaque content itself in the hash
 		// 			THUS: we need to potentially strip the zero padding AND the content type appended to the opaque content
-		hash_input_data1 = cat(byte(pre_server_hello_transcript), byte(sh_raw_transmitted))
+		hash_input_data_1 = cat(byte(pre_server_hello_transcript), byte(sh_raw_transmitted))
 	in
 	[
 		CAN_SEND_SERVER_HELLO(), 
 		RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions),
-		TO_BE_VERIFIED_AT_SEND_hashed_pre_server_hello(hash_input_data, hash_digest),
-		PRE_SERVER_HELLO_TRANSCRIPT(pre_server_hello_transcript)
+		CLIENT_HELLO_2_TRANSMITTED(pre_server_hello_transcript)
 	] 
 	--[ Eq(sh_name, 'server_hello') ]-> 
 	[ 
-		DEBUG_HASH_INPUT_DATA_CRAFTED(hash_input_data1),
-		DEBUG_HASH_INPUT_DATA_ORIGINAL(hash_input_data),
+		DEBUG_HASH_INPUT_DATA_CRAFTED(hash_input_data_1),
+		DEBUG_HASH_INPUT_DATA_ORIGINAL(hash_input_data_sh),
 		Send(data), 
 		ParsedSend(sh_message), 
 		DEBUG_APPLICATION_DATA(application_data_object), 
@@ -361,18 +395,27 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 rule HMAC_server[no-decomp, trigger=[<HMAC(subalg, key, indata), <out>>]]:
 	[ 
 		KDF_s_finished_secret(key), 
-		// assert correct indata is used
-		TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(hashed_data, indata) 
+		// assert correct indata is used, indata is the digest message here
+		DIGEST_FOR_HMAC(hashed_data, indata)
+		// TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(hashed_data, indata) 
 	] 
 	--[]-> 
 	[ 
 		// We keep this for later verification
-		TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(hashed_data, indata) 
+		// TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(hashed_data, indata) 
 	]	
 
 
 rule HMAC_client[no-decomp, trigger=[<HMAC(subalg, key, indata), <out>>]]:
-	[ KDF_c_finished_secret(key), TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(hashed_data, indata) ] --[]-> [ TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(hashed_data, indata) ]	
+	[ 
+		KDF_c_finished_secret(key),
+		DIGEST_FOR_HMAC(hashed_data, indata)
+		// TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(hashed_data, indata) 
+	] 
+	--[]-> 
+	[ 
+		// TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(hashed_data, indata) 
+	]	
 
 
 
@@ -389,8 +432,9 @@ rule EVP_DigestSign[no-decomp, trigger=[<DigestSign(md_name, rsa_private_key_par
 		prefix = '0x544c5320312e332c2073657276657220436572746966696361746556657269667900'
 		tbs_data = cat(byte(padding, '64'), byte(prefix, '34'), byte(digest))
 	in
+	[ DIGEST_FOR_SIGNATURE(indata, digest) ] --[]-> [ signed(ltkS(private_key), tbs_data) ]
 	// [ TO_BE_VERIFIED_AT_SEND_hashed_pre_server_hello(hashed_data, digest) ] --[]-> [ signed(ltkS(private_key), tbs_data), TO_BE_VERIFIED_AT_SEND_hashed_pre_server_hello(hashed_data, digest) ]	
-	[ TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(hashed_data, digest) ] --[]-> [ signed(ltkS(private_key), tbs_data), TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(hashed_data, digest) ]	
+	// [ TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(hashed_data, digest) ] --[]-> [ signed(ltkS(private_key), tbs_data), TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(hashed_data, digest) ]	
 
 
 

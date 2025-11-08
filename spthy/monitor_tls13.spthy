@@ -53,7 +53,7 @@ rule secondHash_init_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
 							//  -> delay verification
 							// byte('0x020000db0303a4d2fbb3505431b55c544e20979521e7663e7babc5cdebe0d8ade50ff6cc1fdf2069e64661b584649269d0f4a87050ded7d0e50a6bfa5160248f5014548d3bcc6a1302000093002b00020304003300890019008504000876a8c9a06c78033574891ade4c4ec1865252f36076d7e31a3b971044900429150b5a97a287c7a4acd7c5b5352bcdfb1d9be30a7baacc8bb2ba8c673b5c585059001c6d0440369efc6d5d26df0c31c3b93d6a71b55e457d770cffc2121a73a63cb89fa012f6b4849617b21f3c00ecf3dc6b9387a1a670227d372beae86b2fd1bdff0c')
 							)
-		indata = cat(byte(pre_server_hello_transcript), byte(post_server_hello_transcript))
+		indata = cat(byte(pre_server_hello_transcript), byte(sh_transcript))
 	in
 	[ 
 		helper_nexthash_1(),
@@ -68,24 +68,24 @@ rule secondHash_init_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
 		helper_nexthash_2(),
 		// TO_BE_VERIFIED_AT_SEND_hashed_pre_server_hello(indata, outdata),
 		!CHH_HRR_CH_TRANSCRIPT(pre_server_hello_transcript),
-		!SH_EE_C_CV_TRANSCRIPT(post_server_hello_transcript)
+		!SH_TRANSCRIPT(sh_transcript)
 	]
 
 // this is equal to the second hash rule, but the result is used for key derivation
 // we just verify that this event is equal to the previous one
 rule thirdHash_for_key_derivation [trigger=[<hash(mdName, indata), <outdata>>]]:
 let
-	indata = cat(byte(pre_server_hello_transcript), byte(post_server_hello_transcript))
+	indata = cat(byte(pre_server_hello_transcript), byte(sh_transcript))
 in
 	[ 
 		helper_nexthash_2(),
 		!CHH_HRR_CH_TRANSCRIPT(pre_server_hello_transcript),
-		!SH_EE_C_CV_TRANSCRIPT(post_server_hello_transcript)
+		!SH_TRANSCRIPT(sh_transcript)
 		// TO_BE_VERIFIED_AT_SEND_hashed_pre_server_hello(indata, outdata) 
 	] --[]-> 
 	[ 
 		helper_nexthash_3(),
-		!CHH_HRR_CH_SH_EE_C_CV_TRANSCRIPT(indata)
+		!CHH_HRR_CH_SH_TRANSCRIPT(indata)
 		// TO_BE_VERIFIED_AT_SEND_hashed_pre_server_hello(indata, outdata) 
 	]
 
@@ -105,11 +105,11 @@ in
 // --- as we are still missing the server hello transcript which is to be validated before we may think of validating that one...
 rule fourthHash_for_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
 	let 
-		indata = cat(byte(till_cv_transcript), byte(in_ee_c_data))
+		indata = cat(byte(till_sh_transcript), byte(in_ee_c_data))
 	in
 	[ 
 		helper_nexthash_3(),
-		!CHH_HRR_CH_SH_EE_C_CV_TRANSCRIPT(till_cv_transcript)
+		!CHH_HRR_CH_SH_TRANSCRIPT(till_sh_transcript)
 		// TO_BE_VERIFIED_AT_SEND_hashed_pre_server_hello(in_server_hello, outdata_sh) 
 	] 
 	--[	]-> 
@@ -318,16 +318,16 @@ rule ReceiveChangeCipherSpecAndClientHello [trigger=[<receive(), <data>>]]:
 
 rule SendServerHello [trigger=[<send(), <data>>]]:
 	let
-		sh_message = parse_TLSHelloRetryRequest(data)
-		sh_container = getFromPairByIndex(getFromPairByIndex(sh_message, '1'), '0')
+		// parse server hello 
+		// server hello general
+		message_container = parse_TLSHelloRetryRequest(data)
+		sh_container = getFromPairByIndex(getFromPairByIndex(message_container, '1'), '0')
 		sh_raw_transmitted = getFromPairByIndex(getFromPairByIndex(sh_container, '1'), '1')
-		// sh_message_header = getFromPairByIndex(getFromPairByIndex(sh_container, '1'), '1')
 		sh_object = getFromPairByIndex(sh_container, '0')
 		sh_content = getFromPairByIndex(sh_object, '1')
 		sh_name = getFromPairByIndex(sh_object, '0')
-		application_data_object = getFromPairByIndex(getFromPairByIndex(sh_message, '1'), '1')
 
-		// reconstruct raw transmitted Server Hello message
+		// server hello content
 		sh_legacy_version = getFromPairByIndex(getFromPairByIndex(sh_content, '0'), '1')
 		sh_random = getFromPairByIndex(getFromPairByIndex(sh_content, '1'), '1')
 		sh_legacy_session_id_echo = getFromPairByIndex(getFromPairByIndex(sh_content, '2'), '1')
@@ -335,31 +335,56 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		sh_legacy_compression_methods = getFromPairByIndex(getFromPairByIndex(sh_content, '4'), '1')
 		sh_extensions = getFromPairByIndex(getFromPairByIndex(sh_content, '5'), '1')
 
-		// verification of TO_BE_VERIFIED_AT_SEND_hashed_pre_server_hello
-		// NOTES: 
-		// currently not sure why but the DEBUG_HASH_INPUT_DATA_ORIGINAL we get here seems to 
-		// be the full message (SH, EE, C, CV, F) and not only the upto the Server hello (included)
-		// thse are encrypted in the stream
-		// thus for the transcript hash we need to concat the plaintext messages
-		// CARE however: The whole TLSInnerPlaintext object is encrypted (5.2. Record Payload Protection)
-		// 			BUT the Transcript hash only includes the opaque content itself in the hash
-		// 			THUS: we need to potentially strip the zero padding AND the content type appended to the opaque content
-		hash_input_data_1 = cat(byte(pre_server_hello_transcript), byte(sh_raw_transmitted))
+		// parse encrypted extensions
+		application_data_ee_object = getFromPairByIndex(getFromPairByIndex(message_container, '1'), '1')
+		application_data_c_object = getFromPairByIndex(getFromPairByIndex(message_container, '2'), '1')
+		application_data_cv_object = getFromPairByIndex(getFromPairByIndex(message_container, '3'), '1')
+		application_data_f_object = getFromPairByIndex(getFromPairByIndex(message_container, '4'), '1')
+
+		// // verification of TO_BE_VERIFIED_AT_SEND_hashed_pre_server_hello
+		// // NOTES: 
+		// // currently not sure why but the DEBUG_HASH_INPUT_DATA_ORIGINAL we get here seems to 
+		// // be the full message (SH, EE, C, CV, F) and not only the upto the Server hello (included)
+		// // thse are encrypted in the stream
+		// // thus for the transcript hash we need to concat the plaintext messages
+		// // CARE however: The whole TLSInnerPlaintext object is encrypted (5.2. Record Payload Protection)
+		// // 			BUT the Transcript hash only includes the opaque content itself in the hash
+		// // 			THUS: we need to potentially strip the zero padding AND the content type appended to the opaque content
+		// hash_input_data_1 = cat(byte(pre_server_hello_transcript), byte(sh_raw_transmitted))
+		// post_server_hello_transcript = cat(byte(sh_raw_transmitted), byte(ee_c_cv_transcript))
+
+
+		// pepare verify that the tranmitted parsed server hello part is correctly used in the transcript hash
+		chh_hrr_ch_network_sh_transcript = cat(byte(pre_server_hello_transcript), byte(sh_raw_transmitted))
+		// NOTE @Kevin: matching these in the premise does not work which i had expected
+		// chh_hrr_ch_sh_hashed_transcript = cat(byte(pre_server_hello_transcript), byte(sh_raw_transmitted))
 	in
 	[
 		CAN_SEND_SERVER_HELLO(), 
+		!CHH_HRR_CH_SH_TRANSCRIPT(chh_hrr_ch_sh_hashed_transcript),
 		RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions),
-		CLIENT_HELLO_2_TRANSMITTED(pre_server_hello_transcript)
+		// CLIENT_HELLO_2_TRANSMITTED(pre_server_hello_transcript)
+		!CHH_HRR_CH_TRANSCRIPT(pre_server_hello_transcript)
 	] 
-	--[ Eq(sh_name, 'server_hello') ]-> 
+	--[ 
+		// verify that we indeed parsed a server hello
+		Eq(sh_name, 'server_hello') , 
+		// verify that the tranmitted parsed server hello part is correctly used in the transcript hash
+		Eq(chh_hrr_ch_sh_hashed_transcript, chh_hrr_ch_network_sh_transcript)
+	]-> 
 	[ 
-		DEBUG_HASH_INPUT_DATA_CRAFTED(hash_input_data_1),
-		DEBUG_HASH_INPUT_DATA_ORIGINAL(hash_input_data_sh),
+		// DEBUG_HASH_INPUT_DATA_CRAFTED(hash_input_data_1),
 		Send(data), 
-		ParsedSend(sh_message), 
-		DEBUG_APPLICATION_DATA(application_data_object), 
-		DEBUG_SERVER_HELLO(sh_object),  
-		!SH_TRANSCRIPT(sh_raw_transmitted)
+		ParsedSend(message_container), 
+		DEBUG_APPLICATION_EE_DATA(application_data_ee_object), 
+		DEBUG_SERVER_HELLO(sh_object),
+		DEBUG_SH_RAW_TRANSMITTED(sh_raw_transmitted),
+
+		DEBUG_APP_DATA_EE(application_data_ee_object),
+		DEBUG_APP_DATA_C(application_data_c_object),
+		DEBUG_APP_DATA_CV(application_data_cv_object),
+		DEBUG_APP_DATA_F(application_data_f_object)
+		// EE_C_CV_TRANSCRIPT(ee_c_cv_transcript),
 	]
 
 

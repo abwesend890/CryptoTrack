@@ -64,7 +64,9 @@ rule secondHash_init_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
 		// verification needs to be delayed as the related data is not yet available
 		helper_nexthash_2(),
 		!CHH_HRR_CH_TRANSCRIPT(pre_server_hello_transcript),
-		!SH_TRANSCRIPT(sh_transcript)
+		!SH_TRANSCRIPT(sh_transcript),
+		// initialize the data used by the c hs secret key schedule
+		C_HS_TRAFFIC_DATA_FOR_KEY_SCHEDULE(outdata)
 	]
 
 
@@ -479,7 +481,7 @@ rule EVP_KDF_derive_s_hs_traffic_TLS_13[no-decomp, trigger=[
 
 rule EVP_KDF_derive_c_hs_traffic_TLS_13[no-decomp, trigger=[
 	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'c hs traffic', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
-	[ !HandshakeSecret(ossl_param_key) ] --[ ]-> [ KDF_c_hs_traffic(outkey), KDF_c_hs_traffic(outkey), KDF_c_hs_traffic(outkey) ]
+	[ !HandshakeSecret(ossl_param_key), C_HS_TRAFFIC_DATA_FOR_KEY_SCHEDULE(ossl_param_data) ] --[ ]-> [ KDF_c_hs_traffic(outkey), KDF_c_hs_traffic(outkey), KDF_c_hs_traffic(outkey) ]
 
 
 rule EVP_KDF_derive_key_TLS_13[no-decomp, trigger=[

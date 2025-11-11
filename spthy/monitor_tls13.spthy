@@ -369,7 +369,6 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 
 
 		// verify that parsed encrypted extensions match the computed encrypted extensions
-		computed_enc_encrypted_extensions = cat(byte(encryption_output), byte(encryption_tag))
 	in
 	[
 		CAN_SEND_SERVER_HELLO(), 
@@ -377,15 +376,15 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions),
 		// CLIENT_HELLO_2_TRANSMITTED(pre_server_hello_transcript)
 		!CHH_HRR_CH_TRANSCRIPT(pre_server_hello_transcript),
-		AEAD(encryption_input, encryption_output, encryption_tag)
+		DEBUG_AEAD(encryption_input, computed_encryption_output_and_tag)
 	] 
 	--[ 
 		// verify that we indeed parsed a server hello
 		Eq(sh_name, 'server_hello') , 
 		// verify that the tranmitted parsed server hello part is correctly used in the transcript hash
 		Eq(chh_hrr_ch_sh_hashed_transcript, chh_hrr_ch_network_sh_transcript),
-
-		Eq(computed_enc_encrypted_extensions, enc_encrypted_extensions)
+		// WIP
+		Eq(computed_encryption_output_and_tag, enc_encrypted_extensions)
 	]-> 
 	[ 
 		// DEBUG_HASH_INPUT_DATA_CRAFTED(hash_input_data_1),
@@ -599,7 +598,7 @@ rule enc_aead_hs_init [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
 		serverSequenceNr_inc = reverse(reverse(serverSequenceNr) %+ %1)
 		// debug_parse_value = parse_handshake(invalue)
 	in
-	[ !KDF_s_hs_traffic_key(key), !KDF_s_hs_traffic_iv(nonce), ServerHandshakeSequenceNr(serverSequenceNr)]  --[]-> [ ServerHandshakeSequenceNr(serverSequenceNr_inc), AEAD(invalue, outvalue, tag) ]
+	[ !KDF_s_hs_traffic_key(key), !KDF_s_hs_traffic_iv(nonce), ServerHandshakeSequenceNr(serverSequenceNr)]  --[]-> [ ServerHandshakeSequenceNr(serverSequenceNr_inc), AEAD(invalue, outvalue, tag), DEBUG_AEAD(invalue, cat(byte(outvalue), byte(tag))) ]
 	// [ !KDF_s_hs_traffic_key(key), !KDF_s_hs_traffic_iv(nonce), ServerHandshakeSequenceNr(serverSequenceNr)]  --[]-> [ ServerHandshakeSequenceNr(serverSequenceNr_inc), DEBUG_PARSE(debug_parse_value), AEAD(invalue, outvalue, tag) ]
 
 rule enc_aead_hs_cont [trigger=[<enc_aead(description, nonce, key, tag, aad, invalue), outvalue>]]:
@@ -607,7 +606,7 @@ rule enc_aead_hs_cont [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
     sqNr_inc = reverse(reverse(sqNr) %+ %1)
     nonce = reverse(reverse(sqNr) XOR reverse(iv))
 	in
-	[ !KDF_s_hs_traffic_key(key), !KDF_s_hs_traffic_iv(iv), ServerHandshakeSequenceNr(sqNr)]  --[]-> [ServerHandshakeSequenceNr(sqNr_inc), AEAD(invalue, outvalue, tag)]	
+	[ !KDF_s_hs_traffic_key(key), !KDF_s_hs_traffic_iv(iv), ServerHandshakeSequenceNr(sqNr)]  --[]-> [ServerHandshakeSequenceNr(sqNr_inc), AEAD(invalue, outvalue, tag), DEBUG_AEAD(invalue, cat(byte(outvalue), byte(tag)))]	
 
 
 rule enc_aead_ap_init [trigger=[<enc_aead(description, nonce, key, tag, aad, invalue), outvalue>]]:
@@ -615,7 +614,7 @@ rule enc_aead_ap_init [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
     serverSequenceNr = '0x00'
 		sqNr_inc = reverse(reverse(serverSequenceNr) %+ %1)
 	in
-	[ !KDF_s_ap_traffic_key(key), !KDF_s_ap_traffic_iv(iv), ServerApplicationSequenceNumber(serverSequenceNr)]  --[]-> [ ServerApplicationSequenceNumber(sqNr_inc), AEAD(invalue, outvalue, tag)]
+	[ !KDF_s_ap_traffic_key(key), !KDF_s_ap_traffic_iv(iv), ServerApplicationSequenceNumber(serverSequenceNr)]  --[]-> [ ServerApplicationSequenceNumber(sqNr_inc), AEAD(invalue, outvalue, tag), DEBUG_AEAD(invalue, cat(byte(outvalue), byte(tag)))]
 
 
 rule enc_aead_ap_cont [trigger=[<enc_aead(description, nonce, key, tag, aad, invalue), outvalue>]]:

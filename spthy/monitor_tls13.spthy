@@ -30,7 +30,7 @@ macros:
 // This rule is the foundation of the transcript hash
 rule hashInitialClientMessage [trigger=[<hash(mdName, indata), <outdata>>]]:
 	let 
-		// get the content from the record
+		// get the content from the record and verify that the initial hash's input is equal to first received ClientHello
 		indata = slice(tls_record, '5', '0')
 	in
 	[ RECEIVED_RECORD__TO_BE_HASHED_FOR_TRANSCRIPT(tls_record) ] --[ ]-> [ !INITIAL_CLIENT_HELLO_HASH(outdata), helper_nexthash_1() ]
@@ -68,7 +68,8 @@ rule secondHash_init_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
 	]
 
 
-// This rule's indata is equal to the second hash rule's indata, but the result is used for key derivation
+// This rule's indata is equal to the second hash rule's indata, 
+// but the result is not intended as transcript hash but used for key derivation
 // we just verify that this event is equal to the previous one
 // Note: for the implementation I observe this works, 
 // 		but what if another implementation copies the hash in another way, i.e. not through a DigestFinal call

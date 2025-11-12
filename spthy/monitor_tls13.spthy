@@ -164,7 +164,6 @@ rule newRandom [trigger=[<newRandom(), <data>>]]:
 	[ ] --[ ]-> [ newRandom(data) ]
 
 
-// We need to specify all the next recvs?
 rule ReceiveClientHello [trigger=[<receive(), <data>>]]:
 	let
 		// WHY these many unwraps?
@@ -186,7 +185,9 @@ rule ReceiveClientHello [trigger=[<receive(), <data>>]]:
 		legacy_session_id = getFromPairByIndex(getFromPairByIndex(client_hello_content, '2'), '1')
 		cipher_suites = getFromPairByIndex(getFromPairByIndex(client_hello_content, '3'), '1')
 		legacy_compression_methods = getFromPairByIndex(getFromPairByIndex(client_hello_content, '4'), '1')
+		
 		extensions = getFromPairByIndex(getFromPairByIndex(client_hello_content, '5'), '1')
+		client_key_share = getFromPairByIndex(extensions, '11')
 	in		
 	[ CAN_RECEIVE_CLIENT_HELLO() ] 
 	--[ Eq(client_hello_name, 'client_hello') ]-> 
@@ -194,7 +195,9 @@ rule ReceiveClientHello [trigger=[<receive(), <data>>]]:
 			DEBUG_CLIENT_HELLO(client_hello_content), 
 			CAN_SEND_SERVER_HELLO_RETRY_REQUEST(),
 			!RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions), 
-			RECEIVED_RECORD__TO_BE_HASHED_FOR_TRANSCRIPT(data) ]	
+			RECEIVED_RECORD__TO_BE_HASHED_FOR_TRANSCRIPT(data),
+			DEBUG_EXTENSIONS(extensions),
+			DEBUG_CLIENT_KEY_SHARE(client_key_share) ]	
 
 
 rule SendHelloRetryRequestAndChangeCipherSpec [trigger=[<send(), <data>>]]:
@@ -425,11 +428,11 @@ rule EVP_DigestSign[no-decomp, trigger=[<DigestSign(md_name, rsa_private_key_par
 
 // relevant information of this event is already retrieved through EVP_PKEY_derive_emphemeral_secret
 rule EVP_PKEY_keygen [trigger=[<EVP_PKEY_keygen(pkey_ctx_ptr, pkey_ptr_ptr, pkey_ptr, pkey_sn_id), <seed, generator, private_key, public_key>>]]:
-	[ ] --[ ]-> [ Keygen(seed, generator, private_key, public_key)  ]
+	[ ] --[ ]-> [ Keygen(seed, generator, private_key, public_key) ]
 
-// the EphemeralSecret is the shared key used for derivations
+// the EphemeralSecret is the shared key used for derivations, the seed is, in my case a fixed constant for secp521r1 (d09e8800291cb85396cc6717393284aaa0da64ba)
 rule EVP_PKEY_derive_emphemeral_secret [trigger=[<EVP_PKEY_derive(seed, generator, private_key, public_key, peer_public_key), <outkey>>]]:
-	[ Keygen(seed, generator, private_key, public_key) ] --[ ]-> [ PeerPublicKey(peer_public_key), PublicKey(public_key), EphemeralSecret(outkey) ]	
+	[ Keygen(seed, generator, private_key, public_key) ] --[ ]-> [ TODO_MATCH_PEER_PUBLIC_KEY_AGAINST_TRANSMITTED_KEY_SHARE(peer_public_key), PeerPublicKey(peer_public_key), PublicKey(public_key), EphemeralSecret(outkey) ]	
 
 rule EVP_KDF_derive_early_secret_TLS_13[no-decomp, trigger=[<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, '0x00', 'derived', 1, '0x746c73313320', '0x00'), <outkey>>]]:
 	[ ] --[]-> [ EarlySecret(outkey)]	

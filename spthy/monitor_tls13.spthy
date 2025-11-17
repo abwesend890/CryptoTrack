@@ -569,7 +569,15 @@ rule enc_aead_hs_cont [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
     sqNr_inc = reverse(reverse(sqNr) %+ %1)
     nonce = reverse(reverse(sqNr) XOR reverse(iv))
 	in
-	[ !KDF_s_hs_traffic_key(key), !KDF_s_hs_traffic_iv(iv), ServerHandshakeSequenceNr(sqNr)]  --[]-> [ServerHandshakeSequenceNr(sqNr_inc), AEAD(invalue, outvalue, tag), DEBUG_AEAD(invalue, cat(byte(outvalue), byte(tag))), DEBUG_ENCRYPTION_INDATA2(invalue)]	
+	[ !KDF_s_hs_traffic_key(key), 
+		!KDF_s_hs_traffic_iv(iv), 
+		ServerHandshakeSequenceNr(sqNr)]  
+		// We prevent that this rule is triggered instead of rule enc_aead_hs_init by using Neq
+	--[ Neq(sqNr, '0x00') ]-> 
+	[ ServerHandshakeSequenceNr(sqNr_inc), 
+		AEAD(invalue, outvalue, tag), 
+		DEBUG_AEAD(invalue, cat(byte(outvalue), byte(tag))), 
+		DEBUG_ENCRYPTION_INDATA2(invalue)]	
 
 
 rule enc_aead_ap_init [trigger=[<enc_aead(description, nonce, key, tag, aad, invalue), outvalue>]]:
@@ -577,7 +585,13 @@ rule enc_aead_ap_init [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
     serverSequenceNr = '0x00'
 		sqNr_inc = reverse(reverse(serverSequenceNr) %+ %1)
 	in
-	[ !KDF_s_ap_traffic_key(key), !KDF_s_ap_traffic_iv(iv), ServerApplicationSequenceNumber(serverSequenceNr)]  --[]-> [ ServerApplicationSequenceNumber(sqNr_inc), AEAD(invalue, outvalue, tag), DEBUG_AEAD(invalue, cat(byte(outvalue), byte(tag))), DEBUG_ENCRYPTION_INDATA3(invalue)]
+	[ !KDF_s_ap_traffic_key(key), 
+		!KDF_s_ap_traffic_iv(iv), 
+		ServerApplicationSequenceNumber(serverSequenceNr)]  --[]-> 
+	[ ServerApplicationSequenceNumber(sqNr_inc), 
+		AEAD(invalue, outvalue, tag), 
+		DEBUG_AEAD(invalue, cat(byte(outvalue), byte(tag))), 
+		DEBUG_ENCRYPTION_INDATA3(invalue) ]
 
 
 rule enc_aead_ap_cont [trigger=[<enc_aead(description, nonce, key, tag, aad, invalue), outvalue>]]:
@@ -585,7 +599,9 @@ rule enc_aead_ap_cont [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
     sqNr_inc = reverse(reverse(sqNr) %+ %1)
     nonce = reverse(reverse(sqNr) XOR reverse(iv))
 	in
-	[ ServerApplicationSequenceNumber(sqNr), !KDF_s_ap_traffic_key(key), !KDF_s_ap_traffic_iv(iv)]  --[]-> [ ServerApplicationSequenceNumber(sqNr_inc), AEAD(invalue, outvalue, tag)]
+	[ ServerApplicationSequenceNumber(sqNr), !KDF_s_ap_traffic_key(key), !KDF_s_ap_traffic_iv(iv)]  
+	--[ Neq(sqNr, '0x00') ]-> 
+	[ ServerApplicationSequenceNumber(sqNr_inc), AEAD(invalue, outvalue, tag)]
 
 
 

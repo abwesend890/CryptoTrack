@@ -107,6 +107,8 @@ rule fourthHash_for_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
 	[ 
 		helper_nexthash_4(),
 		// we use this to validate the the digest is equal to the last part of the signed data
+		// the result is used as digest for the CertificateVerify message
+		  // CertificateVerify:  A signature over the value Transcript-Hash(Handshake Context, Certificate).
 		DIGEST_FOR_SIGNATURE(indata, outdata),
 		// stored follow up information
 		CHH_HRR_CH_SH_EE_C_TRANSCRIPT(indata),
@@ -125,7 +127,8 @@ rule fifthHash [trigger=[<hash(mdName, indata), <outdata>>]]:
 	--[	]-> 
 	[ 
 		helper_nexthash_5(),
-		!CERTIFICATE_VERIFY_TRANSCRIPT(certificate_verify_transcript),
+		// 
+		DEBUG_CERTIFICATE_VERIFY_TRANSCRIPT(certificate_verify_transcript),
 		// the result of the hash function is used as input data for the HMAC operation
 		DIGEST_FOR_HMAC(indata, outdata),
 		// TODO: the transcript hash should be equal to the (plaintext?) communication which is going to happen with the next send operation
@@ -301,7 +304,7 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		// we just access the transcript as there is no difference to the parsed data for this type (it is encrypted)
 		// parse encrypted extensions
 		application_data_ee_container = getFromPairByIndex(getFromPairByIndex(message_container, '1'), '1')
-		enc_encrypted_extensions = getFromPairByIndex(getFromPairByIndex(application_data_ee_container, '1'), '1')
+		network_transmitted_encrypted_extensions_with_tag = getFromPairByIndex(getFromPairByIndex(application_data_ee_container, '1'), '1')
 		// parse certificate
 		application_data_c_container = getFromPairByIndex(getFromPairByIndex(message_container, '1'), '2')
 		enc_certificate = getFromPairByIndex(getFromPairByIndex(application_data_c_container, '1'), '1')
@@ -315,14 +318,11 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		// hash_input_data_1 = cat(byte(pre_server_hello_transcript), byte(sh_raw_transmitted))
 		// post_server_hello_transcript = cat(byte(sh_raw_transmitted), byte(ee_c_cv_transcript))
 
-
 		// pepare verify that the tranmitted parsed server hello part is correctly used in the transcript hash
 		chh_hrr_ch_network_sh_transcript = cat(byte(pre_server_hello_transcript), byte(sh_raw_transmitted))
-		// NOTE @Kevin: matching these in the premise does not work which i had expected
-		// chh_hrr_ch_sh_hashed_transcript = cat(byte(pre_server_hello_transcript), byte(sh_raw_transmitted))
 
-
-		// verify that parsed encrypted extensions match the computed encrypted extensions
+		// certificate verify stuff
+		plain_certificate_verify_message = cat(byte(something), byte(signature))
 	in
 	[
 		CAN_SEND_SERVER_HELLO(), 
@@ -330,15 +330,22 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions),
 		// CLIENT_HELLO_2_TRANSMITTED(pre_server_hello_transcript)
 		!CHH_HRR_CH_TRANSCRIPT(pre_server_hello_transcript),
-		DEBUG_AEAD(encryption_input, computed_encryption_output_and_tag)
+		// encrypted extension stuff
+		DEBUG_AEAD(encryption_input, computed_encrypted_extensions_with_tag),
+		// certificate verify stuff
+		DEBUG_SIGNED_OUTPUT(signature),
+		DEBUG_AEAD(plain_certificate_verify_message_ver1, enc_certificate_verify_computed)
+
 	] 
 	--[ 
 		// verify that we indeed parsed a server hello
-		Eq(sh_name, 'server_hello') , 
+		Eq(sh_name, 'server_hello'), 
 		// verify that the tranmitted parsed server hello part is correctly used in the transcript hash
 		Eq(chh_hrr_ch_sh_hashed_transcript, chh_hrr_ch_network_sh_transcript),
+		// verify that the computed output and tag of encryption functions matches the encrypted message sent via the network
+		Eq(computed_encrypted_extensions_with_tag, network_transmitted_encrypted_extensions_with_tag),
 		// WIP
-		Eq(computed_encryption_output_and_tag, enc_encrypted_extensions)
+		Eq(enc_certificate_verify, enc_certificate_verify_computed)
 	]-> 
 	[ 
 		// DEBUG_HASH_INPUT_DATA_CRAFTED(hash_input_data_1),
@@ -347,9 +354,10 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		DEBUG_SERVER_HELLO(sh_object),
 		DEBUG_SH_RAW_TRANSMITTED(sh_raw_transmitted),
 
-		DEBUG_PARSED_ENCRYPTED_APP_DATA_EE(enc_encrypted_extensions),
+		DEBUG_PARSED_ENCRYPTED_APP_DATA_EE(network_transmitted_encrypted_extensions_with_tag),
 		DEBUG_PARSED_ENCRYPTED_APP_DATA_C(enc_certificate),
 		DEBUG_PARSED_ENCRYPTED_APP_DATA_CV(enc_certificate_verify),
+		// DEBUG_CERTIFICATE_VERIFY1(enc_certificate_verify1),
 		DEBUG_PARSED_ENCRYPTED_APP_DATA_F(enc_finished)
 		// EE_C_CV_TRANSCRIPT(ee_c_cv_transcript),
 	]
@@ -424,10 +432,8 @@ rule EVP_DigestSign[no-decomp, trigger=[<DigestSign(md_name, rsa_private_key_par
 		prefix = '0x544c5320312e332c2073657276657220436572746966696361746556657269667900'
 		tbs_data = cat(byte(padding, '64'), byte(prefix, '34'), byte(digest))
 	in
-	[ DIGEST_FOR_SIGNATURE(indata, digest) ] --[]-> [ signed(ltkS(private_key), tbs_data) ]
-	// [ TO_BE_VERIFIED_AT_SEND_hashed_pre_server_hello(hashed_data, digest) ] --[]-> [ signed(ltkS(private_key), tbs_data), TO_BE_VERIFIED_AT_SEND_hashed_pre_server_hello(hashed_data, digest) ]	
-	// [ TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(hashed_data, digest) ] --[]-> [ signed(ltkS(private_key), tbs_data), TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(hashed_data, digest) ]	
-
+	[ DIGEST_FOR_SIGNATURE(indata, digest) ] --[ ]-> [ DEBUG_signed(ltkS(private_key), tbs_data, sig_data), DEBUG_SIGNED_OUTPUT(sig_data) ]
+	
 
 
 
@@ -549,17 +555,21 @@ rule enc_aead_hs_init [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
 	let 
 		serverSequenceNr = '0x00'
 		serverSequenceNr_inc = reverse(reverse(serverSequenceNr) %+ %1)
-		// debug_parse_value = parse_handshake(invalue)
 	in
-	[ !KDF_s_hs_traffic_key(key), !KDF_s_hs_traffic_iv(nonce), ServerHandshakeSequenceNr(serverSequenceNr)]  --[]-> [ ServerHandshakeSequenceNr(serverSequenceNr_inc), AEAD(invalue, outvalue, tag), DEBUG_AEAD(invalue, cat(byte(outvalue), byte(tag))) ]
-	// [ !KDF_s_hs_traffic_key(key), !KDF_s_hs_traffic_iv(nonce), ServerHandshakeSequenceNr(serverSequenceNr)]  --[]-> [ ServerHandshakeSequenceNr(serverSequenceNr_inc), DEBUG_PARSE(debug_parse_value), AEAD(invalue, outvalue, tag) ]
+	[ !KDF_s_hs_traffic_key(key), 
+		!KDF_s_hs_traffic_iv(nonce), 
+		ServerHandshakeSequenceNr(serverSequenceNr)]  
+	--[]-> 
+	[ ServerHandshakeSequenceNr(serverSequenceNr_inc), 
+		AEAD(invalue, outvalue, tag), 
+		DEBUG_AEAD(invalue, cat(byte(outvalue), byte(tag))), DEBUG_ENCRYPTION_INDATA1(invalue) ]
 
 rule enc_aead_hs_cont [trigger=[<enc_aead(description, nonce, key, tag, aad, invalue), outvalue>]]:
 	let 
     sqNr_inc = reverse(reverse(sqNr) %+ %1)
     nonce = reverse(reverse(sqNr) XOR reverse(iv))
 	in
-	[ !KDF_s_hs_traffic_key(key), !KDF_s_hs_traffic_iv(iv), ServerHandshakeSequenceNr(sqNr)]  --[]-> [ServerHandshakeSequenceNr(sqNr_inc), AEAD(invalue, outvalue, tag), DEBUG_AEAD(invalue, cat(byte(outvalue), byte(tag)))]	
+	[ !KDF_s_hs_traffic_key(key), !KDF_s_hs_traffic_iv(iv), ServerHandshakeSequenceNr(sqNr)]  --[]-> [ServerHandshakeSequenceNr(sqNr_inc), AEAD(invalue, outvalue, tag), DEBUG_AEAD(invalue, cat(byte(outvalue), byte(tag))), DEBUG_ENCRYPTION_INDATA2(invalue)]	
 
 
 rule enc_aead_ap_init [trigger=[<enc_aead(description, nonce, key, tag, aad, invalue), outvalue>]]:
@@ -567,7 +577,7 @@ rule enc_aead_ap_init [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
     serverSequenceNr = '0x00'
 		sqNr_inc = reverse(reverse(serverSequenceNr) %+ %1)
 	in
-	[ !KDF_s_ap_traffic_key(key), !KDF_s_ap_traffic_iv(iv), ServerApplicationSequenceNumber(serverSequenceNr)]  --[]-> [ ServerApplicationSequenceNumber(sqNr_inc), AEAD(invalue, outvalue, tag), DEBUG_AEAD(invalue, cat(byte(outvalue), byte(tag)))]
+	[ !KDF_s_ap_traffic_key(key), !KDF_s_ap_traffic_iv(iv), ServerApplicationSequenceNumber(serverSequenceNr)]  --[]-> [ ServerApplicationSequenceNumber(sqNr_inc), AEAD(invalue, outvalue, tag), DEBUG_AEAD(invalue, cat(byte(outvalue), byte(tag))), DEBUG_ENCRYPTION_INDATA3(invalue)]
 
 
 rule enc_aead_ap_cont [trigger=[<enc_aead(description, nonce, key, tag, aad, invalue), outvalue>]]:

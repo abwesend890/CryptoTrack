@@ -49,7 +49,6 @@ rule secondHash_init_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
 							byte('0xfe'),  // message hash constant
 							byte('0x0000'), // constant separator
 							byte('0x30'),  // length of message hash (may differ with other algs?) (length of CH hash or the whole next)
-							// byte(l, '1'),
 							byte(client_hello_1_hash), // even though is comes from the hash function, we verified that the hash function's input was transmitted
 							byte(hrr_raw_transmitted),
 							byte(client_hello_2_transmitted))

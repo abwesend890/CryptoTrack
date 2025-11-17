@@ -128,7 +128,7 @@ rule fifthHash [trigger=[<hash(mdName, indata), <outdata>>]]:
 	[ 
 		helper_nexthash_5(),
 		// 
-		DEBUG_CERTIFICATE_VERIFY_TRANSCRIPT(certificate_verify_transcript),
+		DEBUG_CERTIFICATE_VERIFY_TRANSCRIPT_BY_HASH(certificate_verify_transcript),
 		// the result of the hash function is used as input data for the HMAC operation
 		DIGEST_FOR_HMAC(indata, outdata),
 		// TODO: the transcript hash should be equal to the (plaintext?) communication which is going to happen with the next send operation
@@ -317,8 +317,8 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		// pepare verify that the tranmitted parsed server hello part is correctly used in the transcript hash
 		chh_hrr_ch_network_sh_transcript = cat(byte(pre_server_hello_transcript), byte(sh_raw_transmitted))
 
-		// certificate verify stuff
-		plain_certificate_verify_message = cat(byte(something), byte(signature))
+		// 1 byte HandshakeType CertificateVerify, 3 bytes payload length, 4 bytes signature alg infos
+		signature_used_in_network_transmission_with_suffix = slice(certificate_verify_encryption_input_matched_by_encrypted_network_message, '8', '0')
 	in
 	[
 		CAN_SEND_SERVER_HELLO(), 
@@ -326,10 +326,10 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions),
 		!CHH_HRR_CH_TRANSCRIPT(pre_server_hello_transcript),
 		// encrypted extension stuff
-		DEBUG_AEAD(encryption_input, computed_encrypted_extensions_with_tag),
+		AEAD_TAGGED(encryption_input, computed_encrypted_extensions_with_tag),
 		// certificate verify stuff
-		SIGNATURE_OUTPUT(signature),
-		DEBUG_AEAD(plain_certificate_verify_message_ver1, enc_certificate_verify_computed)
+		!SIGNATURE_OUTPUT(computed_signature),
+		AEAD_TAGGED(certificate_verify_encryption_input_matched_by_encrypted_network_message, enc_certificate_verify_computed)
 
 	] 
 	--[ 
@@ -340,12 +340,18 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		// verify that the computed output and tag of encryption functions matches the encrypted message sent via the network
 		Eq(computed_encrypted_extensions_with_tag, network_transmitted_encrypted_extensions_with_tag),
 		// WIP
-		Eq(enc_certificate_verify, enc_certificate_verify_computed)
+		// @Kevin: if i replace this with pattern matching on, why doesn't it work??
+		Eq(enc_certificate_verify, enc_certificate_verify_computed),
+		// TODO, what whas the 0x16 for???
+		Eq(signature_used_in_network_transmission_with_suffix, cat(byte(computed_signature), byte('0x16')))
 	]-> 
 	[ 
 		// DEBUG_HASH_INPUT_DATA_CRAFTED(hash_input_data_1),
 		Send(data), 
 		ParsedSend(message_container), 
+		DEBUG_certificate_verify_encryption_input(certificate_verify_encryption_input_matched_by_encrypted_network_message),
+		DEBUG_COMPUTED_SIGNATURE(computed_signature),
+		DEBUG_SIGNATURE_USED_IN_NETWORK_TRANSMISSION(signature_used_in_network_transmission_with_suffix),
 		DEBUG_SERVER_HELLO(sh_object),
 		DEBUG_SH_RAW_TRANSMITTED(sh_raw_transmitted),
 
@@ -559,7 +565,7 @@ rule enc_aead_hs_init [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
 	--[]-> 
 	[ ServerHandshakeSequenceNr(serverSequenceNr_inc), 
 		AEAD(invalue, outvalue, tag), 
-		DEBUG_AEAD(invalue, cat(byte(outvalue), byte(tag))), DEBUG_ENCRYPTION_INDATA1(invalue) ]
+		AEAD_TAGGED(invalue, cat(byte(outvalue), byte(tag))), DEBUG_ENCRYPTION_INDATA1(invalue) ]
 
 rule enc_aead_hs_cont [trigger=[<enc_aead(description, nonce, key, tag, aad, invalue), outvalue>]]:
 	let 
@@ -573,7 +579,7 @@ rule enc_aead_hs_cont [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
 	--[ Neq(sqNr, '0x00') ]-> 
 	[ ServerHandshakeSequenceNr(sqNr_inc), 
 		AEAD(invalue, outvalue, tag), 
-		DEBUG_AEAD(invalue, cat(byte(outvalue), byte(tag))), 
+		AEAD_TAGGED(invalue, cat(byte(outvalue), byte(tag))), 
 		DEBUG_ENCRYPTION_INDATA2(invalue)]	
 
 
@@ -587,7 +593,7 @@ rule enc_aead_ap_init [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
 		ServerApplicationSequenceNumber(serverSequenceNr)]  --[]-> 
 	[ ServerApplicationSequenceNumber(sqNr_inc), 
 		AEAD(invalue, outvalue, tag), 
-		DEBUG_AEAD(invalue, cat(byte(outvalue), byte(tag))), 
+		AEAD_TAGGED(invalue, cat(byte(outvalue), byte(tag))), 
 		DEBUG_ENCRYPTION_INDATA3(invalue) ]
 
 

@@ -258,7 +258,7 @@ rule SendHelloRetryRequestAndChangeCipherSpec [trigger=[<send(), <data>>]]:
 	] 
 	--[ Eq(hrr_name, 'hello_retry_request')]-> 
 	[ 
-		Send(data), ParsedSend(hrr_message), CHANGED_CIPHER_SPEC(css_object), 
+		Send(data), ParsedSend(hrr_message), CAN_RECEIVE_CLIENT_HELLO(), 
 		DEBUG_SERVER_HELLO_RETRY_REQUEST(hrr_object),  
 		HELLO_RETRY_REQUEST_TRANSMITTED(hrr_raw_transmitted)
 	]
@@ -283,7 +283,7 @@ rule ReceiveChangeCipherSpecAndClientHello [trigger=[<receive(), <data>>]]:
 		legacy_compression_methods = getFromPairByIndex(getFromPairByIndex(client_hello_content, '4'), '1')
 		extensions = getFromPairByIndex(getFromPairByIndex(client_hello_content, '5'), '1')
 	in		
-	[ CHANGED_CIPHER_SPEC(server_css_object) ] 
+	[ CAN_RECEIVE_CLIENT_HELLO() ] 
 	--[ Eq(client_hello_name, 'client_hello') ]-> 
 	[		CAN_SEND_SERVER_HELLO(),
 			CLIENT_HELLO_2_TRANSMITTED(client_hello_transcript),
@@ -341,8 +341,8 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		AEAD_TAGGED(encryption_input, computed_encrypted_extensions_with_tag),
 		// certificate verify stuff
 		!SIGNATURE_OUTPUT(computed_signature),
-		AEAD_TAGGED(certificate_verify_encryption_input_matched_by_encrypted_network_message, enc_certificate_verify_computed)
-
+		AEAD_TAGGED(certificate_verify_encryption_input_matched_by_encrypted_network_message, enc_certificate_verify_computed),
+		newRandom(new_random)
 	] 
 	--[ 
 		// verify that we indeed parsed a server hello
@@ -352,19 +352,22 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		// verify that the computed output and tag of encryption functions matches the encrypted message sent via the network
 		Eq(computed_encrypted_extensions_with_tag, network_transmitted_encrypted_extensions_with_tag),
 		// WIP
-		// @Kevin: if i replace this with pattern matching on, why doesn't it work??
+		// @Kevin: if i replace this with pattern matching on, why doesn't it work?
 		Eq(enc_certificate_verify, enc_certificate_verify_computed),
-		// What whas the 0x16 for???
-		// the transcript hash should be equal to the (plaintext?) communication which is going to happen with the next send operation
-		// at the send() we do not have the plaintexts but the encrypteds; 
-		// we should be able to match the encrypted-network-traffic with the output of the encryption functions, retrieving the input which equals the plaintexts
-		// we then can match the plaintexts against this transcript string (finished not included yet?)
-		// // CARE however we need to potentially strip the zero padding AND the content type appended to the opaque content (5.2. Record Payload Protection)
-		// ContentType is Handshake = 0x16 - can be hardcoded
-		Eq(signature_used_in_network_transmission_with_content_type, cat(byte(computed_signature), byte('0x16')))
+		// Why matching the 0x16 at the end?
+			// the transcript hash should be equal to the (plaintext?) communication which is going to happen with the next send operation
+			// at the send() we do not have the plaintexts but the encrypteds; 
+			// we should be able to match the encrypted-network-traffic with the output of the encryption functions, retrieving the input which equals the plaintexts
+			// we then can match the plaintexts against this transcript string (finished not included yet?)
+			// // CARE however we need to potentially strip the zero padding AND the content type appended to the opaque content (5.2. Record Payload Protection)
+			// ContentType is Handshake = 0x16 - can be hardcoded
+		Eq(signature_used_in_network_transmission_with_content_type, cat(byte(computed_signature), byte('0x16'))),
+
+		// @Kevin: if i replace this with pattern matching, why doesn't it work?
+		Eq(sh_random, new_random)
 	]-> 
 	[ 
-		// DEBUG_HASH_INPUT_DATA_CRAFTED(hash_input_data_1),
+		CAN_RECEIVE_FINISHED(),
 		Send(data), 
 		ParsedSend(message_container), 
 		DEBUG_certificate_verify_encryption_input(certificate_verify_encryption_input_matched_by_encrypted_network_message),
@@ -380,15 +383,15 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 	]
 
 
-// TODO
-// rule ReceivedFinishedAndContent [trigger=[<send(), <data>>]]:
-// 	let
-// 		message_container = parse_TLS(data)
-// 		finished_container = getFromPairByIndex(getFromPairByIndex(message_container, '1'), '0')
-// 		application_data_container = getFromPairByIndex(getFromPairByIndex(message_container, '1'), '1')
+// TODO WIP
+rule ReceivedFinishedAndContent [trigger=[<receive(), <data>>]]:
+	let
+		message_container = parse_TLS(data)
+		finished_container = getFromPairByIndex(getFromPairByIndex(message_container, '1'), '0')
+		application_data_container = getFromPairByIndex(getFromPairByIndex(message_container, '1'), '1')
 
-// 	in
-// 	[ ] --[ ]-> [ Send(data), ParsedSend(answer) ]
+	in
+	[ CAN_RECEIVE_FINISHED() ] --[ ]-> [ DEBUG_MESSAGE_CONTAINER(message_container), DEBUG_FINISHED(finished_container), DEBUG_APPLICATION_DATA(application_data_container) ]
 
 
 
@@ -628,7 +631,7 @@ rule enc_aead_ap_cont [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
 // ----------------------------
 
 rule dec_aead_hs [trigger=[<dec_aead(description, iv, key, tag, aad, invalue), outvalue>]]:
-	[ KDF_c_hs_traffic_key(key), KDF_c_hs_traffic_iv(iv) ] --[ ]-> [ DecryptedHandshakeAAD(aad, invalue, outvalue)]	
+	[ KDF_c_hs_traffic_key(key), KDF_c_hs_traffic_iv(iv) ] --[ ]-> [ DecryptedHandshakeAAD(aad, invalue, outvalue, tag)]	
 
 
 rule dec_aead_ap_init [trigger=[<dec_aead(description, nonce, key, tag, aad, invalue), outvalue>]]:

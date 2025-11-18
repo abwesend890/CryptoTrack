@@ -131,13 +131,28 @@ rule fifthHash [trigger=[<hash(mdName, indata), <outdata>>]]:
 		DEBUG_CERTIFICATE_VERIFY_TRANSCRIPT_BY_HASH(certificate_verify_transcript),
 		// the result of the hash function is used as input data for the HMAC operation
 		DIGEST_FOR_HMAC(indata, outdata),
-		// TODO: the transcript hash should be equal to the (plaintext?) communication which is going to happen with the next send operation
-		// at the send() we do not have the plaintexts but the encrypteds; 
-		// we should be able to match the encrypted-network-traffic with the output of the encryption functions, retrieving the input which equals the plaintexts
-		// we then can match the plaintexts against this transcript string (finished not included yet?)
-		// // CARE however we need to potentially strip the zero padding AND the content type appended to the opaque content (5.2. Record Payload Protection)
 		!CHH_HRR_CH_SH_EE_C_CV_TRANSCRIPT(indata)
 	]
+
+
+rule sixthHash [trigger=[<hash(mdName, indata), <outdata>>]]:
+	let 
+		indata = cat(byte(till_cv_transcript), byte(finished_transcript))
+	in
+	[ 
+		helper_nexthash_5(),
+		CHH_HRR_CH_SH_EE_C_CV_TRANSCRIPT(till_cv_transcript)
+	] 
+	--[	]-> 
+	[ 
+		helper_nexthash_6(),
+		// 
+		DEBUG_CERTIFICATE_FINISHED_TRANSCRIPT_BY_HASH(finished_transcript),
+		// the result of the hash function is used as input data for the HMAC operation
+		DIGEST_FOR_HMAC(indata, outdata),
+		!CHH_HRR_CH_SH_EE_C_CV_F_TRANSCRIPT(indata),
+		SERVER_FINISHED_HASH(outdata)
+	]	
 
 
 
@@ -311,14 +326,11 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		application_data_f_container = getFromPairByIndex(getFromPairByIndex(message_container, '1'), '4')
 		enc_finished = getFromPairByIndex(getFromPairByIndex(application_data_f_container, '1'), '1')
 
-		// hash_input_data_1 = cat(byte(pre_server_hello_transcript), byte(sh_raw_transmitted))
-		// post_server_hello_transcript = cat(byte(sh_raw_transmitted), byte(ee_c_cv_transcript))
-
 		// pepare verify that the tranmitted parsed server hello part is correctly used in the transcript hash
 		chh_hrr_ch_network_sh_transcript = cat(byte(pre_server_hello_transcript), byte(sh_raw_transmitted))
 
 		// 1 byte HandshakeType CertificateVerify, 3 bytes payload length, 4 bytes signature alg infos
-		signature_used_in_network_transmission_with_suffix = slice(certificate_verify_encryption_input_matched_by_encrypted_network_message, '8', '0')
+		signature_used_in_network_transmission_with_content_type = slice(certificate_verify_encryption_input_matched_by_encrypted_network_message, '8', '0')
 	in
 	[
 		CAN_SEND_SERVER_HELLO(), 
@@ -342,8 +354,14 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		// WIP
 		// @Kevin: if i replace this with pattern matching on, why doesn't it work??
 		Eq(enc_certificate_verify, enc_certificate_verify_computed),
-		// TODO, what whas the 0x16 for???
-		Eq(signature_used_in_network_transmission_with_suffix, cat(byte(computed_signature), byte('0x16')))
+		// What whas the 0x16 for???
+		// the transcript hash should be equal to the (plaintext?) communication which is going to happen with the next send operation
+		// at the send() we do not have the plaintexts but the encrypteds; 
+		// we should be able to match the encrypted-network-traffic with the output of the encryption functions, retrieving the input which equals the plaintexts
+		// we then can match the plaintexts against this transcript string (finished not included yet?)
+		// // CARE however we need to potentially strip the zero padding AND the content type appended to the opaque content (5.2. Record Payload Protection)
+		// ContentType is Handshake = 0x16 - can be hardcoded
+		Eq(signature_used_in_network_transmission_with_content_type, cat(byte(computed_signature), byte('0x16')))
 	]-> 
 	[ 
 		// DEBUG_HASH_INPUT_DATA_CRAFTED(hash_input_data_1),
@@ -351,29 +369,26 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		ParsedSend(message_container), 
 		DEBUG_certificate_verify_encryption_input(certificate_verify_encryption_input_matched_by_encrypted_network_message),
 		DEBUG_COMPUTED_SIGNATURE(computed_signature),
-		DEBUG_SIGNATURE_USED_IN_NETWORK_TRANSMISSION(signature_used_in_network_transmission_with_suffix),
+		DEBUG_SIGNATURE_USED_IN_NETWORK_TRANSMISSION(signature_used_in_network_transmission_with_content_type),
 		DEBUG_SERVER_HELLO(sh_object),
 		DEBUG_SH_RAW_TRANSMITTED(sh_raw_transmitted),
 
 		DEBUG_PARSED_ENCRYPTED_APP_DATA_EE(network_transmitted_encrypted_extensions_with_tag),
 		DEBUG_PARSED_ENCRYPTED_APP_DATA_C(enc_certificate),
 		DEBUG_PARSED_ENCRYPTED_APP_DATA_CV(enc_certificate_verify),
-		// DEBUG_CERTIFICATE_VERIFY1(enc_certificate_verify1),
 		DEBUG_PARSED_ENCRYPTED_APP_DATA_F(enc_finished)
-		// EE_C_CV_TRANSCRIPT(ee_c_cv_transcript),
 	]
 
 
-
-
-// rule ReceiveChangeCipherSpec:
+// TODO
+// rule ReceivedFinishedAndContent [trigger=[<send(), <data>>]]:
 // 	let
-// 		ccs_object = getFromPairByIndex(getFromPairByIndex(ccs_message, '1'), '0')
-// 		ccs_name = getFromPairByIndex(ccs_object, '0')
-// 		ccs_content = getFromPairByIndex(ccs_object, '1')
+// 		message_container = parse_TLS(data)
+// 		finished_container = getFromPairByIndex(getFromPairByIndex(message_container, '1'), '0')
+// 		application_data_container = getFromPairByIndex(getFromPairByIndex(message_container, '1'), '1')
+
 // 	in
-// 	[ ParsedReceived(ccs_message) ] --[ ]-> [ RECEIVED_CHANGE_CIPHER_SPEC(ccs_content) ]	
-// 	// [ ParsedReceived(client_hello_message) ] --[ Eq(client_hello_name, 'client_hello') ]-> [ RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions) ]	
+// 	[ ] --[ ]-> [ Send(data), ParsedSend(answer) ]
 
 
 
@@ -508,7 +523,7 @@ rule EVP_KDF_derive_master_secret_TLS_13[no-decomp, trigger=[<EVP_KDF_derive_TLS
 
 rule EVP_KDF_derive_s_ap_traffic_TLS_13[no-decomp, trigger=[
 	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 's ap traffic', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
-	[ !MasterSecret(ossl_param_key) ] --[ ]-> [ !KDF_s_ap_traffic(outkey)]	
+	[ !MasterSecret(ossl_param_key), !SERVER_FINISHED_HASH(ossl_param_data) ] --[ ]-> [ !KDF_s_ap_traffic(outkey)]	
 
 rule EVP_KDF_derive_key_TLS_13[no-decomp, trigger=[
 	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'key', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
@@ -521,7 +536,7 @@ rule EVP_KDF_derive_iv_TLS_13[no-decomp, trigger=[
 
 rule EVP_KDF_derive_c_ap_traffic_TLS_13[no-decomp, trigger=[
 	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'c ap traffic', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
-	[ !MasterSecret(ossl_param_key) ] --[ ]-> [ !KDF_c_ap_traffic(outkey)]	
+	[ !MasterSecret(ossl_param_key), !SERVER_FINISHED_HASH(ossl_param_data) ] --[ ]-> [ !KDF_c_ap_traffic(outkey)]	
 
 rule EVP_KDF_derive_key_TLS_13[no-decomp, trigger=[
 	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'key', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
@@ -534,7 +549,7 @@ rule EVP_KDF_derive_iv_TLS_13[no-decomp, trigger=[
 
 rule EVP_KDF_derive_exporter_master_TLS_13[no-decomp, trigger=[
 	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'exp master', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
-	[  !MasterSecret(ossl_param_key) ] --[ ]-> [  !ExporterMasterSecret(outkey)]
+	[  !MasterSecret(ossl_param_key), !SERVER_FINISHED_HASH(ossl_param_data) ] --[ ]-> [  !ExporterMasterSecret(outkey)]
 
 rule EVP_KDF_derive_resumption_master_TLS_13[no-decomp, trigger=[
 	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'res master', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:

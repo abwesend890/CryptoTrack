@@ -205,12 +205,13 @@ rule ReceiveClientHello [trigger=[<receive(), <data>>]]:
 		legacy_compression_methods = getFromPairByIndex(getFromPairByIndex(client_hello_content, '4'), '1')
 		
 		extensions_list = getFromPairByIndex(getFromPairByIndex(client_hello_content, '5'), '1')
-		// the key share here seems to not be used, probably as the sent after the HelloRetryRequest is used
-		client_key_share_container = getFromPairByIndex(getFromPairByIndex(extensions_list, '11'), '1')
-		client_key_share_entry_list = getFromPairByIndex(getFromPairByIndex(client_key_share_container, '0'), '1')
-		client_key_share_entry = getFromPairByIndex(client_key_share_entry_list, '0')
-		client_key_exchange_container = getFromPairByIndex(client_key_share_entry, '1')
-		client_key_exchange_value = getFromPairByIndex(client_key_exchange_container, '1')
+		
+		// // the key share here seems to not be used, probably as the sent after the HelloRetryRequest is used
+		// client_key_share_container = getFromPairByIndex(getFromPairByIndex(extensions_list, '11'), '1')
+		// client_key_share_entry_list = getFromPairByIndex(getFromPairByIndex(client_key_share_container, '0'), '1')
+		// client_key_share_entry = getFromPairByIndex(client_key_share_entry_list, '0')
+		// client_key_exchange_container = getFromPairByIndex(client_key_share_entry, '1')
+		// client_key_exchange_value = getFromPairByIndex(client_key_exchange_container, '1')
 		
 		// client_key_share_ext_name = getFromPairByIndex(getFromPairByIndex(client_key_share_container, '0'), '1') 
 		// client_key_share_ext_value = getFromPairByIndex(getFromPairByIndex(client_key_share_container, '1'), '1') 
@@ -226,8 +227,7 @@ rule ReceiveClientHello [trigger=[<receive(), <data>>]]:
 			DEBUG_CLIENT_HELLO(client_hello_content), 
 			CAN_SEND_SERVER_HELLO_RETRY_REQUEST(),
 			!RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions_list), 
-			RECEIVED_RECORD__TO_BE_HASHED_FOR_TRANSCRIPT(data),
-			DEBUG_CLIENT_KEY_SHARE_VALUE(client_key_exchange_value)
+			RECEIVED_RECORD__TO_BE_HASHED_FOR_TRANSCRIPT(data)
   ]	
 
 
@@ -281,14 +281,23 @@ rule ReceiveChangeCipherSpecAndClientHello [trigger=[<receive(), <data>>]]:
 		legacy_session_id = getFromPairByIndex(getFromPairByIndex(client_hello_content, '2'), '1')
 		cipher_suites = getFromPairByIndex(getFromPairByIndex(client_hello_content, '3'), '1')
 		legacy_compression_methods = getFromPairByIndex(getFromPairByIndex(client_hello_content, '4'), '1')
-		extensions = getFromPairByIndex(getFromPairByIndex(client_hello_content, '5'), '1')
+
+		extensions_list = getFromPairByIndex(getFromPairByIndex(client_hello_content, '5'), '1')
+		
+		// the key share here seems to not be used, probably as the sent after the HelloRetryRequest is used
+		client_key_share_container = getFromPairByIndex(getFromPairByIndex(extensions_list, '11'), '1')
+		client_key_share_entry_list = getFromPairByIndex(getFromPairByIndex(client_key_share_container, '0'), '1')
+		client_key_share_entry = getFromPairByIndex(client_key_share_entry_list, '0')
+		client_key_exchange_container = getFromPairByIndex(client_key_share_entry, '1')
+		client_key_exchange_value = getFromPairByIndex(client_key_exchange_container, '1')
+
 	in		
 	[ CAN_RECEIVE_CLIENT_HELLO() ] 
 	--[ Eq(client_hello_name, 'client_hello') ]-> 
 	[		CAN_SEND_SERVER_HELLO(),
 			CLIENT_HELLO_2_TRANSMITTED(client_hello_transcript),
-			RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions), 
-			RECEIVED_RECORD__TO_BE_HASHED_FOR_TRANSCRIPT(data) ]	
+			RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions_list),
+			CLIENT_KEY_EXCHANGE(client_key_exchange_value) ]	
 
 
 
@@ -391,7 +400,11 @@ rule ReceivedFinishedAndContent [trigger=[<receive(), <data>>]]:
 		application_data_container = getFromPairByIndex(getFromPairByIndex(message_container, '1'), '1')
 
 	in
-	[ CAN_RECEIVE_FINISHED() ] --[ ]-> [ DEBUG_MESSAGE_CONTAINER(message_container), DEBUG_FINISHED(finished_container), DEBUG_APPLICATION_DATA(application_data_container) ]
+	[ CAN_RECEIVE_FINISHED() ] 
+	--[ ]-> 
+	[ DEBUG_MESSAGE_CONTAINER(message_container), 
+		DEBUG_FINISHED(finished_container), 
+		DEBUG_APPLICATION_DATA(application_data_container) ]
 
 
 
@@ -458,9 +471,9 @@ rule EVP_DigestSign[no-decomp, trigger=[<DigestSign(md_name, rsa_private_key_par
 
 
 
-// ----------------------------
-// ------ KEY DERIVATION ------
-// ----------------------------
+// ---------------------------------------
+// ------ KEY SCHEDULE / DERIVATION ------
+// ---------------------------------------
 // Notes:
 // 	ossl_param_prefix is 746c73313320 = 'tls13 ' in hex
 // 	mode 1 is HKDF extract
@@ -470,9 +483,9 @@ rule EVP_DigestSign[no-decomp, trigger=[<DigestSign(md_name, rsa_private_key_par
 rule EVP_PKEY_keygen [trigger=[<EVP_PKEY_keygen(pkey_ctx_ptr, pkey_ptr_ptr, pkey_ptr, pkey_sn_id), <seed, generator, private_key, public_key>>]]:
 	[ ] --[ ]-> [ Keygen(seed, generator, private_key, public_key) ]
 
-// the EphemeralSecret is the shared key used for derivations, the seed is, in my case a fixed constant for secp521r1 (d09e8800291cb85396cc6717393284aaa0da64ba)
+// the EphemeralSecret is the shared key used for derivations, the seed is, in this showcase a fixed constant for secp521r1 (d09e8800291cb85396cc6717393284aaa0da64ba)
 rule EVP_PKEY_derive_emphemeral_secret [trigger=[<EVP_PKEY_derive(seed, generator, private_key, public_key, peer_public_key), <outkey>>]]:
-	[ Keygen(seed, generator, private_key, public_key) ] --[ ]-> [ TODO_MATCH_PEER_PUBLIC_KEY_AGAINST_TRANSMITTED_KEY_SHARE(peer_public_key), PeerPublicKey(peer_public_key), PublicKey(public_key), EphemeralSecret(outkey) ]	
+	[ Keygen(seed, generator, private_key, public_key), CLIENT_KEY_EXCHANGE(peer_public_key) ] --[ ]-> [ PeerPublicKey(peer_public_key), PublicKey(public_key), EphemeralSecret(outkey) ]	
 
 rule EVP_KDF_derive_early_secret_TLS_13[no-decomp, trigger=[<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, '0x00', 'derived', 1, '0x746c73313320', '0x00'), <outkey>>]]:
 	[ ] --[]-> [ EarlySecret(outkey) ]	

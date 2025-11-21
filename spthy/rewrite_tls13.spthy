@@ -7,10 +7,10 @@ begin
 // -----------------------------------------------
 
 rule recvfrom [no-decomp, trigger=[<recvfrom(src_fd), <>>]]:
-	[ ] --[ ]-> [ network_recv(src_fd) ]
+	[ ] --[ ]-> [ Network_recv(src_fd) ]
 
 rule accept4 [no-decomp, trigger=[<accept4(src_fd), <>>]]:
-	[ ] --[ ]-> [ network_recv(src_fd) ]
+	[ ] --[ ]-> [ Network_recv(src_fd) ]
 
 
 
@@ -20,15 +20,15 @@ rule accept4 [no-decomp, trigger=[<accept4(src_fd), <>>]]:
 
 rule read[no-decomp, trigger=[
 	<read(srcFd, data), <>>]]:
-	[ !network_recv(src_fd) ] --[PPEvent(<receive(), <data>>)]-> [ ]	
+	[ !Network_recv(src_fd) ] --[PPEvent(<receive(), <data>>)]-> [ ]	
 
 rule write[no-decomp, trigger=[
 	<write(srcFd, data), <>>]]:
-	[ !network_recv(src_fd) ] --[PPEvent(<send(), <data>>)]-> [ ]		
+	[ !Network_recv(src_fd) ] --[PPEvent(<send(), <data>>)]-> [ ]		
 
 rule writev[no-decomp, trigger=[
 	<writev(srcFd, data), <>>]]:
-	[ !network_recv(src_fd) ] --[PPEvent(<send(), <data>>)]-> [ ]		
+	[ !Network_recv(src_fd) ] --[PPEvent(<send(), <data>>)]-> [ ]		
 
 
 // -----------------------------------------------

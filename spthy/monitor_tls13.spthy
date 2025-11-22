@@ -26,16 +26,28 @@ macros:
 // ------ HASH ----------------
 // ----------------------------
 
+// in the apache case, there is no HelloRetryRequest
+// Thus, the the transcript hash is build as follows: Transcript-Hash(M1, M2, ... Mn) = Hash(M1 || M2 || ... || Mn)
+// in the apache implementation, the initial hash consists of the ClientHello and the ServerHello
+rule hashInitialClientMessageServerHello [trigger=[<hash(mdName, indata), <outdata>>]]:
+	let 
+		// get the content from the record and verify that the initial hash's input is equal to first received ClientHello
+		// the rest contains the serverHello, which has not yet been transmitted, thus we need to verify it later
+		indata = cat(byte(slice(tls_record, '5', '0')), byte(rest))
+	in
+	[ CLIENT_HELLO_RECORD_BY_NETWORK(tls_record) ] --[ ]-> [ SERVER_HELLO_TRANSCRIPT_BY_HASH(rest), Helper_nexthash_1() ]
 
-// This rule is the foundation of the transcript hash
-// it is only applied if we received a network transmitted ClientHello
-rule hashInitialClientMessage [trigger=[<hash(mdName, indata), <outdata>>]]:
+
+// This rule is the foundation of the transcript hash if HRR is used
+// it is only applied 
+//   - when we receive a network transmitted ClientHello 
+//   - and the server is going to answer with a HelloRetryRequest
+rule hashInitialClientMessageHelloRetryRequest [trigger=[<hash(mdName, indata), <outdata>>]]:
 	let 
 		// get the content from the record and verify that the initial hash's input is equal to first received ClientHello
 		indata = slice(tls_record, '5', '0')
 	in
-	// INITIAL_CLIENT_HELLO_HASH(outdata) holds (apart from the prefix) the first part of the transcript hash
-	[ RECEIVED_RECORD__TO_BE_HASHED_FOR_TRANSCRIPT(tls_record) ] --[ ]-> [ INITIAL_CLIENT_HELLO_HASH(outdata), Helper_nexthash_1() ]
+	[ CLIENT_HELLO_RECORD_BY_NETWORK(tls_record) ] --[ ]-> [ INITIAL_CLIENT_HELLO_HASH(outdata), Helper_HASH_HRR_1() ]
 
 
 rule secondHash_init_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
@@ -57,7 +69,7 @@ rule secondHash_init_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
 		indata = cat(byte(pre_server_hello_transcript), byte(sh_transcript))
 	in
 	[ 
-		Helper_nexthash_1(),
+		Helper_HASH_HRR_1(),
 		INITIAL_CLIENT_HELLO_HASH(client_hello_1_hash), 
 		HELLO_RETRY_REQUEST_TRANSMITTED(hrr_raw_transmitted),
 		CLIENT_HELLO_2_TRANSMITTED(client_hello_2_transmitted) 
@@ -228,7 +240,7 @@ rule ReceiveClientHello [trigger=[<receive(), <data>>]]:
 			CLIENT_KEY_EXCHANGE(client_key_exchange_value),
 			CAN_SEND_SERVER_HELLO_OR_HELLO_RETRY_REQUEST(),
 			!RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions_list), 
-			RECEIVED_RECORD__TO_BE_HASHED_FOR_TRANSCRIPT(data)
+			CLIENT_HELLO_RECORD_BY_NETWORK(data)
   ]	
 
 

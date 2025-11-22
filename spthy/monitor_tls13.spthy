@@ -26,18 +26,36 @@ macros:
 // ------ HASH ----------------
 // ----------------------------
 
+// SECTION SERVER HELLO ANSWER
 // in the apache case, there is no HelloRetryRequest
 // Thus, the the transcript hash is build as follows: Transcript-Hash(M1, M2, ... Mn) = Hash(M1 || M2 || ... || Mn)
 // in the apache implementation, the initial hash consists of the ClientHello and the ServerHello
 rule hashInitialClientMessageServerHello [trigger=[<hash(mdName, indata), <outdata>>]]:
 	let 
 		// get the content from the record and verify that the initial hash's input is equal to first received ClientHello
-		// the rest contains the serverHello, which has not yet been transmitted, thus we need to verify it later
-		indata = cat(byte(slice(tls_record, '5', '0')), byte(rest))
+		client_hello_transcript_by_network = slice(tls_record_by_network, '5', '0')
+		// this step verified that client_hello_transcript_by_network matches client_hello_transcript_by_hash
+		indata = cat(byte(client_hello_transcript_by_network), byte(server_hello_transcript_by_hash))
+		// server_hello_transcript_by_hash has only been retrieved from the hash and needs to be matched to the network part
+		// the output is used in s hs traffic
 	in
-	[ CLIENT_HELLO_RECORD_BY_NETWORK(tls_record) ] --[ ]-> [ SERVER_HELLO_TRANSCRIPT_BY_HASH(rest), Helper_nexthash_1() ]
+	[ CLIENT_HELLO_RECORD_BY_NETWORK(tls_record_by_network) ] --[ ]-> [ SERVER_HELLO_TRANSCRIPT_BY_HASH(server_hello_transcript_by_hash), Helper_nexthash_1(), S_HS_TRAFFIC_DATA_FOR_KEY_SCHEDULE(outdata) ]
+
+// this hash invocation is similar to the first invocation. one hash context is being continued for the transcript, the other sloely provides data for key derivation
+rule copyHashForKeyDerivation [trigger=[<hash(mdName, indata), <outdata>>]]:
+	let 
+		// get the content from the record and verify that the initial hash's input is equal to first received ClientHello
+
+		indata = slice(tls_record, '5', '0')
+		// the output is used in s hs traffic
+	in
+	[ CLIENT_HELLO_RECORD_BY_NETWORK(tls_record) ] --[ ]-> [ INITIAL_CLIENT_HELLO_HASH(outdata), C_HS_TRAFFIC_DATA_FOR_KEY_SCHEDULE(outdata), Helper_HASH_HRR_1() ]
 
 
+
+
+
+// SECTION HELLO RETRY REQUEST ANSWER
 // This rule is the foundation of the transcript hash if HRR is used
 // it is only applied 
 //   - when we receive a network transmitted ClientHello 
@@ -57,16 +75,16 @@ rule secondHash_init_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
 		// we assemble the first part of the transcript
 		// the pre_server_hello_transcript contains 
 		//   the first ClientHello, the HelloRetryRequest (sent by the server) and the second ClientHello
-		pre_server_hello_transcript = cat(
+		pre_server_hello_transcript_by_network = cat(
 							byte('0xfe'),  // message hash constant
 							byte('0x0000'), // constant separator
 							byte('0x30'),  // length of message hash (may differ with other algs?) (length of CH hash or the whole next)
 							byte(client_hello_1_hash), // even though is comes from the hash function, we verified that the hash function's input was transmitted
 							byte(hrr_raw_transmitted),
 							byte(client_hello_2_transmitted))
-		// we match the assembled pre_server_hello_transcript against the hashed indata and assume the rest to be a server hello transcript
+		// we match the assembled pre_server_hello_transcript_by_network against the hashed indata and assume the rest to be a server hello transcript
 		// later, we match this sh_transcript against the actual network traffic
-		indata = cat(byte(pre_server_hello_transcript), byte(sh_transcript))
+		indata = cat(byte(pre_server_hello_transcript_by_network), byte(sh_transcript_by_hash))
 	in
 	[ 
 		Helper_HASH_HRR_1(),
@@ -77,10 +95,10 @@ rule secondHash_init_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
 		--[ ]-> 
 	[ 
 		Helper_nexthash_2(),
-		!CHH_HRR_CH_TRANSCRIPT(pre_server_hello_transcript),
-		!SH_TRANSCRIPT(sh_transcript),
+		!CHH_HRR_CH_TRANSCRIPT(pre_server_hello_transcript_by_network),
+		SERVER_HELLO_TRANSCRIPT_BY_HASH(sh_transcript_by_hash),
 		// initialize the data used by the c hs secret key schedule
-		C_HS_TRAFFIC_DATA_FOR_KEY_SCHEDULE(outdata)
+		S_HS_TRAFFIC_DATA_FOR_KEY_SCHEDULE(outdata)
 	]
 
 
@@ -99,12 +117,13 @@ in
 	[ 
 		Helper_nexthash_2(),
 		!CHH_HRR_CH_TRANSCRIPT(pre_server_hello_transcript),
-		!SH_TRANSCRIPT(sh_transcript)
+		SERVER_HELLO_TRANSCRIPT_BY_HASH(sh_transcript)
 	] --[]-> 
 	[ 
 		Helper_nexthash_3(),
 		CHH_HRR_CH_SH_TRANSCRIPT_FOR_HASH(indata), 
-		CHH_HRR_CH_SH_TRANSCRIPT_FOR_SERVER_HELLO(indata)
+		CHH_HRR_CH_SH_TRANSCRIPT_FOR_SERVER_HELLO(indata),
+		C_HS_TRAFFIC_DATA_FOR_KEY_SCHEDULE(outdata)
 	]
 
 rule fourthHash_for_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
@@ -508,7 +527,7 @@ rule EVP_KDF_derive_handshake_secret_TLS_13[no-decomp, trigger=[ <EVP_KDF_derive
 
 rule EVP_KDF_derive_s_hs_traffic_TLS_13[no-decomp, trigger=[
 	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 's hs traffic', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
-	[ HANDSHAKE_SECRET_COPY_1(ossl_param_key) ] --[ ]-> [ KDF_s_hs_traffic(outkey), KDF_s_hs_traffic(outkey), KDF_s_hs_traffic(outkey) ]
+	[ HANDSHAKE_SECRET_COPY_1(ossl_param_key), S_HS_TRAFFIC_DATA_FOR_KEY_SCHEDULE(ossl_param_data) ] --[ ]-> [ KDF_s_hs_traffic(outkey), KDF_s_hs_traffic(outkey), KDF_s_hs_traffic(outkey) ]
 
 rule EVP_KDF_derive_c_hs_traffic_TLS_13[no-decomp, trigger=[
 	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'c hs traffic', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:

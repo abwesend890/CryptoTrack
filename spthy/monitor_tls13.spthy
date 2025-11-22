@@ -206,12 +206,12 @@ rule ReceiveClientHello [trigger=[<receive(), <data>>]]:
 		
 		extensions_list = getFromPairByIndex(getFromPairByIndex(client_hello_content, '5'), '1')
 		
-		// // the key share here seems to not be used, probably as the sent after the HelloRetryRequest is used
-		// client_key_share_container = getFromPairByIndex(getFromPairByIndex(extensions_list, '11'), '1')
-		// client_key_share_entry_list = getFromPairByIndex(getFromPairByIndex(client_key_share_container, '0'), '1')
-		// client_key_share_entry = getFromPairByIndex(client_key_share_entry_list, '0')
-		// client_key_exchange_container = getFromPairByIndex(client_key_share_entry, '1')
-		// client_key_exchange_value = getFromPairByIndex(client_key_exchange_container, '1')
+		// this key share is only used if there is no follow up HelloRetryRequest
+		client_key_share_container = getFromPairByIndex(getFromPairByIndex(extensions_list, '11'), '1')
+		client_key_share_entry_list = getFromPairByIndex(getFromPairByIndex(client_key_share_container, '0'), '1')
+		client_key_share_entry = getFromPairByIndex(client_key_share_entry_list, '0')
+		client_key_exchange_container = getFromPairByIndex(client_key_share_entry, '1')
+		client_key_exchange_value = getFromPairByIndex(client_key_exchange_container, '1')
 		
 		// client_key_share_ext_name = getFromPairByIndex(getFromPairByIndex(client_key_share_container, '0'), '1') 
 		// client_key_share_ext_value = getFromPairByIndex(getFromPairByIndex(client_key_share_container, '1'), '1') 
@@ -225,7 +225,8 @@ rule ReceiveClientHello [trigger=[<receive(), <data>>]]:
 		]-> 
 	[ 	DEBUG_RECEIVED(first_message_container), 
 			DEBUG_CLIENT_HELLO(client_hello_content), 
-			CAN_SEND_SERVER_HELLO_RETRY_REQUEST(),
+			CLIENT_KEY_EXCHANGE(client_key_exchange_value),
+			CAN_SEND_SERVER_HELLO_OR_HELLO_RETRY_REQUEST(),
 			!RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions_list), 
 			RECEIVED_RECORD__TO_BE_HASHED_FOR_TRANSCRIPT(data)
   ]	
@@ -253,7 +254,7 @@ rule SendHelloRetryRequestAndChangeCipherSpec [trigger=[<send(), <data>>]]:
 		// hrr_raw_transmitted = cat(byte(hrr_message_header), byte(hrr_legacy_version), byte(hrr_random), byte(hrr_legacy_session_id_echo), byte(hrr_cipher_suites), byte(hrr_legacy_compression_methods), byte(hrr_extensions))
 	in
 	[ 
-		CAN_SEND_SERVER_HELLO_RETRY_REQUEST(), 
+		CAN_SEND_SERVER_HELLO_OR_HELLO_RETRY_REQUEST(), 
 		RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions) 
 	] 
 	--[ Eq(hrr_name, 'hello_retry_request')]-> 
@@ -284,7 +285,6 @@ rule ReceiveChangeCipherSpecAndClientHello [trigger=[<receive(), <data>>]]:
 
 		extensions_list = getFromPairByIndex(getFromPairByIndex(client_hello_content, '5'), '1')
 		
-		// the key share here seems to not be used, probably as the sent after the HelloRetryRequest is used
 		client_key_share_container = getFromPairByIndex(getFromPairByIndex(extensions_list, '11'), '1')
 		client_key_share_entry_list = getFromPairByIndex(getFromPairByIndex(client_key_share_container, '0'), '1')
 		client_key_share_entry = getFromPairByIndex(client_key_share_entry_list, '0')
@@ -294,7 +294,7 @@ rule ReceiveChangeCipherSpecAndClientHello [trigger=[<receive(), <data>>]]:
 	in		
 	[ CAN_RECEIVE_CLIENT_HELLO() ] 
 	--[ Eq(client_hello_name, 'client_hello') ]-> 
-	[		CAN_SEND_SERVER_HELLO(),
+	[		CAN_SEND_SERVER_HELLO_OR_HELLO_RETRY_REQUEST(),
 			CLIENT_HELLO_2_TRANSMITTED(client_hello_transcript),
 			RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions_list),
 			CLIENT_KEY_EXCHANGE(client_key_exchange_value) ]	
@@ -342,7 +342,7 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		signature_used_in_network_transmission_with_content_type = slice(certificate_verify_encryption_input_matched_by_encrypted_network_message, '8', '0')
 	in
 	[
-		CAN_SEND_SERVER_HELLO(), 
+		CAN_SEND_SERVER_HELLO_OR_HELLO_RETRY_REQUEST(), 
 		CHH_HRR_CH_SH_TRANSCRIPT_FOR_SERVER_HELLO(chh_hrr_ch_sh_hashed_transcript),
 		RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions),
 		!CHH_HRR_CH_TRANSCRIPT(pre_server_hello_transcript),

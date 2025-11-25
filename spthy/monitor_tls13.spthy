@@ -43,21 +43,22 @@ rule hashInitialClientMessageServerHello [trigger=[<hash(mdName, indata), <outda
 	--[ ]-> 
 	[ CLIENT_HELLO_TRANSCRIPT_BY_NETWORK(client_hello_transcript_by_network),
 		SERVER_HELLO_TRANSCRIPT_BY_HASH(server_hello_transcript_by_hash), 
+		FULL_SERVER_HELLO_TRANSCRIPT_BY_HASH(indata),
 		S_HS_TRAFFIC_DATA_FOR_KEY_SCHEDULE(outdata) ]
 
 
-// this hash invocation is similar to the first invocation. one hash context is being continued for the transcript, the other sloely provides data for key derivation
-rule copyHashForKeyDerivation [trigger=[<hash(mdName, indata), <outdata>>]]:
-	let 
-		client_hello_transcript_by_network = slice(tls_record_by_network, '5', '0')
-		indata = cat(byte(client_hello_transcript_by_network), byte(server_hello_transcript_by_hash))
-	in
-	[ CLIENT_HELLO_RECORD_BY_NETWORK_2(tls_record_by_network),
-		!CLIENT_HELLO_TRANSCRIPT_BY_NETWORK(client_hello_transcript_by_network),
-		!SERVER_HELLO_TRANSCRIPT_BY_HASH(server_hello_transcript_by_hash)
-	] 
-	--[ ]-> 
-	[ INITIAL_CLIENT_HELLO_HASH(outdata), C_HS_TRAFFIC_DATA_FOR_KEY_SCHEDULE(outdata), Helper_HASH_HRR_1() ]
+// // this hash invocation is similar to the first invocation. one hash context is being continued for the transcript, the other sloely provides data for key derivation
+// rule copyHashForKeyDerivation [trigger=[<hash(mdName, indata), <outdata>>]]:
+// 	let 
+// 		client_hello_transcript_by_network = slice(tls_record_by_network, '5', '0')
+// 		indata = cat(byte(client_hello_transcript_by_network), byte(server_hello_transcript_by_hash))
+// 	in
+// 	[ CLIENT_HELLO_RECORD_BY_NETWORK_2(tls_record_by_network),
+// 		!CLIENT_HELLO_TRANSCRIPT_BY_NETWORK(client_hello_transcript_by_network),
+// 		!SERVER_HELLO_TRANSCRIPT_BY_HASH(server_hello_transcript_by_hash)
+// 	] 
+// 	--[ ]-> 
+// 	[ INITIAL_CLIENT_HELLO_HASH(outdata), C_HS_TRAFFIC_DATA_FOR_KEY_SCHEDULE(outdata), Helper_HASH_HRR_1() ]
 
 
 
@@ -73,10 +74,10 @@ rule hashInitialClientMessageHelloRetryRequest [trigger=[<hash(mdName, indata), 
 		// get the content from the record and verify that the initial hash's input is equal to first received ClientHello
 		indata = slice(tls_record, '5', '0')
 	in
-	[ CLIENT_HELLO_RECORD_BY_NETWORK(tls_record) ] --[ ]-> [ INITIAL_CLIENT_HELLO_HASH(outdata), Helper_HASH_HRR_1() ]
+	[ CLIENT_HELLO_RECORD_BY_NETWORK_1(tls_record) ] --[ ]-> [ INITIAL_CLIENT_HELLO_HASH(outdata), Helper_HASH_HRR_1() ]
 
 
-rule secondHash_init_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
+rule hash_HRR_CR_TRANSCRIPT_2 [trigger=[<hash(mdName, indata), <outdata>>]]:
 	// we cannot just slice as in fristHash as we have two messages parsed here (extra change cipher spec), 
 	// possible if we also slice away the CSS, but we just rely on the parser
 	let 
@@ -102,9 +103,9 @@ rule secondHash_init_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
 	] 
 		--[ ]-> 
 	[ 
-		Helper_nexthash_2(),
-		!CHH_HRR_CH_TRANSCRIPT(pre_server_hello_transcript_by_network),
+		CLIENT_HELLO_TRANSCRIPT_BY_NETWORK(pre_server_hello_transcript_by_network),
 		SERVER_HELLO_TRANSCRIPT_BY_HASH(sh_transcript_by_hash),
+		FULL_SERVER_HELLO_TRANSCRIPT_BY_HASH(indata),
 		// initialize the data used by the c hs secret key schedule
 		S_HS_TRAFFIC_DATA_FOR_KEY_SCHEDULE(outdata)
 	]
@@ -120,17 +121,16 @@ rule secondHash_init_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
 rule thirdHash_for_key_derivation [trigger=[<hash(mdName, indata), <outdata>>]]:
 let
 	// this asserts the hash input is equal to the previous hashes input
-	indata = cat(byte(pre_server_hello_transcript), byte(sh_transcript))
+	indata = cat(byte(client_hello_transcript), byte(server_hello_transcript))
 in
 	[ 
-		Helper_nexthash_2(),
-		!CHH_HRR_CH_TRANSCRIPT(pre_server_hello_transcript),
-		SERVER_HELLO_TRANSCRIPT_BY_HASH(sh_transcript)
+		CLIENT_HELLO_TRANSCRIPT_BY_NETWORK(client_hello_transcript),
+		SERVER_HELLO_TRANSCRIPT_BY_HASH(server_hello_transcript)
 	] --[]-> 
 	[ 
-		Helper_nexthash_3(),
-		CHH_HRR_CH_SH_TRANSCRIPT_FOR_HASH(indata), 
-		CHH_HRR_CH_SH_TRANSCRIPT_FOR_SERVER_HELLO(indata),
+		CLIENT_HELLO_TRANSCRIPT_BY_NETWORK(client_hello_transcript),
+		SERVER_HELLO_TRANSCRIPT_BY_HASH(server_hello_transcript),
+		FULL_SERVER_HELLO_TRANSCRIPT_FOR_HASH(indata), 
 		C_HS_TRAFFIC_DATA_FOR_KEY_SCHEDULE(outdata)
 	]
 
@@ -139,8 +139,7 @@ rule fourthHash_for_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
 		indata = cat(byte(till_sh_transcript), byte(in_ee_c_data))
 	in
 	[ 
-		Helper_nexthash_3(),
-		CHH_HRR_CH_SH_TRANSCRIPT_FOR_HASH(till_sh_transcript)
+		FULL_SERVER_HELLO_TRANSCRIPT_FOR_HASH(till_sh_transcript)
 	] 
 	--[	]-> 
 	[ 
@@ -348,7 +347,7 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		// server hello general
 		message_container = parse_TLSHelloRetryRequest(data)
 		sh_container = getFromPairByIndex(getFromPairByIndex(message_container, '1'), '0')
-		sh_raw_transmitted = getFromPairByIndex(getFromPairByIndex(sh_container, '1'), '1')
+		server_hello_by_network = getFromPairByIndex(getFromPairByIndex(sh_container, '1'), '1')
 		sh_object = getFromPairByIndex(sh_container, '0')
 		sh_content = getFromPairByIndex(sh_object, '1')
 		sh_name = getFromPairByIndex(sh_object, '0')
@@ -376,16 +375,15 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		enc_finished = getFromPairByIndex(getFromPairByIndex(application_data_f_container, '1'), '1')
 
 		// pepare verify that the tranmitted parsed server hello part is correctly used in the transcript hash
-		chh_hrr_ch_network_sh_transcript = cat(byte(pre_server_hello_transcript), byte(sh_raw_transmitted))
 
 		// 1 byte HandshakeType CertificateVerify, 3 bytes payload length, 4 bytes signature alg infos
 		signature_used_in_network_transmission_with_content_type = slice(certificate_verify_encryption_input_matched_by_encrypted_network_message, '8', '0')
 	in
 	[
 		CAN_SEND_SERVER_HELLO_OR_HELLO_RETRY_REQUEST(), 
-		CHH_HRR_CH_SH_TRANSCRIPT_FOR_SERVER_HELLO(chh_hrr_ch_sh_hashed_transcript),
 		RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions),
-		!CHH_HRR_CH_TRANSCRIPT(pre_server_hello_transcript),
+		FULL_SERVER_HELLO_TRANSCRIPT_BY_HASH(full_server_hello_transcript_by_network_and_hash),
+		CLIENT_HELLO_TRANSCRIPT_BY_NETWORK(client_hello_transcript_by_network),
 		// encrypted extension stuff
 		AEAD_TAGGED(encryption_input, computed_encrypted_extensions_with_tag),
 		// certificate verify stuff
@@ -397,7 +395,7 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		// verify that we indeed parsed a server hello
 		Eq(sh_name, 'server_hello'), 
 		// verify that the tranmitted parsed server hello part is correctly used in the transcript hash
-		Eq(chh_hrr_ch_sh_hashed_transcript, chh_hrr_ch_network_sh_transcript),
+		Eq(cat(byte(client_hello_transcript_by_network), byte(server_hello_by_network)), full_server_hello_transcript_by_network_and_hash),
 		// verify that the computed output and tag of encryption functions matches the encrypted message sent via the network
 		Eq(computed_encrypted_extensions_with_tag, network_transmitted_encrypted_extensions_with_tag),
 		// WIP
@@ -423,7 +421,7 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		DEBUG_COMPUTED_SIGNATURE(computed_signature),
 		DEBUG_SIGNATURE_USED_IN_NETWORK_TRANSMISSION(signature_used_in_network_transmission_with_content_type),
 		DEBUG_SERVER_HELLO(sh_object),
-		DEBUG_SH_RAW_TRANSMITTED(sh_raw_transmitted),
+		DEBUG_SH_RAW_TRANSMITTED(server_hello_by_network),
 
 		DEBUG_PARSED_ENCRYPTED_APP_DATA_EE(network_transmitted_encrypted_extensions_with_tag),
 		DEBUG_PARSED_ENCRYPTED_APP_DATA_C(enc_certificate),

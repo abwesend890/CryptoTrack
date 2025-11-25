@@ -82,7 +82,6 @@ rule hash_server_hello_after_hello_retry_request [trigger=[<hash(mdName, indata)
 		CLIENT_HELLO_TRANSCRIPT_BY_NETWORK(pre_server_hello_transcript_by_network),
 		SERVER_HELLO_TRANSCRIPT_BY_HASH(sh_transcript_by_hash),
 		FULL_SERVER_HELLO_TRANSCRIPT_BY_HASH(indata),
-		// initialize the data used by the c hs secret key schedule
 		S_HS_TRAFFIC_DATA_FOR_KEY_SCHEDULE(outdata)
 	]
 
@@ -94,7 +93,7 @@ rule hash_server_hello_after_hello_retry_request [trigger=[<hash(mdName, indata)
 // 		but what if another implementation copies the hash in another way, i.e. not through a DigestFinal call
 // 		In such a case this ruleset fails as it requires these events
 // 		Making this generic may be possible but is likely to introduce non-determinism in rule application which I currently try to avoid
-rule thirdHash_for_key_derivation [trigger=[<hash(mdName, indata), <outdata>>]]:
+rule copy_full_server_hello_transcript_hash [trigger=[<hash(mdName, indata), <outdata>>]]:
 let
 	// this asserts the hash input is equal to the previous hashes input
 	indata = cat(byte(client_hello_transcript), byte(server_hello_transcript))
@@ -110,62 +109,55 @@ in
 		C_HS_TRAFFIC_DATA_FOR_KEY_SCHEDULE(outdata)
 	]
 
-rule fourthHash_for_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
+rule hash_full_certificate_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
 	let 
-		indata = cat(byte(till_sh_transcript), byte(in_ee_c_data))
+		indata = cat(byte(full_server_hello_transcript), byte(encrypted_extensions_and_certificate_transcript))
 	in
 	[ 
-		FULL_SERVER_HELLO_TRANSCRIPT_FOR_HASH(till_sh_transcript)
+		FULL_SERVER_HELLO_TRANSCRIPT_FOR_HASH(full_server_hello_transcript)
 	] 
 	--[	]-> 
 	[ 
-		Helper_nexthash_4(),
-		// we use this to validate the the digest is equal to the last part of the signed data
+		// we use this to validate the the digest is equal to the digest-part within signed data
 		// the result is used as digest for the CertificateVerify message
 		  // CertificateVerify:  A signature over the value Transcript-Hash(Handshake Context, Certificate).
 		DIGEST_FOR_SIGNATURE(indata, outdata),
-		// stored follow up information
-		CHH_HRR_CH_SH_EE_C_TRANSCRIPT(indata),
-		!DEBUG_ENCRYPTED_EXTENSIONS_CERTIFICATE_TRANSCRIPT(in_ee_c_data)
+		FULL_CERTIFICATE_TRANSCRIPT(indata),
+		DEBUG_ENCRYPTED_EXTENSIONS_CERTIFICATE_TRANSCRIPT(encrypted_extensions_and_certificate_transcript)
 	]
 
 
-rule fifthHash [trigger=[<hash(mdName, indata), <outdata>>]]:
+rule hash_full_certificate_verify_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
 	let 
-		indata = cat(byte(till_ee_transcript), byte(certificate_verify_transcript))
+		indata = cat(byte(full_certificate_transcript), byte(certificate_verify_transcript))
 	in
 	[ 
-		Helper_nexthash_4(),
-		CHH_HRR_CH_SH_EE_C_TRANSCRIPT(till_ee_transcript)
+		FULL_CERTIFICATE_TRANSCRIPT(full_certificate_transcript)
 	] 
 	--[	]-> 
 	[ 
-		Helper_nexthash_5(),
-		// 
 		DEBUG_CERTIFICATE_VERIFY_TRANSCRIPT_BY_HASH(certificate_verify_transcript),
 		// the result of the hash function is used as input data for the HMAC operation
 		DIGEST_FOR_HMAC(indata, outdata),
-		!CHH_HRR_CH_SH_EE_C_CV_TRANSCRIPT(indata)
+		!FULL_CERTIFICATE_VERIFY_TRANSCRIPT(indata)
 	]
 
 
 rule sixthHash [trigger=[<hash(mdName, indata), <outdata>>]]:
 	let 
-		indata = cat(byte(till_cv_transcript), byte(finished_transcript))
+		indata = cat(byte(full_certificate_verify_transcript), byte(finished_transcript))
 	in
 	[ 
-		Helper_nexthash_5(),
-		CHH_HRR_CH_SH_EE_C_CV_TRANSCRIPT(till_cv_transcript)
+		FULL_CERTIFICATE_VERIFY_TRANSCRIPT(full_certificate_verify_transcript)
 	] 
 	--[	]-> 
 	[ 
 		Helper_nexthash_6(),
-		// 
-		DEBUG_CERTIFICATE_FINISHED_TRANSCRIPT_BY_HASH(finished_transcript),
 		// the result of the hash function is used as input data for the HMAC operation
 		DIGEST_FOR_HMAC(indata, outdata),
 		!CHH_HRR_CH_SH_EE_C_CV_F_TRANSCRIPT(indata),
-		SERVER_FINISHED_HASH(outdata)
+		SERVER_FINISHED_HASH(outdata),
+		DEBUG_CERTIFICATE_FINISHED_TRANSCRIPT_BY_HASH(finished_transcript)
 	]	
 
 

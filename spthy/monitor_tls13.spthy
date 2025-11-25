@@ -39,17 +39,25 @@ rule hashInitialClientMessageServerHello [trigger=[<hash(mdName, indata), <outda
 		// server_hello_transcript_by_hash has only been retrieved from the hash and needs to be matched to the network part
 		// the output is used in s hs traffic
 	in
-	[ CLIENT_HELLO_RECORD_BY_NETWORK(tls_record_by_network) ] --[ ]-> [ SERVER_HELLO_TRANSCRIPT_BY_HASH(server_hello_transcript_by_hash), Helper_nexthash_1(), S_HS_TRAFFIC_DATA_FOR_KEY_SCHEDULE(outdata) ]
+	[ CLIENT_HELLO_RECORD_BY_NETWORK_1(tls_record_by_network) ] 
+	--[ ]-> 
+	[ CLIENT_HELLO_TRANSCRIPT_BY_NETWORK(client_hello_transcript_by_network),
+		SERVER_HELLO_TRANSCRIPT_BY_HASH(server_hello_transcript_by_hash), 
+		S_HS_TRAFFIC_DATA_FOR_KEY_SCHEDULE(outdata) ]
+
 
 // this hash invocation is similar to the first invocation. one hash context is being continued for the transcript, the other sloely provides data for key derivation
 rule copyHashForKeyDerivation [trigger=[<hash(mdName, indata), <outdata>>]]:
 	let 
-		// get the content from the record and verify that the initial hash's input is equal to first received ClientHello
-
-		indata = slice(tls_record, '5', '0')
-		// the output is used in s hs traffic
+		client_hello_transcript_by_network = slice(tls_record_by_network, '5', '0')
+		indata = cat(byte(client_hello_transcript_by_network), byte(server_hello_transcript_by_hash))
 	in
-	[ CLIENT_HELLO_RECORD_BY_NETWORK(tls_record) ] --[ ]-> [ INITIAL_CLIENT_HELLO_HASH(outdata), C_HS_TRAFFIC_DATA_FOR_KEY_SCHEDULE(outdata), Helper_HASH_HRR_1() ]
+	[ CLIENT_HELLO_RECORD_BY_NETWORK_2(tls_record_by_network),
+		!CLIENT_HELLO_TRANSCRIPT_BY_NETWORK(client_hello_transcript_by_network),
+		!SERVER_HELLO_TRANSCRIPT_BY_HASH(server_hello_transcript_by_hash)
+	] 
+	--[ ]-> 
+	[ INITIAL_CLIENT_HELLO_HASH(outdata), C_HS_TRAFFIC_DATA_FOR_KEY_SCHEDULE(outdata), Helper_HASH_HRR_1() ]
 
 
 
@@ -259,7 +267,8 @@ rule ReceiveClientHello [trigger=[<receive(), <data>>]]:
 			CLIENT_KEY_EXCHANGE(client_key_exchange_value),
 			CAN_SEND_SERVER_HELLO_OR_HELLO_RETRY_REQUEST(),
 			!RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions_list), 
-			CLIENT_HELLO_RECORD_BY_NETWORK(data)
+			CLIENT_HELLO_RECORD_BY_NETWORK_1(data),
+			CLIENT_HELLO_RECORD_BY_NETWORK_2(data)
   ]	
 
 

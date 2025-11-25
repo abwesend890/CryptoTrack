@@ -152,14 +152,29 @@ rule hash_full_finished_transcript [trigger=[<hash(mdName, indata), <outdata>>]]
 	] 
 	--[	]-> 
 	[ 
-		Helper_nexthash_6(),
 		// the result of the hash function is used as input data for the HMAC operation
 		DIGEST_FOR_HMAC(indata, outdata),
-		SERVER_FINISHED_HASH(outdata),
-		DEBUG_FULL_FINISHED_TRANSCRIPT(indata),
-		DEBUG_CERTIFICATE_FINISHED_TRANSCRIPT_BY_HASH(finished_transcript)
+		FULL_SERVER_FINISHED_TRANSCRIPT_HASH(outdata), FULL_SERVER_FINISHED_TRANSCRIPT_HASH(outdata),
+		FULL_FINISHED_TRANSCRIPT(indata),
+		FULL_CERTIFICATE_VERIFY_TRANSCRIPT(full_certificate_verify_transcript),
+		FINISHED_TRANSCRIPT_BY_HASH(finished_transcript)
 	]	
 
+rule copy_full_finished_transcript_hash [trigger=[<hash(mdName, indata), <outdata>>]]:
+	let 
+		indata = cat(byte(full_certificate_verify_transcript), byte(finished_transcript))
+	in
+	[ 
+		FULL_SERVER_FINISHED_TRANSCRIPT_HASH(outdata),
+		FULL_CERTIFICATE_VERIFY_TRANSCRIPT(full_certificate_verify_transcript),
+		FINISHED_TRANSCRIPT_BY_HASH(finished_transcript),
+		FULL_FINISHED_TRANSCRIPT(full_finished_transcript)
+	 ] 
+	--[ Eq(full_finished_transcript, indata) ]-> 
+	// we copy only once -> 2 objects; but need the hashes 3 times? 
+	// I guess this is fine, as we copy to 'keep' the hash, 
+	// s.t. one context can continue building the transcript hash but the other can still be used to get the output
+	[ FULL_SERVER_FINISHED_TRANSCRIPT_HASH(outdata) ]
 
 
 // ----------------------------
@@ -545,7 +560,7 @@ rule EVP_KDF_derive_master_secret_TLS_13[no-decomp, trigger=[<EVP_KDF_derive_TLS
 
 rule EVP_KDF_derive_s_ap_traffic_TLS_13[no-decomp, trigger=[
 	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 's ap traffic', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
-	[ !MasterSecret(ossl_param_key), !SERVER_FINISHED_HASH(ossl_param_data) ] --[ ]-> [ !KDF_s_ap_traffic(outkey)]	
+	[ !MasterSecret(ossl_param_key), FULL_SERVER_FINISHED_TRANSCRIPT_HASH(ossl_param_data) ] --[ ]-> [ !KDF_s_ap_traffic(outkey)]	
 
 rule EVP_KDF_derive_key_TLS_13[no-decomp, trigger=[
 	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'key', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
@@ -558,7 +573,7 @@ rule EVP_KDF_derive_iv_TLS_13[no-decomp, trigger=[
 
 rule EVP_KDF_derive_c_ap_traffic_TLS_13[no-decomp, trigger=[
 	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'c ap traffic', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
-	[ !MasterSecret(ossl_param_key), !SERVER_FINISHED_HASH(ossl_param_data) ] --[ ]-> [ !KDF_c_ap_traffic(outkey)]	
+	[ !MasterSecret(ossl_param_key), FULL_SERVER_FINISHED_TRANSCRIPT_HASH(ossl_param_data) ] --[ ]-> [ !KDF_c_ap_traffic(outkey)]	
 
 rule EVP_KDF_derive_key_TLS_13[no-decomp, trigger=[
 	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'key', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
@@ -571,7 +586,7 @@ rule EVP_KDF_derive_iv_TLS_13[no-decomp, trigger=[
 
 rule EVP_KDF_derive_exporter_master_TLS_13[no-decomp, trigger=[
 	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'exp master', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:
-	[  !MasterSecret(ossl_param_key), !SERVER_FINISHED_HASH(ossl_param_data) ] --[ ]-> [  !ExporterMasterSecret(outkey)]
+	[  !MasterSecret(ossl_param_key), FULL_SERVER_FINISHED_TRANSCRIPT_HASH(ossl_param_data) ] --[ ]-> [  !ExporterMasterSecret(outkey)]
 
 rule EVP_KDF_derive_resumption_master_TLS_13[no-decomp, trigger=[
 	<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'res master', 2, '0x746c73313320', ossl_param_salt), <outkey>>]]:

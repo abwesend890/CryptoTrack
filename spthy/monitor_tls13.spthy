@@ -49,9 +49,9 @@ rule hash_initial_client_hello_and_server_hello [trigger=[<hash(mdName, indata),
 rule hash_initial_client_hello_and_hello_retry_request [trigger=[<hash(mdName, indata), <outdata>>]]:
 	let 
 		// get the content from the record and verify that the initial hash's input is equal to first received ClientHello
-		indata = slice(tls_record, '5', '0')
+		indata = slice(tls_record_by_network, '5', '0')
 	in
-	[ CLIENT_HELLO_RECORD_BY_NETWORK_1(tls_record) ] --[ ]-> [ INITIAL_CLIENT_HELLO_HASH(outdata) ]
+	[ CLIENT_HELLO_RECORD_BY_NETWORK_1(tls_record_by_network) ] --[ ]-> [ INITIAL_CLIENT_HELLO_HASH(outdata) ]
 
 
 rule hash_server_hello_after_hello_retry_request [trigger=[<hash(mdName, indata), <outdata>>]]:
@@ -227,15 +227,15 @@ rule ReceiveClientHello [trigger=[<receive(), <data>>]]:
 		client_key_exchange_container = getFromPairByIndex(client_key_share_entry, '1')
 		client_key_exchange_value = getFromPairByIndex(client_key_exchange_container, '1')
 		
-		// client_key_share_ext_name = getFromPairByIndex(getFromPairByIndex(client_key_share_container, '0'), '1') 
+		client_key_share_entry_string = getFromPairByIndex(getFromPairByIndex(client_key_share_container, '0'), '0') 
 		// client_key_share_ext_value = getFromPairByIndex(getFromPairByIndex(client_key_share_container, '1'), '1') 
 	in		
 	[ CLIENT_HELLO_SETUP() ] 
 	--[ 
 		 // assert that the parser confirms we parsed a ClientHello
-		Eq(client_hello_name, 'client_hello')
+		Eq(client_hello_name, 'client_hello'),
 		 // assert that the extension we inspect is indeed the key share extension
-		// Eq(client_key_share_ext_name, 'key_share_(for_clienthello)')
+		Eq(client_key_share_entry_string, 'key_share_entry')
 		]-> 
 	[ 	DEBUG_RECEIVED(first_message_container), 
 			DEBUG_CLIENT_HELLO(client_hello_content), 
@@ -243,7 +243,9 @@ rule ReceiveClientHello [trigger=[<receive(), <data>>]]:
 			CAN_SEND_SERVER_HELLO_OR_HELLO_RETRY_REQUEST(),
 			!RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions_list), 
 			CLIENT_HELLO_RECORD_BY_NETWORK_1(data),
-			CLIENT_HELLO_RECORD_BY_NETWORK_2(data)
+			CLIENT_HELLO_RECORD_BY_NETWORK_2(data),
+			DEBUG_KEY_SHARE_NAME(client_key_share_entry_string)
+
   ]	
 
 

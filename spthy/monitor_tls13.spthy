@@ -143,7 +143,7 @@ rule hash_full_certificate_verify_transcript [trigger=[<hash(mdName, indata), <o
 	]
 
 
-rule sixthHash [trigger=[<hash(mdName, indata), <outdata>>]]:
+rule hash_full_finished_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
 	let 
 		indata = cat(byte(full_certificate_verify_transcript), byte(finished_transcript))
 	in
@@ -155,8 +155,8 @@ rule sixthHash [trigger=[<hash(mdName, indata), <outdata>>]]:
 		Helper_nexthash_6(),
 		// the result of the hash function is used as input data for the HMAC operation
 		DIGEST_FOR_HMAC(indata, outdata),
-		!CHH_HRR_CH_SH_EE_C_CV_F_TRANSCRIPT(indata),
 		SERVER_FINISHED_HASH(outdata),
+		DEBUG_FULL_FINISHED_TRANSCRIPT(indata),
 		DEBUG_CERTIFICATE_FINISHED_TRANSCRIPT_BY_HASH(finished_transcript)
 	]	
 
@@ -308,12 +308,6 @@ rule ReceiveChangeCipherSpecAndClientHello [trigger=[<receive(), <data>>]]:
 			RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions_list),
 			CLIENT_KEY_EXCHANGE(client_key_exchange_value) ]	
 
-
-// rule SendServerHelloDEBUG [trigger=[<send(), <data>>]]:
-// 	let 
-// 		message_container = parse_TLS(data)
-// 	in
-// 	[] --> [DEBUG_MESSAGE_CONTAINER(message_container)]
 
 rule SendServerHello [trigger=[<send(), <data>>]]:
 	let

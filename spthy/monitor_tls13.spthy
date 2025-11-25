@@ -345,7 +345,7 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 	let
 		// parse server hello 
 		// server hello general
-		message_container = parse_TLSHelloRetryRequest(data)
+		message_container = parse_TLS(data)
 		sh_container = getFromPairByIndex(getFromPairByIndex(message_container, '1'), '0')
 		server_hello_by_network = getFromPairByIndex(getFromPairByIndex(sh_container, '1'), '1')
 		sh_object = getFromPairByIndex(sh_container, '0')

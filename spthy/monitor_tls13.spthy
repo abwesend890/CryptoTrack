@@ -306,11 +306,11 @@ rule SendHelloRetryRequestAndChangeCipherSpec [trigger=[<send(), <data>>]]:
 
 rule ReceiveChangeCipherSpecAndClientHello [trigger=[<receive(), <data>>]]:
 	let
-		ccs_message = parse_TLS(data)
-		client_css_container = getFromPairByIndex(getFromPairByIndex(ccs_message, '1'), '0')
-		client_css_object = getFromPairByIndex(client_css_container, '0')
+		client_hello_message = parse_TLS(data)
+		// client_css_container = getFromPairByIndex(getFromPairByIndex(ccs_message, '1'), '0')
+		// client_css_object = getFromPairByIndex(client_css_container, '0')
 
-		client_hello_container = getFromPairByIndex(getFromPairByIndex(ccs_message, '1'), '1')
+		client_hello_container = getFromPairByIndex(getFromPairByIndex(client_hello_message, '1'), '0')
 		client_hello_transcript = getFromPairByIndex(getFromPairByIndex(client_hello_container, '1'), '1')
 		client_hello_object = getFromPairByIndex(client_hello_container, '0')
 		client_hello_name = getFromPairByIndex(client_hello_object, '0')

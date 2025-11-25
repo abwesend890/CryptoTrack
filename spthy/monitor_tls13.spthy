@@ -26,11 +26,9 @@ macros:
 // ------ HASH ----------------
 // ----------------------------
 
-// SECTION SERVER HELLO ANSWER
-// in the apache case, there is no HelloRetryRequest
-// Thus, the the transcript hash is build as follows: Transcript-Hash(M1, M2, ... Mn) = Hash(M1 || M2 || ... || Mn)
-// in the apache implementation, the initial hash consists of the ClientHello and the ServerHello
-rule hashInitialClientMessageServerHello [trigger=[<hash(mdName, indata), <outdata>>]]:
+// If the server directly responds with a ServerHello (and no HelloRetryRequest)
+// then the transcript hash is build as follows: Transcript-Hash(M1, M2, ... Mn) = Hash(M1 || M2 || ... || Mn)
+rule hash_initial_client_hello_and_server_hello [trigger=[<hash(mdName, indata), <outdata>>]]:
 	let 
 		// get the content from the record and verify that the initial hash's input is equal to first received ClientHello
 		client_hello_transcript_by_network = slice(tls_record_by_network, '5', '0')
@@ -47,37 +45,16 @@ rule hashInitialClientMessageServerHello [trigger=[<hash(mdName, indata), <outda
 		S_HS_TRAFFIC_DATA_FOR_KEY_SCHEDULE(outdata) ]
 
 
-// // this hash invocation is similar to the first invocation. one hash context is being continued for the transcript, the other sloely provides data for key derivation
-// rule copyHashForKeyDerivation [trigger=[<hash(mdName, indata), <outdata>>]]:
-// 	let 
-// 		client_hello_transcript_by_network = slice(tls_record_by_network, '5', '0')
-// 		indata = cat(byte(client_hello_transcript_by_network), byte(server_hello_transcript_by_hash))
-// 	in
-// 	[ CLIENT_HELLO_RECORD_BY_NETWORK_2(tls_record_by_network),
-// 		!CLIENT_HELLO_TRANSCRIPT_BY_NETWORK(client_hello_transcript_by_network),
-// 		!SERVER_HELLO_TRANSCRIPT_BY_HASH(server_hello_transcript_by_hash)
-// 	] 
-// 	--[ ]-> 
-// 	[ INITIAL_CLIENT_HELLO_HASH(outdata), C_HS_TRAFFIC_DATA_FOR_KEY_SCHEDULE(outdata), Helper_HASH_HRR_1() ]
 
-
-
-
-
-// SECTION HELLO RETRY REQUEST ANSWER
-// This rule is the foundation of the transcript hash if HRR is used
-// it is only applied 
-//   - when we receive a network transmitted ClientHello 
-//   - and the server is going to answer with a HelloRetryRequest
-rule hashInitialClientMessageHelloRetryRequest [trigger=[<hash(mdName, indata), <outdata>>]]:
+rule hash_initial_client_hello_and_hello_retry_request [trigger=[<hash(mdName, indata), <outdata>>]]:
 	let 
 		// get the content from the record and verify that the initial hash's input is equal to first received ClientHello
 		indata = slice(tls_record, '5', '0')
 	in
-	[ CLIENT_HELLO_RECORD_BY_NETWORK_1(tls_record) ] --[ ]-> [ INITIAL_CLIENT_HELLO_HASH(outdata), Helper_HASH_HRR_1() ]
+	[ CLIENT_HELLO_RECORD_BY_NETWORK_1(tls_record) ] --[ ]-> [ INITIAL_CLIENT_HELLO_HASH(outdata) ]
 
 
-rule hash_HRR_CR_TRANSCRIPT_2 [trigger=[<hash(mdName, indata), <outdata>>]]:
+rule hash_server_hello_after_hello_retry_request [trigger=[<hash(mdName, indata), <outdata>>]]:
 	// we cannot just slice as in fristHash as we have two messages parsed here (extra change cipher spec), 
 	// possible if we also slice away the CSS, but we just rely on the parser
 	let 
@@ -89,17 +66,16 @@ rule hash_HRR_CR_TRANSCRIPT_2 [trigger=[<hash(mdName, indata), <outdata>>]]:
 							byte('0x0000'), // constant separator
 							byte('0x30'),  // length of message hash (may differ with other algs?) (length of CH hash or the whole next)
 							byte(client_hello_1_hash), // even though is comes from the hash function, we verified that the hash function's input was transmitted
-							byte(hrr_raw_transmitted),
-							byte(client_hello_2_transmitted))
+							byte(hello_retry_request_by_network),
+							byte(client_hello_2_by_network))
 		// we match the assembled pre_server_hello_transcript_by_network against the hashed indata and assume the rest to be a server hello transcript
 		// later, we match this sh_transcript against the actual network traffic
 		indata = cat(byte(pre_server_hello_transcript_by_network), byte(sh_transcript_by_hash))
 	in
 	[ 
-		Helper_HASH_HRR_1(),
 		INITIAL_CLIENT_HELLO_HASH(client_hello_1_hash), 
-		HELLO_RETRY_REQUEST_TRANSMITTED(hrr_raw_transmitted),
-		CLIENT_HELLO_2_TRANSMITTED(client_hello_2_transmitted) 
+		HELLO_RETRY_REQUEST_BY_NETWORK(hello_retry_request_by_network),
+		CLIENT_HELLO_2_BY_NETWORK(client_hello_2_by_network) 
 	] 
 		--[ ]-> 
 	[ 
@@ -300,7 +276,7 @@ rule SendHelloRetryRequestAndChangeCipherSpec [trigger=[<send(), <data>>]]:
 	[ 
 		Send(data), ParsedSend(hrr_message), CAN_RECEIVE_CLIENT_HELLO(), 
 		DEBUG_SERVER_HELLO_RETRY_REQUEST(hrr_object),  
-		HELLO_RETRY_REQUEST_TRANSMITTED(hrr_raw_transmitted)
+		HELLO_RETRY_REQUEST_BY_NETWORK(hrr_raw_transmitted)
 	]
 
 
@@ -334,12 +310,16 @@ rule ReceiveChangeCipherSpecAndClientHello [trigger=[<receive(), <data>>]]:
 	[ CAN_RECEIVE_CLIENT_HELLO() ] 
 	--[ Eq(client_hello_name, 'client_hello') ]-> 
 	[		CAN_SEND_SERVER_HELLO_OR_HELLO_RETRY_REQUEST(),
-			CLIENT_HELLO_2_TRANSMITTED(client_hello_transcript),
+			CLIENT_HELLO_2_BY_NETWORK(client_hello_transcript),
 			RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions_list),
 			CLIENT_KEY_EXCHANGE(client_key_exchange_value) ]	
 
 
-
+// rule SendServerHelloDEBUG [trigger=[<send(), <data>>]]:
+// 	let 
+// 		message_container = parse_TLS(data)
+// 	in
+// 	[] --> [DEBUG_MESSAGE_CONTAINER(message_container)]
 
 rule SendServerHello [trigger=[<send(), <data>>]]:
 	let

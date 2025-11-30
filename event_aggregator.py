@@ -13,7 +13,6 @@ import utils.helpers as helpers
 import utils.logging_config  # noqa: F401
 import utils.process as process_utils
 from instrumentation.eva_strace import CancellationContext, attach_strace
-from utils.Frida17ScriptLoader import Frida17ScriptLoader
 from utils.trace_builder import TraceBuilder
 
 
@@ -62,7 +61,6 @@ def __get_instrumentation_file():
         logger.error("Make sure create the instrumentation file using webpack. Try using 'make' for a fast setup.")
         exit(1)
 
-    # script = Frida17ScriptLoader(path).get_combined_script()
     with open(path, "r") as file:
         script_code = file.read()
 

@@ -13,6 +13,7 @@ import utils.helpers as helpers
 import utils.logging_config  # noqa: F401
 import utils.process as process_utils
 from instrumentation.eva_strace import CancellationContext, attach_strace
+from utils.Frida17ScriptLoader import Frida17ScriptLoader
 from utils.trace_builder import TraceBuilder
 
 
@@ -54,13 +55,14 @@ def _on_message(message: dict | list, data) -> None:
     elif message["type"] == "error":
         logger.error(message["stack"])
 
-def __read_instrumentation_file():
+def __get_instrumentation_file():
     path = "instrumentation/js/bundled_instrumentation.js"
     if not os.path.exists(path):
         logger.error(f"File {os.getcwd()}/{path} not found.")
         logger.error("Make sure create the instrumentation file using webpack. Try using 'make' for a fast setup.")
         exit(1)
 
+    # script = Frida17ScriptLoader(path).get_combined_script()
     with open(path, "r") as file:
         script_code = file.read()
 
@@ -68,10 +70,15 @@ def __read_instrumentation_file():
 
 async def _attach_frida(processes):
     for device, process, session in processes:
-        script = session.create_script(__read_instrumentation_file())
+        script = session.create_script(__get_instrumentation_file())
         script.load()
         script.on("message", _on_message)
 
+        logger.info("Waiting for instrumentation to be loaded...")
+        await script.exports_async.script_loaded()
+        available_methods = script.list_exports_sync()
+
+        logger.info(f"Available RPC Methods: {available_methods}" )
         script.exports_sync.set_program_options(args.__dict__)
         number_hooked, module_name_hooked, functions = script.exports_sync.hook_ssl_functions()
 

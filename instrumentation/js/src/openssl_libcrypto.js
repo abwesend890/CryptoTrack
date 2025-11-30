@@ -1,26 +1,58 @@
-const utils = require("./utils");
-const logger = require("./logger");
-const libcrypto_constants = require("./libcrypto_constants");
-const libcrypto_functions = require("./libcrypto_functions");
+"use strict";
+let scriptLoaded = false;
+rpc.exports.scriptLoaded = async function () {
+  return await waitForCondition(() => scriptLoaded === true);
+};
 
+async function waitForCondition(conditionFn, checkInterval = 100) {
+  return new Promise((resolve) => {
+    const check = () => {
+      if (conditionFn()) {
+        logger.info("Script loaded!");
+        // Condition is met! Resolve the promise.
+        resolve();
+      } else {
+        setTimeout(check, checkInterval);
+      }
+    };
+    // Start checking
+    check();
+  });
+}
+
+let program_options = null;
+rpc.exports.setProgramOptions = function (args) {
+  program_options = args;
+};
+const SKIP_FUNCTIONS = [];
+const DO_ONLY_FUNCTION_STARTING_WITH = [];
+
+console.log("DEBUG1");
+
+// Helper variables to be filled during execution
+const function_store = {};
+let hooked_library = null;
+
+console.log("DEBUG1.0");
+const utils = require("./utils");
+console.log("DEBUG1.0.1");
+const logger = require("./logger");
+console.log("DEBUG1.0.2");
+const libcrypto_constants = require("./libcrypto_constants");
+console.log("DEBUG1.0.3");
+const libcrypto_functions = require("./libcrypto_functions");
+console.log("DEBUG1.1");
+
+// const java_bridge = require("/home/nico/.local/share/virtualenvs/libcrypto_instrumentation-wXYUQ4yV/lib/python3.13/site-packages/frida_tools/bridges/java.js");
+
+// logger.info(java_bridge);
 // This area hold configuration variables helping to restrict functions being hooked
 const functionNameSuffix = {
   onEnter: "_onEnter",
   onLeave: "_onLeave",
 };
 
-const SKIP_FUNCTIONS = [];
-const DO_ONLY_FUNCTION_STARTING_WITH = [];
-
-// Helper variables to be filled during execution
-const function_store = {};
-let program_options = null;
-let hooked_library = null;
-
-rpc.exports.setProgramOptions = (args) => {
-  program_options = args;
-};
-
+console.log("DEBUG1.2");
 function _getModuleFunctions(library_file, by_address = true) {
   const module = Process.getModuleByName(library_file);
   const exports = module.enumerateExports();
@@ -44,10 +76,13 @@ function _get_backtrace(context) {
   return result;
 }
 
+console.log("DEBUG1.3");
+
 function _is_internal_call(backtrace) {
   return backtrace[0].moduleName === hooked_library;
 }
 
+console.log("DEBUG2");
 function _skip_internal_call(backtrace) {
   if (program_options.log_internal_events === true) {
     return false;
@@ -155,6 +190,8 @@ function _shouldSkip(fn) {
   }
   return false;
 }
+
+console.log("DEBUG3");
 
 // const general helper functions to be used by the interceptors
 const intercept_helpers = {
@@ -1388,6 +1425,7 @@ const intercept_todo_but_no_test_case = {
     },
   },
 };
+console.log("DEBUG4");
 
 // intercept object, keys hold a dict with an onEnter and onLeave function;
 // these are automatically attempted to be hooked
@@ -2501,7 +2539,7 @@ const intercept = {
   },
 };
 
-rpc.exports.hookSslFunctions = () => {
+rpc.exports.hookSslFunctions = function () {
   const module = Process.getModuleByName(program_options.lib);
   hooked_library = program_options.lib;
   const exports = module.enumerateExports();
@@ -2531,3 +2569,5 @@ rpc.exports.hookSslFunctions = () => {
 
   return [hooked_functions.length, module.name, functions];
 };
+
+scriptLoaded = true;

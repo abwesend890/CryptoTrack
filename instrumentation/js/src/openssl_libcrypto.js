@@ -1,24 +1,48 @@
-const utils = require("./utils");
-const logger = require("./logger");
-const libcrypto_constants = require("./libcrypto_constants");
-const libcrypto_functions = require("./libcrypto_functions");
-
-// This area hold configuration variables helping to restrict functions being hooked
-const functionNameSuffix = {
-  onEnter: "_onEnter",
-  onLeave: "_onLeave",
+"use strict";
+let scriptLoaded = false;
+rpc.exports.scriptLoaded = async function () {
+  return await waitForCondition(() => scriptLoaded === true);
 };
 
+async function waitForCondition(conditionFn, checkInterval = 100) {
+  return new Promise((resolve) => {
+    const check = () => {
+      if (conditionFn()) {
+        logger.info("Script loaded!");
+        // Condition is met! Resolve the promise.
+        resolve();
+      } else {
+        setTimeout(check, checkInterval);
+      }
+    };
+    // Start checking
+    check();
+  });
+}
+
+let program_options = null;
+rpc.exports.setProgramOptions = function (args) {
+  program_options = args;
+};
 const SKIP_FUNCTIONS = [];
 const DO_ONLY_FUNCTION_STARTING_WITH = [];
 
 // Helper variables to be filled during execution
 const function_store = {};
-let program_options = null;
 let hooked_library = null;
 
-rpc.exports.setProgramOptions = (args) => {
-  program_options = args;
+const utils = require("./utils");
+const logger = require("./logger");
+const libcrypto_constants = require("./libcrypto_constants");
+const libcrypto_functions = require("./libcrypto_functions");
+
+// const java_bridge = require("/home/nico/.local/share/virtualenvs/libcrypto_instrumentation-wXYUQ4yV/lib/python3.13/site-packages/frida_tools/bridges/java.js");
+
+// logger.info(java_bridge);
+// This area hold configuration variables helping to restrict functions being hooked
+const functionNameSuffix = {
+  onEnter: "_onEnter",
+  onLeave: "_onLeave",
 };
 
 function _getModuleFunctions(library_file, by_address = true) {
@@ -101,7 +125,7 @@ function _get_encrypt_decrypt_human_readable_from_flag(flag, self) {
 
 function _get_encrypt_decrypt_human_readable_from_ctx(cipher_ctx_ptr) {
   const encrypt_flag_pointer = cipher_ctx_ptr.add(2 * Process.pointerSize);
-  const encrypt_flag = Memory.readInt(encrypt_flag_pointer);
+  const encrypt_flag = encrypt_flag_pointer.readInt();
   if (encrypt_flag !== 0 && encrypt_flag !== 1) {
     console.log(
       `[WARN] Unexpected encrypt_flag received from EVP_CIPHER_CTX: ${encrypt_flag}`,
@@ -160,7 +184,7 @@ function _shouldSkip(fn) {
 const intercept_helpers = {
   getCCharPointer: function (string) {
     const ptr = Memory.alloc(string.length + 1);
-    Memory.writeUtf8String(ptr, string);
+    ptr.writeUtf8String(string);
     return ptr;
   },
   readOSSL_param_struct: function (params) {
@@ -195,16 +219,16 @@ const intercept_helpers = {
       // Try to read and print value based on type
       else if (dataType === 1) {
         // OSSL_PARAM_INTEGER
-        value = Memory.readInt(dataPtr);
+        value = dataPtr.readInt();
       } else if (dataType === 2) {
         // OSSL_PARAM_UNSIGNED_INTEGER
-        value = Memory.readUInt(dataPtr);
+        value = dataPtr.readUInt();
       } else if (dataType === 3) {
         // OSSL_PARAM_REAL
-        value = Memory.readDouble(dataPtr);
+        value = dataPtr.readDouble();
       } else if (dataType === 4) {
         // OSSL_PARAM_UTF8_STRING
-        value = Memory.readUtf8String(dataPtr);
+        value = dataPtr.readUtf8String();
       } else if (dataType === 5) {
         // OSSL_PARAM_OCTET_STRING
         value = intercept_helpers.readMemoryAsHexStringFromPtr(
@@ -290,7 +314,7 @@ const intercept_helpers = {
   },
   EVP_PKEY_get_octet_string_param: function (evp_pkey_ptr, core_name_ossl) {
     const param_name_ptr = Memory.alloc(core_name_ossl.length + 1); // Allocate memory, +1 for the null terminator
-    Memory.writeUtf8String(param_name_ptr, core_name_ossl);
+    param_name_ptr.writeUtf8String(core_name_ossl);
     const out_len_ptr = Memory.alloc(Process.pointerSize);
     libcrypto_functions.EVP_PKEY_get_octet_string_param(
       evp_pkey_ptr,
@@ -299,7 +323,7 @@ const intercept_helpers = {
       0,
       out_len_ptr,
     );
-    const out_len = Memory.readUInt(out_len_ptr);
+    const out_len = out_len_ptr.readUInt();
 
     if (out_len <= 0) {
       if (core_name_ossl === "seed" || core_name_ossl === "generator") {
@@ -349,16 +373,16 @@ const intercept_helpers = {
       bignum_ptr_ptr_d,
     );
 
-    const bignum_ptr_p = Memory.readPointer(bignum_ptr_ptr_p);
-    const bignum_ptr_q = Memory.readPointer(bignum_ptr_ptr_q);
-    const bignum_ptr_d = Memory.readPointer(bignum_ptr_ptr_d);
+    const bignum_ptr_p = bignum_ptr_ptr_p.readPointer();
+    const bignum_ptr_q = bignum_ptr_ptr_q.readPointer();
+    const bignum_ptr_d = bignum_ptr_ptr_d.readPointer();
 
     const rsa_private_key_part_p =
-      "0x" + Memory.readUtf8String(libcrypto_functions.BN_bn2hex(bignum_ptr_p));
+      "0x" + libcrypto_functions.BN_bn2hex(bignum_ptr_p).readUtf8String();
     const rsa_private_key_part_q =
-      "0x" + Memory.readUtf8String(libcrypto_functions.BN_bn2hex(bignum_ptr_q));
+      "0x" + libcrypto_functions.BN_bn2hex(bignum_ptr_q).readUtf8String();
     const rsa_private_key_part_d =
-      "0x" + Memory.readUtf8String(libcrypto_functions.BN_bn2hex(bignum_ptr_d));
+      "0x" + libcrypto_functions.BN_bn2hex(bignum_ptr_d).readUtf8String();
 
     return {
       rsa_private_key_part_q,
@@ -370,8 +394,7 @@ const intercept_helpers = {
     const private_key_name_pointer = Memory.alloc(
       libcrypto_constants.core_names.OSSL_PKEY_PARAM_PRIV_KEY.length + 1,
     ); // Allocate memory, +1 for the null terminator
-    Memory.writeUtf8String(
-      private_key_name_pointer,
+    private_key_name_pointer.writeUtf8String(
       libcrypto_constants.core_names.OSSL_PKEY_PARAM_PRIV_KEY,
     );
     const bignum_ptr_ptr = Memory.alloc(Process.pointerSize);
@@ -381,11 +404,9 @@ const intercept_helpers = {
       bignum_ptr_ptr,
     );
 
-    const bignum_ptr = Memory.readPointer(bignum_ptr_ptr);
+    const bignum_ptr = bignum_ptr_ptr.readPointer();
     if (bignum_ptr.isNull()) return null;
-    return (
-      "0x" + Memory.readUtf8String(libcrypto_functions.BN_bn2hex(bignum_ptr))
-    );
+    return "0x" + libcrypto_functions.BN_bn2hex(bignum_ptr).readUtf8String();
   },
   getPrivateKeyFromPKEY: function (evp_pkey_ptr, sn) {
     if (sn === "id-ecPublicKey" || sn === "X25519") {
@@ -401,7 +422,7 @@ const intercept_helpers = {
     const bignum_ptr_ptr_e = Memory.alloc(Process.pointerSize);
 
     const int_ptr_bits = Memory.alloc(Process.pointerSize);
-    Memory.writeUInt(int_ptr_bits, 0);
+    int_ptr_bits.writeUInt(0);
 
     libcrypto_functions.EVP_PKEY_get_bn_param(
       evp_pkey_ptr,
@@ -426,15 +447,15 @@ const intercept_helpers = {
       int_ptr_bits,
     );
 
-    const bignum_ptr_n = Memory.readPointer(bignum_ptr_ptr_n);
-    const bignum_ptr_e = Memory.readPointer(bignum_ptr_ptr_e);
+    const bignum_ptr_n = bignum_ptr_ptr_n.readPointer();
+    const bignum_ptr_e = bignum_ptr_ptr_e.readPointer();
 
     // const int_bits = Memory.readPointer(int_ptr_bits).readUInt();
 
     const rsa_public_key_part_n =
-      "0x" + Memory.readUtf8String(libcrypto_functions.BN_bn2hex(bignum_ptr_n));
+      "0x" + libcrypto_functions.BN_bn2hex(bignum_ptr_n).readUtf8String();
     const rsa_public_key_part_e =
-      "0x" + Memory.readUtf8String(libcrypto_functions.BN_bn2hex(bignum_ptr_e));
+      "0x" + libcrypto_functions.BN_bn2hex(bignum_ptr_e).readUtf8String();
 
     return {
       rsa_public_key_part_e,
@@ -471,11 +492,11 @@ const intercept_helpers = {
   getSnFromPKEY: function (evp_pkey_ptr) {
     const nid = libcrypto_functions.EVP_PKEY_get_id(evp_pkey_ptr);
     const sn_ptr = libcrypto_functions.OBJ_nid2sn(nid);
-    return Memory.readUtf8String(sn_ptr);
+    return sn_ptr.readUtf8String();
   },
   readMemoryAsStringFromPtr: function (key_ptr, key_length) {
     return String.fromCharCode(
-      ...new Uint8Array(Memory.readByteArray(key_ptr, key_length)),
+      ...new Uint8Array(key_ptr.readByteArray(key_length)),
     );
   },
   convertStringToHexString: function (string_input) {
@@ -484,7 +505,7 @@ const intercept_helpers = {
       .join("");
   },
   readMemoryAsHexStringFromPtr: function (ptr, length) {
-    const bytes = new Uint8Array(Memory.readByteArray(ptr, length));
+    const bytes = new Uint8Array(ptr.readByteArray(length));
     const hex_stream = Array.from(bytes, (byte) =>
       byte.toString(16).padStart(2, "0"),
     ).join("");
@@ -496,7 +517,7 @@ const intercept_helpers = {
       libcrypto_functions.EVP_CIPHER_CTX_get0_cipher(cipher_ctx_ptr);
     const descriptionPointer =
       libcrypto_functions.EVP_CIPHER_get0_description(evp_cipher_ptr);
-    return Memory.readUtf8String(descriptionPointer);
+    return descriptionPointer.readUtf8String();
   },
   handleOnEnter_EVP_CipherInit: function (args) {
     _add_meta_information(this, "EVP_CipherInit");
@@ -680,7 +701,7 @@ const intercept_helpers = {
   handleOnLeave_EVP_CipherUpdate: function (retval) {
     if (this.meta.skip_internal_call) return;
 
-    const outlen = Memory.readUInt(this.outlen_ptr);
+    const outlen = this.outlen_ptr.readUInt();
     const function_output_hex = intercept_helpers.readMemoryAsHexStringFromPtr(
       this.out_ptr,
       outlen,
@@ -731,7 +752,7 @@ const intercept_helpers = {
   handleOnLeave_EVP_CipherFinal: function (retval) {
     if (this.meta.skip_internal_call) return;
 
-    const outlen = Memory.readUInt(this.outlen_ptr);
+    const outlen = this.outlen_ptr.readUInt();
     const out_hex = intercept_helpers.readMemoryAsHexStringFromPtr(
       this.out_ptr,
       outlen,
@@ -895,7 +916,7 @@ const intercept_helpers = {
     if (this.meta.skip_internal_call) return;
 
     const md_name_ptr = libcrypto_functions.EVP_MD_get0_name(this.evp_md_ptr);
-    const md_name = Memory.readUtf8String(md_name_ptr);
+    const md_name = md_name_ptr.readUtf8String();
 
     this.ossl_params = intercept_helpers.readOSSL_param_struct(
       this.ossl_params_ptr,
@@ -977,7 +998,7 @@ const intercept_helpers = {
   handleOnLeave_EVP_DigestFinal: function (retval) {
     if (this.meta.skip_internal_call) return;
 
-    this.svalue = this.s_ptr.isNull() ? null : Memory.readUInt(this.s_ptr);
+    this.svalue = this.s_ptr.isNull() ? null : this.s_ptr.readUInt();
 
     this.mdvalue = intercept_helpers.readMemoryAsHexStringFromPtr(
       this.md_char_ptr,
@@ -1018,7 +1039,7 @@ const intercept_helpers = {
   handleOnLeave_EVP_PKEY_keygen: function (retval) {
     if (this.meta.skip_internal_call) return;
 
-    this.evp_pkey_ptr = Memory.readPointer(this.evp_pkey_ptr_ptr);
+    this.evp_pkey_ptr = this.evp_pkey_ptr_ptr.readPointer();
 
     this.sn = intercept_helpers.getSnFromPKEY(this.evp_pkey_ptr);
     const private_key = intercept_helpers.getPrivateKeyFromPKEY(
@@ -1301,7 +1322,7 @@ const intercept_todo_but_no_test_case = {
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
 
-      this.outlen = Memory.readUInt(this.outlen_ptr);
+      this.outlen = this.outlen_ptr.readUInt();
       this.outvalue = intercept_helpers.readMemoryAsHexStringFromPtr(
         this.out_ptr,
         this.outlen,
@@ -1388,6 +1409,7 @@ const intercept_todo_but_no_test_case = {
     },
   },
 };
+console.log("DEBUG4");
 
 // intercept object, keys hold a dict with an onEnter and onLeave function;
 // these are automatically attempted to be hooked
@@ -1947,7 +1969,7 @@ const intercept = {
       this.evp_pkey_ctx_ptr = args[0];
       this.key_ptr = args[1];
       this.keylen_ptr = args[2];
-      this.keylen = Memory.readUInt(this.keylen_ptr);
+      this.keylen = this.keylen_ptr.readUInt();
 
       if (this.keylen === 0) return (this.meta.skip_internal_call = true);
 
@@ -2053,7 +2075,7 @@ const intercept = {
 
       this.evp_md_ctx_ptr = args[0];
       this.evp_pkey_ctx_ptr_ptr = args[1];
-      this.md_name = Memory.readUtf8String(args[2]);
+      this.md_name = args[2].readUtf8String();
       // this.libctx_ptr = args[3]
       // this.propos_ptr = args[4]
       // this.propos = Memory.readUtf8String(this.propos_ptr)
@@ -2084,7 +2106,7 @@ const intercept = {
         return (this.meta.skip_internal_call = true);
       }
 
-      this.pkey_ctx_ptr = Memory.readPointer(this.evp_pkey_ctx_ptr_ptr);
+      this.pkey_ctx_ptr = this.evp_pkey_ctx_ptr_ptr.readPointer();
 
       const sn = intercept_helpers.getSnFromPKEY(this.evp_pkey_ptr);
 
@@ -2163,7 +2185,7 @@ const intercept = {
         Number(this.tbslen),
       );
 
-      const sig_len = Memory.readUInt(this.siglen_ptr);
+      const sig_len = this.siglen_ptr.readUInt();
       const sig_data = intercept_helpers.readMemoryAsHexStringFromPtr(
         this.sig_ptr,
         sig_len,
@@ -2288,7 +2310,7 @@ const intercept = {
         this.sn,
       );
 
-      const mdname = Memory.readUtf8String(this.mdname_ptr);
+      const mdname = this.mdname_ptr.readUtf8String();
 
       this.ossl_params = intercept_helpers.readOSSL_param_struct(
         this.ossl_params_ptr,
@@ -2443,12 +2465,12 @@ const intercept = {
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
 
-      const alg_name = Memory.readUtf8String(this.alg_name_ptr);
+      const alg_name = this.alg_name_ptr.readUtf8String();
 
       // For propq this should be the way to go; untested however
       // const propq = Memory.readUtf8String(this.propq_ptr);
 
-      const subalg = Memory.readUtf8String(this.subalg_ptr);
+      const subalg = this.subalg_ptr.readUtf8String();
       const ossl_params = intercept_helpers.readOSSL_param_struct(
         this.ossl_param_ptr,
       );
@@ -2463,7 +2485,7 @@ const intercept = {
         this.datalen,
       );
 
-      const outlen = Memory.readUInt(this.outlen_ptr);
+      const outlen = this.outlen_ptr.readUInt();
 
       // read the output, should be equal anyway
       if (this.out_ptr.toString() !== retval.toString()) {
@@ -2501,7 +2523,7 @@ const intercept = {
   },
 };
 
-rpc.exports.hookSslFunctions = () => {
+rpc.exports.hookSslFunctions = function () {
   const module = Process.getModuleByName(program_options.lib);
   hooked_library = program_options.lib;
   const exports = module.enumerateExports();
@@ -2531,3 +2553,5 @@ rpc.exports.hookSslFunctions = () => {
 
   return [hooked_functions.length, module.name, functions];
 };
+
+scriptLoaded = true;

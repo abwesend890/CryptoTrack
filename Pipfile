@@ -6,7 +6,8 @@ verify_ssl = true
 [dev-packages]
 
 [packages]
-frida = "*"
+#frida = "16.7.0"
+frida = "17.5.0"
 frida-tools = "*"
 psutil = "*"
 cryptography = "*"

@@ -1409,7 +1409,6 @@ const intercept_todo_but_no_test_case = {
     },
   },
 };
-console.log("DEBUG4");
 
 // intercept object, keys hold a dict with an onEnter and onLeave function;
 // these are automatically attempted to be hooked

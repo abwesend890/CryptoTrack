@@ -69,8 +69,8 @@ def __get_instrumentation_file():
 async def _attach_frida(processes):
     for device, process, session in processes:
         script = session.create_script(__get_instrumentation_file())
-        script.load()
         script.on("message", _on_message)
+        script.load()
 
         logger.info("Waiting for instrumentation to be loaded...")
         await script.exports_async.script_loaded()

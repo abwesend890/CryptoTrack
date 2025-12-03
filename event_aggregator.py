@@ -72,13 +72,17 @@ async def _attach_frida(processes):
         script.on("message", _on_message)
         script.load()
 
-        logger.info("Waiting for instrumentation to be loaded...")
+        logger.debug("Waiting until program options can be passed to frida script...")
+        await script.exports_async.can_set_program_options()
+        script.exports_sync.set_program_options(args.__dict__)
+
+        logger.debug("Waiting for instrumentation to be loaded...")
         await script.exports_async.script_loaded()
         available_methods = script.list_exports_sync()
 
-        logger.info(f"Available RPC Methods: {available_methods}" )
+        logger.debug(f"Available RPC Methods: {available_methods}" )
         script.exports_sync.set_program_options(args.__dict__)
-        number_hooked, module_name_hooked, functions = script.exports_sync.hook_ssl_functions()
+        number_hooked, module_name_hooked, functions = await script.exports_async.hook_ssl_functions()
 
         if args.print_function_names:
             input("Press any key to continue...")

@@ -1,4 +1,9 @@
 "use strict";
+let canSetProgramOptions = false;
+rpc.exports.canSetProgramOptions = async function () {
+  return await waitForCondition(() => canSetProgramOptions === true);
+};
+
 let scriptLoaded = false;
 rpc.exports.scriptLoaded = async function () {
   return await waitForCondition(() => scriptLoaded === true);
@@ -8,10 +13,10 @@ async function waitForCondition(conditionFn, checkInterval = 100) {
   return new Promise((resolve) => {
     const check = () => {
       if (conditionFn()) {
-        logger.info("Script loaded!");
-        // Condition is met! Resolve the promise.
+        logger.trace(`Condition ${conditionFn.toString()} resolved.`);
         resolve();
       } else {
+        logger.trace(`Awaiting condition ${conditionFn.toString()}.`);
         setTimeout(check, checkInterval);
       }
     };
@@ -20,10 +25,12 @@ async function waitForCondition(conditionFn, checkInterval = 100) {
   });
 }
 
-let program_options = null;
+global.program_options = null;
 rpc.exports.setProgramOptions = function (args) {
-  program_options = args;
+  global.program_options = args;
 };
+canSetProgramOptions = true;
+
 const SKIP_FUNCTIONS = [];
 const DO_ONLY_FUNCTION_STARTING_WITH = [];
 
@@ -73,7 +80,7 @@ function _is_internal_call(backtrace) {
 }
 
 function _skip_internal_call(backtrace) {
-  if (program_options.log_internal_events === true) {
+  if (global.program_options.log_internal_events === true) {
     return false;
   }
   return _is_internal_call(backtrace);
@@ -2522,11 +2529,14 @@ const intercept = {
   },
 };
 
-rpc.exports.hookSslFunctions = function () {
-  const module = Process.getModuleByName(program_options.lib);
-  hooked_library = program_options.lib;
+rpc.exports.hookSslFunctions = async function () {
+  logger.debug("Waiting for program options to be set.");
+  await waitForCondition(() => global.program_options != null);
+  logger.debug("Program options configured in frida script.");
+  const module = Process.getModuleByName(global.program_options.lib);
+  hooked_library = global.program_options.lib;
   const exports = module.enumerateExports();
-  const functions = _getModuleFunctions(program_options.lib);
+  const functions = _getModuleFunctions(global.program_options.lib);
   const hooked_functions = [];
   // let hooked_counter = 0;
   for (let fn of Object.values(functions)) {
@@ -2534,7 +2544,7 @@ rpc.exports.hookSslFunctions = function () {
     // hooked_counter++;
     try {
       if (!intercept[fn.name]) {
-        if (program_options.print_function_trace)
+        if (global.program_options.print_function_trace)
           Interceptor.attach(fn.address, intercept["__default_intercept"]);
         continue;
       }
@@ -2547,7 +2557,7 @@ rpc.exports.hookSslFunctions = function () {
     }
   }
 
-  if (program_options.print_function_names)
+  if (global.program_options.print_function_names)
     console.log(hooked_functions.sort().join("\n"));
 
   return [hooked_functions.length, module.name, functions];

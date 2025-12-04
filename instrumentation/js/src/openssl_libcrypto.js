@@ -786,7 +786,7 @@ const intercept_helpers = {
     const result = {
       backtrace: this.meta.backtrace,
       functionName: this.meta.functionNameOnEnter,
-      buf_ptr: bufValue,
+      buf_ptr: this.buf_ptr,
       num: this.num,
     };
     send(result);

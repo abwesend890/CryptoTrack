@@ -307,6 +307,13 @@ module.exports = {
     );
   },
   // BORINGSSL / libcrypto.so
+  get EVP_MD_size() {
+    return lazyNative(
+      "EVP_MD_size",
+      "int", // Return type: BIGNUM
+      ["pointer"], // Argument type: pointer
+    );
+  },
   get EVP_MD_type() {
     return lazyNative(
       // int EVP_MD_get_type(const EVP_MD *md);

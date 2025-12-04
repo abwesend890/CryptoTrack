@@ -34,6 +34,7 @@ function lazyNative(name, retType, argTypes) {
 }
 
 module.exports = {
+  // OPENSSL / libcrypto.so.3
   get BN_CTX_free() {
     return lazyNative("BN_CTX_free", "void", ["pointer"]);
   },
@@ -153,6 +154,7 @@ module.exports = {
     );
   },
   get EVP_MD_get0_name() {
+    // this function seems to be missing in boringssl
     return lazyNative(
       // const char *EVP_MD_get0_name(const EVP_MD *md);
       "EVP_MD_get0_name",

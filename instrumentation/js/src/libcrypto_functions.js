@@ -305,4 +305,21 @@ module.exports = {
       ["pointer", "pointer", "pointer", "int", "pointer"], // argument types
     );
   },
+  // BORINGSSL / libcrypto.so
+  get EVP_MD_type() {
+    return lazyNative(
+      // int EVP_MD_get_type(const EVP_MD *md);
+      "EVP_MD_type",
+      "int", // return type
+      ["pointer"], // argument types
+    );
+  },
+  get OBJ_nid2sn() {
+    return lazyNative(
+      // const char *OBJ_nid2sn(int n);
+      "OBJ_nid2sn",
+      "pointer", // return type
+      ["int"], // argument types
+    );
+  },
 };

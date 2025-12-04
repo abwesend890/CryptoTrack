@@ -171,9 +171,16 @@ rule X509_verify_cert[no-decomp, trigger=[
 // RAND_bytes
 // -----------------------------------------------
 
+// this is called with nginx openssl
 rule RAND_bytes_ex [no-decomp, trigger=[
 	<RAND_bytes_ex_onEnter(lib_crx_ptr, buf_ptr, num, strength), <>>, 
 	<RAND_bytes_ex_onLeave(lib_crx_ptr, buf_ptr, bufValueOut, num, strength), retval>]]:
+	[ ] --[PPEvent(<newRandom(), <bufValueOut>>) ]-> [ ]	
+
+// this is called with nginx boringssl
+rule RAND_bytes [no-decomp, trigger=[
+	<RAND_bytes_onEnter(buf_ptr, num), <>>, 
+	<RAND_bytes_onLeave(buf_ptr, bufValueOut, num), retval>]]:
 	[ ] --[PPEvent(<newRandom(), <bufValueOut>>) ]-> [ ]	
 
 

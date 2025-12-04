@@ -194,7 +194,7 @@ const intercept_helpers = {
     ptr.writeUtf8String(string);
     return ptr;
   },
-  getMDNamePointer: function (md_ptr) {
+  getMdNamePointer: function (md_ptr) {
     try {
       return libcrypto_functions.EVP_MD_get0_name(md_ptr);
     } catch (e) {
@@ -938,7 +938,7 @@ const intercept_helpers = {
   handleOnLeave_EVP_DigestInit: function (retval) {
     if (this.meta.skip_internal_call) return;
 
-    const md_name_ptr = intercept_helpers.getMDNamePointer(this.evp_md_ptr);
+    const md_name_ptr = intercept_helpers.getMdNamePointer(this.evp_md_ptr);
     const md_name = md_name_ptr.readUtf8String();
 
     this.ossl_params = intercept_helpers.readOSSL_param_struct(

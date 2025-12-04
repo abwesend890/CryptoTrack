@@ -147,10 +147,11 @@ module.exports = {
     );
   },
   get EVP_MD_get_size() {
+    // this function seems to be missing in boringssl but the equivalent is EVP_MD_size which can be found futher below
     return lazyNative(
       "EVP_MD_get_size",
-      "int", // Return type: BIGNUM
-      ["pointer"], // Argument type: pointer (const EC_KEY*)
+      "int", // Return type: int
+      ["pointer"], // Argument type: pointer
     );
   },
   get EVP_MD_get0_name() {

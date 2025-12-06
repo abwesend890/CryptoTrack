@@ -190,9 +190,14 @@ rule RAND_bytes [no-decomp, trigger=[
 // -----------------------------------------------
 
 
-rule NewDigestContext [no-decomp, trigger=[
+rule NewDigestContext_OPENSSL [no-decomp, trigger=[
 	<EVP_MD_CTX_new_onEnter(), <>>, 
 	<EVP_MD_CTX_new_onLeave(), <evp_md_ctx_ptr>>]]:
+	[ ] --[ ]-> [ DigestContextNew(evp_md_ctx_ptr) ]	
+
+rule NewDigestContext_BORINGSSL [no-decomp, trigger=[
+	<EVP_MD_CTX_init_onEnter(evp_md_ctx_ptr), <>>, 
+	<EVP_MD_CTX_init_onLeave(evp_md_ctx_ptr), <evp_md_ctx_ptr>>]]:
 	[ ] --[ ]-> [ DigestContextNew(evp_md_ctx_ptr) ]	
 
 
@@ -200,6 +205,13 @@ rule DigestInit [no-decomp, trigger=[
 	<EVP_DigestInit_ex_onEnter(evp_md_ctx_ptr), <>>, 
 	<EVP_DigestInit_ex_onLeave(evp_md_ctx_ptr, evp_md_name), retval>]]:
 	[ DigestContextNew(evp_md_ctx_ptr) ] --[ ]-> [ DigestInitStarted(evp_md_ctx_ptr, evp_md_name) ]	
+
+// FOR (NGINX) BORINGSSL which directly calls DigestInit_ex without calling EVP_MD_CTX_init before
+rule DigestInit [no-decomp, trigger=[
+	<EVP_DigestInit_ex_onEnter(evp_md_ctx_ptr), <>>, 
+	<EVP_DigestInit_ex_onLeave(evp_md_ctx_ptr, evp_md_name), retval>]]:
+	[ DigestUpdated(evp_md_ctx_ptr, evp_md_name_old, data) ] --[ ]-> [ DigestInitStarted(evp_md_ctx_ptr, evp_md_name) ]	
+
 
 rule DigestUpdate [no-decomp, trigger=[
 	<EVP_DigestUpdate_onEnter(evp_md_ctx_ptr, data, cnt), <>>, 
@@ -231,6 +243,7 @@ rule DigestContextCopyAfterFinal [no-decomp, trigger=[
 	[ DigestContextNew(md_ctx_ptr_out), DigestInitFinalized(md_ctx_ptr_in, evp_md_name, data, mdvalueOut) ] --[ ]-> [ DigestInitFinalized(md_ctx_ptr_in, evp_md_name, data, mdvalueOut), DigestInitFinalized(md_ctx_ptr_out, evp_md_name, data, mdvalueOut) ]	
 
 
+// BEGIN FOR OPENSSL
 rule EVP_MD_CTX_free_after_new [no-decomp, trigger=[
 	<EVP_MD_CTX_free_onEnter(evp_md_ctx_ptr), <>>, 
 	<EVP_MD_CTX_free_onLeave(evp_md_ctx_ptr), retval>]]:
@@ -250,7 +263,29 @@ rule EVP_MD_CTX_free_after_final [no-decomp, trigger=[
 	<EVP_MD_CTX_free_onEnter(md_ctx_ptr), <>>, 
 	<EVP_MD_CTX_free_onLeave(md_ctx_ptr), retval>]]:
 	[ DigestInitFinalized(md_ctx_ptr, evp_md_name, data, mdvalue) ] --[ ]-> [ ]	
+// END FOR OPENSSL
 
+// BEGIN FOR BORINGSSL
+rule EVP_MD_CTX_cleanup_after_new [no-decomp, trigger=[
+	<EVP_MD_CTX_cleanup_onEnter(evp_md_ctx_ptr), <>>, 
+	<EVP_MD_CTX_cleanup_onLeave(evp_md_ctx_ptr), retval>]]:
+	[ DigestContextNew(evp_md_ctx_ptr) ] --[ ]-> [ ]	
+
+rule EVP_MD_CTX_cleanup_after_init [no-decomp, trigger=[
+	<EVP_MD_CTX_cleanup_onEnter(md_ctx_ptr), <>>, 
+	<EVP_MD_CTX_cleanup_onLeave(md_ctx_ptr), retval>]]:
+	[ DigestInitStarted(md_ctx_ptr, evp_md_name) ] --[ ]-> [ ]	
+
+rule EVP_MD_CTX_cleanup_after_update [no-decomp, trigger=[
+	<EVP_MD_CTX_cleanup_onEnter(md_ctx_ptr), <>>, 
+	<EVP_MD_CTX_cleanup_onLeave(md_ctx_ptr), retval>]]:
+	[ DigestUpdated(md_ctx_ptr, evp_md_name, data) ] --[ ]-> [ ]	
+
+rule EVP_MD_CTX_cleanup_after_final [no-decomp, trigger=[
+	<EVP_MD_CTX_cleanup_onEnter(md_ctx_ptr), <>>, 
+	<EVP_MD_CTX_cleanup_onLeave(md_ctx_ptr), retval>]]:
+	[ DigestInitFinalized(md_ctx_ptr, evp_md_name, data, mdvalue) ] --[ ]-> [ ]	
+// END FOR BORINGSSL
 
 
 // -----------------------------------------------
@@ -265,7 +300,7 @@ rule EVP_DigestSignInit_ex [no-decomp, trigger=[
 
 rule EVP_DigestSign [no-decomp, trigger=[
 	<EVP_DigestSign_onEnter(md_ctx_ptr, sig_ptr, tbs_ptr), <>>, 
-	<EVP_DigestSign_onLeave(md_ctx_ptr, sig_ptr, tbs_ptr, tbs_data, sig_data, rsa_public_key_part_e, rsa_private_key_part_d, rsa_public_key_part_n, rsa_private_key_part_q, rsa_private_key_part_p), retval>]]:
+	<EVP_DigestSign_onLeave(md_ctx_ptr, sig_ptr, tbs_ptr, tbs_data, sig_data), retval>]]:
 	[ DigestSignInit_ex(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name, rsa_public_key_part_e, rsa_private_key_part_d, rsa_public_key_part_n, rsa_private_key_part_q, rsa_private_key_part_p) ] --[ PPEvent(<DigestSign(md_name, rsa_private_key_part_p, rsa_private_key_part_q, rsa_private_key_part_d, rsa_public_key_part_e, rsa_public_key_part_n, tbs_data), <sig_data>>)]-> [ DigestSign(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name, rsa_public_key_part_e, rsa_private_key_part_d, rsa_public_key_part_n, rsa_private_key_part_q, rsa_private_key_part_p) ]	
 
 rule EVP_MD_CTX_free_after_DigestSign [no-decomp, trigger=[

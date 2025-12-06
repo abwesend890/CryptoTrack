@@ -196,6 +196,7 @@ module.exports = {
     );
   },
   get EVP_PKEY_get_id() {
+    // this function seems to be missing in boringssl but is present as EVP_PKEY_id
     return lazyNative(
       //  int EVP_PKEY_get_id(const EVP_PKEY *pkey);
       "EVP_PKEY_get_id",
@@ -307,6 +308,14 @@ module.exports = {
     );
   },
   // BORINGSSL / libcrypto.so
+  get EVP_PKEY_id() {
+    return lazyNative(
+      //  int EVP_PKEY_id(const EVP_PKEY *pkey);
+      "EVP_PKEY_id",
+      "int", //
+      ["pointer"],
+    );
+  },
   get EVP_MD_size() {
     return lazyNative(
       "EVP_MD_size",
@@ -322,12 +331,20 @@ module.exports = {
       ["pointer"], // argument types
     );
   },
-  get OBJ_nid2sn() {
-    return lazyNative(
-      // const char *OBJ_nid2sn(int n);
-      "OBJ_nid2sn",
-      "pointer", // return type
-      ["int"], // argument types
-    );
-  },
+  // TODO for boringssl:
+  //  const BIGNUM *RSA_get0_n(const RSA *d);
+  //  const BIGNUM *RSA_get0_e(const RSA *d);
+  //  const BIGNUM *RSA_get0_d(const RSA *d);
+  //  const BIGNUM *RSA_get0_p(const RSA *d);
+  //  const BIGNUM *RSA_get0_q(const RSA *d);
+
+  // DUPLICATE
+  // get OBJ_nid2sn() {
+  //   return lazyNative(
+  //     // const char *OBJ_nid2sn(int n);
+  //     "OBJ_nid2sn",
+  //     "pointer", // return type
+  //     ["int"], // argument types
+  //   );
+  // },
 };

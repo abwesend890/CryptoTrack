@@ -210,6 +210,13 @@ const intercept_helpers = {
       return libcrypto_functions.EVP_MD_size(md_ptr);
     }
   },
+  getPkeyId: function (evp_pkey_ptr) {
+    try {
+      return libcrypto_functions.EVP_PKEY_get_id(evp_pkey_ptr);
+    } catch (e) {
+      return libcrypto_functions.EVP_PKEY_id(evp_pkey_ptr);
+    }
+  },
   readOSSL_param_struct: function (params) {
     if (params == null || params.isNull()) return null;
     // the number and type of arguments returned here differ depending on the OSSL_param object
@@ -454,6 +461,7 @@ const intercept_helpers = {
       ),
       bignum_ptr_ptr_n,
     );
+
     libcrypto_functions.EVP_PKEY_get_bn_param(
       evp_pkey_ptr,
       intercept_helpers.getCCharPointer(
@@ -513,7 +521,7 @@ const intercept_helpers = {
     return logger.error(`Unexpected sn ${sn} during retrieval of public key.`);
   },
   getSnFromPKEY: function (evp_pkey_ptr) {
-    const nid = libcrypto_functions.EVP_PKEY_get_id(evp_pkey_ptr);
+    const nid = intercept_helpers.getPkeyId(evp_pkey_ptr);
     const sn_ptr = libcrypto_functions.OBJ_nid2sn(nid);
     return sn_ptr.readUtf8String();
   },
@@ -1731,7 +1739,34 @@ const intercept = {
     onEnter: intercept_helpers.handleOnEnter_RAND_priv_bytes_ex,
     onLeave: intercept_helpers.handleOnLeave_EVP_RAND_bytes_all,
   },
+  EVP_MD_CTX_init: {
+    // this is used instead of EVP_MD_CTX_new in BoringSSL's libcrypto
+    onEnter: function (args) {
+      _add_meta_information(this, "EVP_MD_CTX_init");
+      if (this.meta.skip_internal_call) return;
+
+      this.evp_md_ctx_ptr = args[0];
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        evp_md_ctx_ptr: this.evp_md_ctx_ptr,
+      };
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        evp_md_ctx_ptr: this.evp_md_ctx_ptr,
+      };
+      result.retval = retval;
+      send(result);
+    },
+  },
   EVP_MD_CTX_new: {
+    // this is used in OpenSSL's libcrypto
     onEnter: function (args) {
       _add_meta_information(this, "EVP_MD_CTX_new");
       if (this.meta.skip_internal_call) return;
@@ -1748,6 +1783,35 @@ const intercept = {
       const result = {
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
+      };
+      result.retval = retval;
+      send(result);
+    },
+  },
+  EVP_MD_CTX_cleanup: {
+    // void EVP_MD_CTX_free(EVP_MD_CTX *ctx);
+    onEnter: function (args) {
+      _add_meta_information(this, "EVP_MD_CTX_cleanup");
+      if (this.meta.skip_internal_call) return;
+
+      this.evp_md_ctx_ptr = args[0];
+
+      if (this.evp_md_ctx_ptr.isNull()) return;
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        evp_md_ctx_ptr: this.evp_md_ctx_ptr,
+      };
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+      if (this.evp_md_ctx_ptr.isNull()) return;
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        evp_md_ctx_ptr: this.evp_md_ctx_ptr,
       };
       result.retval = retval;
       send(result);
@@ -2086,7 +2150,67 @@ const intercept = {
     onEnter: intercept_helpers.handleOnEnter_EVP_PKEY_keygen,
     onLeave: intercept_helpers.handleOnLeave_EVP_PKEY_keygen,
   },
+  EVP_DigestSignInit: {
+    //   this function is used by BoringSSL's libcrypto
+    //    int EVP_DigestSignInit(EVP_MD_CTX *ctx, EVP_PKEY_CTX **pctx,
+    //        const EVP_MD *type, ENGINE *e, EVP_PKEY *pkey);
+    onEnter: function (args) {
+      _add_meta_information(this, "EVP_DigestSignInit");
+      if (this.meta.skip_internal_call) return;
+
+      this.evp_md_ctx_ptr = args[0];
+      this.evp_pkey_ctx_ptr_ptr = args[1];
+      this.md_name = intercept_helpers
+        .getMdNamePointer(args[2])
+        .readUtf8String();
+      this.evp_pkey_ptr = args[4];
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        md_ctx_ptr: this.evp_md_ctx_ptr,
+        pkey_ctx_ptr_ptr: this.evp_pkey_ctx_ptr_ptr,
+        evp_pkey_ptr: this.evp_pkey_ptr,
+        md_name: this.md_name,
+      };
+
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+      if (this.evp_pkey_ctx_ptr_ptr.isNull()) {
+        return (this.meta.skip_internal_call = true);
+      }
+
+      this.pkey_ctx_ptr = this.evp_pkey_ctx_ptr_ptr.readPointer();
+
+      const sn = intercept_helpers.getSnFromPKEY(this.evp_pkey_ptr);
+
+      this.public_key = intercept_helpers.getPublicKeyFromPKEY(
+        this.evp_pkey_ptr,
+        sn,
+      );
+      this.private_key = intercept_helpers.getPrivateKeyFromPKEY(
+        this.evp_pkey_ptr,
+        sn,
+      );
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        md_ctx_ptr: this.evp_md_ctx_ptr,
+        pkey_ctx_ptr_ptr: this.evp_pkey_ctx_ptr_ptr,
+        evp_pkey_ptr: this.evp_pkey_ptr,
+        md_name: this.md_name,
+      };
+      utils.flatMerge(result, this.public_key);
+      utils.flatMerge(result, this.private_key);
+      result.retval = retval;
+      send(result);
+    },
+  },
   EVP_DigestSignInit_ex: {
+    // this function is used by OpenSSL's libcrypto
     // int EVP_DigestSignInit_ex(EVP_MD_CTX *ctx, EVP_PKEY_CTX **pctx,
     //                           const char *mdname, OSSL_LIB_CTX *libctx,
     //                           const char *props, EVP_PKEY *pkey,
@@ -2106,7 +2230,6 @@ const intercept = {
       const result = {
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
-        kdf_ctx_ptr: this.evp_kdf_ctx_ptr,
         md_ctx_ptr: this.evp_md_ctx_ptr,
         pkey_ctx_ptr_ptr: this.evp_pkey_ctx_ptr_ptr,
         evp_pkey_ptr: this.evp_pkey_ptr,
@@ -2144,7 +2267,6 @@ const intercept = {
       const result = {
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
-        kdf_ctx_ptr: this.evp_kdf_ctx_ptr,
         md_ctx_ptr: this.evp_md_ctx_ptr,
         pkey_ctx_ptr_ptr: this.evp_pkey_ctx_ptr_ptr,
         evp_pkey_ptr: this.evp_pkey_ptr,
@@ -2185,22 +2307,22 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-
-      this.evp_pkey_ctx_ptr = libcrypto_functions.EVP_MD_CTX_get_pkey_ctx(
-        this.evp_md_ctx_ptr,
-      );
-      this.evp_pkey_ptr = libcrypto_functions.EVP_PKEY_CTX_get0_pkey(
-        this.evp_pkey_ctx_ptr,
-      );
-      this.sn = intercept_helpers.getSnFromPKEY(this.evp_pkey_ptr);
-      const private_key = intercept_helpers.getPrivateKeyFromPKEY(
-        this.evp_pkey_ptr,
-        this.sn,
-      );
-      const public_key = intercept_helpers.getPublicKeyFromPKEY(
-        this.evp_pkey_ptr,
-        this.sn,
-      );
+      //
+      // this.evp_pkey_ctx_ptr = libcrypto_functions.EVP_MD_CTX_get_pkey_ctx(
+      //   this.evp_md_ctx_ptr,
+      // );
+      // this.evp_pkey_ptr = libcrypto_functions.EVP_PKEY_CTX_get0_pkey(
+      //   this.evp_pkey_ctx_ptr,
+      // );
+      // this.sn = intercept_helpers.getSnFromPKEY(this.evp_pkey_ptr);
+      // const private_key = intercept_helpers.getPrivateKeyFromPKEY(
+      //   this.evp_pkey_ptr,
+      //   this.sn,
+      // );
+      // const public_key = intercept_helpers.getPublicKeyFromPKEY(
+      //   this.evp_pkey_ptr,
+      //   this.sn,
+      // );
 
       const tbs_data = intercept_helpers.readMemoryAsHexStringFromPtr(
         this.tbs_ptr,
@@ -2222,8 +2344,8 @@ const intercept = {
         tbs_data,
         sig_data,
       };
-      utils.flatMerge(result, public_key);
-      utils.flatMerge(result, private_key);
+      // utils.flatMerge(result, public_key);
+      // utils.flatMerge(result, private_key);
       result.retval = retval;
       send(result);
     },

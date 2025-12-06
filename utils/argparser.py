@@ -74,7 +74,9 @@ def do_parse_args():
         "-l",
         type=str,
         default="libcrypto.so.3",
-        help="The name of the library to check (default: libcrypto.so). This must not be the path but only the library name. Else, the current implementation runs into problems with internal call filtering.",
+        help="The name of the library to check. This must not be the path but only the library name. "
+             "Else, the current implementation runs into problems with internal call filtering. "
+             "Note that the instrumentation requires some of libcrypto.so.3 native functions.",
     )
 
     parser.add_argument(
@@ -113,7 +115,7 @@ def do_parse_args():
         help="use the frida remote device even if the program is executed as root"
     )
 
-    parser.add_argument("--print-function-trace", action="store_true", help="Print the trace of all called functions.")
+    parser.add_argument("--full-function-trace", action="store_true", help="Print the full trace of all called functions.")
 
     # Parse arguments
     args = parser.parse_args()

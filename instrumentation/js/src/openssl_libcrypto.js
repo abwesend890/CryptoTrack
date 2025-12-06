@@ -377,35 +377,48 @@ const intercept_helpers = {
     return intercept_helpers.readMemoryAsHexStringFromPtr(buffer_ptr, out_len);
   },
   getRsaPrivateKeyFromPKEY: function (evp_pkey_ptr) {
-    const bignum_ptr_ptr_p = Memory.alloc(Process.pointerSize);
-    const bignum_ptr_ptr_q = Memory.alloc(Process.pointerSize);
-    const bignum_ptr_ptr_d = Memory.alloc(Process.pointerSize);
+    // ---- BEGIN This logic was used when we only had OpenSSL
+    // const bignum_ptr_ptr_p = Memory.alloc(Process.pointerSize);
+    // const bignum_ptr_ptr_q = Memory.alloc(Process.pointerSize);
+    // const bignum_ptr_ptr_d = Memory.alloc(Process.pointerSize);
+    // libcrypto_functions.EVP_PKEY_get_bn_param(
+    //   evp_pkey_ptr,
+    //   intercept_helpers.getCCharPointer(
+    //     libcrypto_constants.core_names.OSSL_PKEY_PARAM_RSA_FACTOR1,
+    //   ),
+    //   bignum_ptr_ptr_p,
+    // );
+    // libcrypto_functions.EVP_PKEY_get_bn_param(
+    //   evp_pkey_ptr,
+    //   intercept_helpers.getCCharPointer(
+    //     libcrypto_constants.core_names.OSSL_PKEY_PARAM_RSA_FACTOR2,
+    //   ),
+    //   bignum_ptr_ptr_q,
+    // );
+    // libcrypto_functions.EVP_PKEY_get_bn_param(
+    //   evp_pkey_ptr,
+    //   intercept_helpers.getCCharPointer(
+    //     libcrypto_constants.core_names.OSSL_PKEY_PARAM_RSA_D,
+    //   ),
+    //   bignum_ptr_ptr_d,
+    // );
+    // const bignum_ptr_p = bignum_ptr_ptr_p.readPointer();
+    // const bignum_ptr_q = bignum_ptr_ptr_q.readPointer();
+    // const bignum_ptr_d = bignum_ptr_ptr_d.readPointer();
+    // ---- END This logic was used when we only had OpenSSL
 
-    libcrypto_functions.EVP_PKEY_get_bn_param(
-      evp_pkey_ptr,
-      intercept_helpers.getCCharPointer(
-        libcrypto_constants.core_names.OSSL_PKEY_PARAM_RSA_FACTOR1,
-      ),
-      bignum_ptr_ptr_p,
-    );
-    libcrypto_functions.EVP_PKEY_get_bn_param(
-      evp_pkey_ptr,
-      intercept_helpers.getCCharPointer(
-        libcrypto_constants.core_names.OSSL_PKEY_PARAM_RSA_FACTOR2,
-      ),
-      bignum_ptr_ptr_q,
-    );
-    libcrypto_functions.EVP_PKEY_get_bn_param(
-      evp_pkey_ptr,
-      intercept_helpers.getCCharPointer(
-        libcrypto_constants.core_names.OSSL_PKEY_PARAM_RSA_D,
-      ),
-      bignum_ptr_ptr_d,
+    // This is the boringSSL way  -- lets see if it also works for OpenSSL
+    const bignum_ptr_p = libcrypto_functions.RSA_get0_p(
+      libcrypto_functions.EVP_PKEY_get0_RSA(evp_pkey_ptr),
     );
 
-    const bignum_ptr_p = bignum_ptr_ptr_p.readPointer();
-    const bignum_ptr_q = bignum_ptr_ptr_q.readPointer();
-    const bignum_ptr_d = bignum_ptr_ptr_d.readPointer();
+    const bignum_ptr_q = libcrypto_functions.RSA_get0_q(
+      libcrypto_functions.EVP_PKEY_get0_RSA(evp_pkey_ptr),
+    );
+
+    const bignum_ptr_d = libcrypto_functions.RSA_get0_d(
+      libcrypto_functions.EVP_PKEY_get0_RSA(evp_pkey_ptr),
+    );
 
     const rsa_private_key_part_p =
       "0x" + libcrypto_functions.BN_bn2hex(bignum_ptr_p).readUtf8String();
@@ -448,40 +461,49 @@ const intercept_helpers = {
     return logger.error(`Unexpected sn ${sn} during retrival of private key`);
   },
   getRsaPublicKeyFromPKEY: function (evp_pkey_ptr) {
-    const bignum_ptr_ptr_n = Memory.alloc(Process.pointerSize);
-    const bignum_ptr_ptr_e = Memory.alloc(Process.pointerSize);
+    // ---- BEGIN This logic was used when we only had OpenSSL
+    // const bignum_ptr_ptr_n = Memory.alloc(Process.pointerSize);
+    // const bignum_ptr_ptr_e = Memory.alloc(Process.pointerSize);
+    // libcrypto_functions.EVP_PKEY_get_bn_param(
+    //   evp_pkey_ptr,
+    //   intercept_helpers.getCCharPointer(
+    //     libcrypto_constants.core_names.OSSL_PKEY_PARAM_RSA_N,
+    //   ),
+    //   bignum_ptr_ptr_n,
+    // );
+    //
+    // libcrypto_functions.EVP_PKEY_get_bn_param(
+    //   evp_pkey_ptr,
+    //   intercept_helpers.getCCharPointer(
+    //     libcrypto_constants.core_names.OSSL_PKEY_PARAM_RSA_E,
+    //   ),
+    //   bignum_ptr_ptr_e,
+    // );
+    //
+    // libcrypto_functions.EVP_PKEY_get_bn_param(
+    //   evp_pkey_ptr,
+    //   intercept_helpers.getCCharPointer(
+    //     libcrypto_constants.core_names.OSSL_PKEY_PARAM_BITS,
+    //   ),
+    //   int_ptr_bits,
+    // );
+    //
+    // const bignum_ptr_n = bignum_ptr_ptr_n.readPointer();
+    // const bignum_ptr_e = bignum_ptr_ptr_e.readPointer();
 
-    const int_ptr_bits = Memory.alloc(Process.pointerSize);
-    int_ptr_bits.writeUInt(0);
+    // ---- END This logic was used when we only had OpenSSL
 
-    libcrypto_functions.EVP_PKEY_get_bn_param(
-      evp_pkey_ptr,
-      intercept_helpers.getCCharPointer(
-        libcrypto_constants.core_names.OSSL_PKEY_PARAM_RSA_N,
-      ),
-      bignum_ptr_ptr_n,
-    );
-
-    libcrypto_functions.EVP_PKEY_get_bn_param(
-      evp_pkey_ptr,
-      intercept_helpers.getCCharPointer(
-        libcrypto_constants.core_names.OSSL_PKEY_PARAM_RSA_E,
-      ),
-      bignum_ptr_ptr_e,
-    );
-
-    libcrypto_functions.EVP_PKEY_get_bn_param(
-      evp_pkey_ptr,
-      intercept_helpers.getCCharPointer(
-        libcrypto_constants.core_names.OSSL_PKEY_PARAM_BITS,
-      ),
-      int_ptr_bits,
-    );
-
-    const bignum_ptr_n = bignum_ptr_ptr_n.readPointer();
-    const bignum_ptr_e = bignum_ptr_ptr_e.readPointer();
-
+    // int_bits seems to not being used anyway, thus we commented it out
+    // const int_ptr_bits = Memory.alloc(Process.pointerSize);
+    // int_ptr_bits.writeUInt(0);
     // const int_bits = Memory.readPointer(int_ptr_bits).readUInt();
+
+    const bignum_ptr_n = libcrypto_functions.RSA_get0_n(
+      libcrypto_functions.EVP_PKEY_get0_RSA(evp_pkey_ptr),
+    );
+    const bignum_ptr_e = libcrypto_functions.RSA_get0_e(
+      libcrypto_functions.EVP_PKEY_get0_RSA(evp_pkey_ptr),
+    );
 
     const rsa_public_key_part_n =
       "0x" + libcrypto_functions.BN_bn2hex(bignum_ptr_n).readUtf8String();

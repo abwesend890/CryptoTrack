@@ -331,20 +331,52 @@ module.exports = {
       ["pointer"], // argument types
     );
   },
-  // TODO for boringssl:
-  //  const BIGNUM *RSA_get0_n(const RSA *d);
-  //  const BIGNUM *RSA_get0_e(const RSA *d);
-  //  const BIGNUM *RSA_get0_d(const RSA *d);
-  //  const BIGNUM *RSA_get0_p(const RSA *d);
-  //  const BIGNUM *RSA_get0_q(const RSA *d);
-
-  // DUPLICATE
-  // get OBJ_nid2sn() {
-  //   return lazyNative(
-  //     // const char *OBJ_nid2sn(int n);
-  //     "OBJ_nid2sn",
-  //     "pointer", // return type
-  //     ["int"], // argument types
-  //   );
-  // },
+  get EVP_PKEY_get0_RSA() {
+    return lazyNative(
+      // const RSA *EVP_PKEY_get0_RSA(const EVP_PKEY *pkey);
+      "EVP_PKEY_get0_RSA",
+      "pointer", // return type
+      ["pointer"], // argument types
+    );
+  },
+  get RSA_get0_n() {
+    return lazyNative(
+      //  const BIGNUM *RSA_get0_n(const RSA *d);
+      "RSA_get0_n",
+      "pointer", // return type
+      ["pointer"], // argument types
+    );
+  },
+  get RSA_get0_e() {
+    return lazyNative(
+      //  const BIGNUM *RSA_get0_e(const RSA *d);
+      "RSA_get0_e",
+      "pointer", // return type
+      ["pointer"], // argument types
+    );
+  },
+  get RSA_get0_d() {
+    return lazyNative(
+      //  const BIGNUM *RSA_get0_d(const RSA *d);
+      "RSA_get0_d",
+      "pointer", // return type
+      ["pointer"], // argument types
+    );
+  },
+  get RSA_get0_p() {
+    return lazyNative(
+      //  const BIGNUM *RSA_get0_p(const RSA *d);
+      "RSA_get0_p",
+      "pointer", // return type
+      ["pointer"], // argument types
+    );
+  },
+  get RSA_get0_q() {
+    return lazyNative(
+      //  const BIGNUM *RSA_get0_q(const RSA *d);
+      "RSA_get0_q",
+      "pointer", // return type
+      ["pointer"], // argument types
+    );
+  },
 };

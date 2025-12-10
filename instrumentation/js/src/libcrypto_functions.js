@@ -379,4 +379,13 @@ module.exports = {
       ["pointer"], // argument types
     );
   },
+  // LIBRESSL / libcrypto.so.53
+  get EVP_MD_CTX_md() {
+    // const EVP_MD *EVP_MD_CTX_md(const EVP_MD_CTX *ctx);
+    return lazyNative(
+      "EVP_MD_CTX_md",
+      "pointer", // Return type
+      ["pointer"], // Argument type: pointer
+    );
+  },
 };

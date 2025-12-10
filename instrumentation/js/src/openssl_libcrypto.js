@@ -198,6 +198,13 @@ const intercept_helpers = {
     ptr.writeUtf8String(string);
     return ptr;
   },
+  getMdFromMdCTX: function (md_ctx_ptr) {
+    try {
+      return libcrypto_functions.EVP_MD_CTX_get0_md(md_ctx_ptr);
+    } catch {
+      return libcrypto_functions.EVP_MD_CTX_md(md_ctx_ptr);
+    }
+  },
   getMdNamePointer: function (md_ptr) {
     try {
       return libcrypto_functions.EVP_MD_get0_name(md_ptr);
@@ -1035,7 +1042,7 @@ const intercept_helpers = {
     self.s_ptr = args[2];
     // self.svalue = self.s_ptr.isNull() ? null : Memory.readUInt(self.s_ptr);
 
-    self.md_ptr = libcrypto_functions.EVP_MD_CTX_get0_md(self.evp_md_ctx_ptr);
+    self.md_ptr = intercept_helpers.getMdFromMdCTX(self.evp_md_ctx_ptr);
     self.md_size = intercept_helpers.getMdSize(self.md_ptr);
     self.mdvalue = intercept_helpers.readMemoryAsHexStringFromPtr(
       self.md_char_ptr,

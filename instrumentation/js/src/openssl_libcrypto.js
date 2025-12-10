@@ -2704,7 +2704,7 @@ rpc.exports.hookSslFunctions = async function () {
     // hooked_counter++;
     try {
       if (!intercept[fn.name]) {
-        if (global.program_options.print_function_trace)
+        if (global.program_options.full_function_trace)
           Interceptor.attach(fn.address, intercept["__default_intercept"]);
         continue;
       }

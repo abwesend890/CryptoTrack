@@ -1546,6 +1546,9 @@ const intercept = {
 
       this.evp_cipher_ctx_ptr = args[0];
 
+      if (this.evp_cipher_ctx_ptr.isNull())
+        return (this.meta.skip_internal_call = true);
+
       const result = {
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,

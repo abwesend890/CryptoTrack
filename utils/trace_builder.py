@@ -30,7 +30,7 @@ class TraceBuilder:
         if not os.path.exists("out"):
             os.mkdir("out")
 
-        log_file = f"out/{self._get_filename()}.log"
+        log_file = f"out/{self._get_filename()}"
         logger.info(f"logging event trace to {os.getcwd()}/{log_file}")
         return open(log_file, "w")
 

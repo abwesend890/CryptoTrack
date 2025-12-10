@@ -31,7 +31,6 @@ rpc.exports.setProgramOptions = function (args) {
 };
 canSetProgramOptions = true;
 
-const SKIP_FUNCTIONS = [];
 const DO_ONLY_FUNCTION_STARTING_WITH = [];
 
 // Helper variables to be filled during execution
@@ -167,7 +166,12 @@ function _add_meta_information(obj, functionName) {
 }
 
 function _shouldSkip(fn) {
-  if (SKIP_FUNCTIONS.includes(fn.name)) {
+  if (
+    global.program_options?.skip_function?.some((prefix) =>
+      fn.name.startsWith(prefix),
+    )
+  ) {
+    logger.debug(`Skipping function ${fn.name}`);
     return true;
   }
 

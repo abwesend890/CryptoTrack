@@ -116,6 +116,7 @@ def do_parse_args():
     )
 
     parser.add_argument("--full-function-trace", action="store_true", help="Print the full trace of all called functions.")
+    parser.add_argument('--skip-function', nargs='+', help='do not instrument functions which are prefixed with given strings. For example, --full-function-trace is used, you may want to skip instrumentation of functions prefixed with "BN_".', default=[])
 
     # Parse arguments
     args = parser.parse_args()

@@ -13,6 +13,7 @@ from typing import Tuple, List
 import psutil
 
 from utils.trace_builder import TraceBuilder
+from utils.helpers import PROGRAM_TITLE_NAME
 
 
 file_descriptors = dict()
@@ -353,3 +354,5 @@ async def attach_strace(args: Namespace, processes: List[Tuple[frida.core.Device
         tasks.append(
             loop.create_task(_spawn_strace_process(process_name, str(process.pid), trace_builder, cancel_context),
                              name=f"strace_pid_{process.pid}"))
+
+    logger.info(PROGRAM_TITLE_NAME + " strace started.")

@@ -1,9 +1,11 @@
 import json
+from .helpers import PROGRAM_TITLE_NAME
 import os
 import stat
 import threading
 import time
 import typing
+from loguru import logger
 from argparse import Namespace
 from datetime import datetime
 
@@ -24,11 +26,11 @@ class TraceBuilder:
         process_reference = self._args.pid if self._args.pid is not None else self._args.process_name
         timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
 
-        return f"{timestamp}_{process_reference}_ea_trace"
+        return f"out/{PROGRAM_TITLE_NAME}_{timestamp}_{process_reference}_trace.log"
 
     def _get_trace_file_object(self) -> typing.TextIO:
         log_file = self._get_filename()
-
+        logger.info(f"Writing trace to '{log_file}'.")
         if not os.path.exists(os.path.dirname(log_file)):
             os.makedirs(os.path.dirname(log_file), exist_ok=True)
 

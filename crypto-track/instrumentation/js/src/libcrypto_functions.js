@@ -14,7 +14,7 @@ function getModule() {
       "global.program_options is not set yet! Ensure you set it before calling native functions.",
     );
   }
-  logger.info(`Retrieving module ${global.program_options.lib}`);
+  logger.debug(`Retrieving module ${global.program_options.lib}`);
   // Get the module and cache it so we don't look it up every time
   cachedModule = Process.getModuleByName(global.program_options.lib);
   return cachedModule;

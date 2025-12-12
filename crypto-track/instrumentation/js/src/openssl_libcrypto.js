@@ -2809,7 +2809,7 @@ const intercept = {
 rpc.exports.hookSslFunctions = async function () {
   logger.debug("Waiting for program options to be set.");
   await waitForCondition(() => global.program_options != null);
-  logger.debug("Program options configured in frida script.");
+  logger.debug("Configuration for Frida script instrumentation is ready!");
   const module = Process.getModuleByName(global.program_options.lib);
   const exports = module.enumerateExports();
   const functions = _getModuleFunctions(global.program_options.lib);

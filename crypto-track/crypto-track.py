@@ -81,7 +81,7 @@ async def _attach_frida(processes):
         await script.exports_async.script_loaded()
         available_methods = script.list_exports_sync()
 
-        logger.debug(f"Available RPC Methods: {available_methods}" )
+        logger.trace(f"Available RPC Methods: {available_methods}" )
         script.exports_sync.set_program_options(args.__dict__)
 
         try:
@@ -109,13 +109,14 @@ async def _attach_frida(processes):
             if module != args.lib:
                 # just a assertion that the retrieved module name matches the one provided in the arguments
                 raise e
-            logger.error(f"The module << {module} >> could not be found in the target process.")
+            logger.critical(f"The module << {module} >> could not be found in the target process.")
             exit(1)
         # if args.exec:
         #     stdout, stderr = process.communicate()
         #     logger.debug(f"stdout: {stdout}")
         #     logger.debug(f"stderr: {stderr}")
 
+    logger.info(helpers.PROGRAM_TITLE_NAME + " frida instrumentation ready.")
 
 async def run():
     processes = process_utils.get_frida_session(args)
@@ -127,8 +128,8 @@ async def run():
     cancel_context = CancellationContext()
 
     try:
-        await asyncio.create_task(_attach_frida(processes))
         await asyncio.create_task(attach_strace(args, processes, trace_builder, cancel_context))
+        await asyncio.create_task(_attach_frida(processes))
         #
         # if args.exec:
         #     stdout, stderr = processes[0][1].communicate()

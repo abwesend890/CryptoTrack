@@ -2,6 +2,7 @@
 
 import asyncio
 import os.path
+import re
 from typing import List, Tuple
 
 import frida.core
@@ -82,21 +83,34 @@ async def _attach_frida(processes):
 
         logger.debug(f"Available RPC Methods: {available_methods}" )
         script.exports_sync.set_program_options(args.__dict__)
-        number_hooked, module_name_hooked, functions = await script.exports_async.hook_ssl_functions()
 
-        if args.print_function_names:
-            input("Press any key to continue...")
+        try:
+            number_hooked, module_name_hooked, functions = await script.exports_async.hook_ssl_functions()
 
-        if args.stdin is not None:
-            process.stdin.write(args.stdin)
+            if args.print_function_names:
+                input("Press any key to continue...")
 
-        if args.exec is None:
-            process_name = process.name()
-        else:
-            process_name = args.exec
+            if args.stdin is not None:
+                process.stdin.write(args.stdin)
 
-        logger.debug(
-            f"frida attached to {number_hooked} function calls ({module_name_hooked}) on '{process_name}' ({process.pid}) ...")
+            if args.exec is None:
+                process_name = process.name()
+            else:
+                process_name = args.exec
+
+            logger.debug(
+                f"frida attached to {number_hooked} function calls ({module_name_hooked}) on '{process_name}' ({process.pid}) ...")
+        except frida.core.RPCException as e:
+            res = re.match(r"Error: unable to find module '(.*)'\n.*", str(e))
+            module = res.groups(1)[0]
+            if res is None:
+                # if we could not match then it is another error
+                raise e
+            if module != args.lib:
+                # just a assertion that the retrieved module name matches the one provided in the arguments
+                raise e
+            logger.error(f"The module << {module} >> could not be found in the target process.")
+            exit(1)
         # if args.exec:
         #     stdout, stderr = process.communicate()
         #     logger.debug(f"stdout: {stdout}")

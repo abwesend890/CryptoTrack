@@ -132,7 +132,7 @@ async def run():
             await helpers.keep_script_running(processes)
     except asyncio.CancelledError:
         cancel_context.set()
-        logger.info(f"Stopping event aggregator.")
+        logger.info(f"Stopping CryptoTrack.")
         # print(f"{C_GREEN}[+] Stopping event aggregator...{C_END}")
 
 
@@ -141,9 +141,10 @@ if __name__ == "__main__":
     helpers.check_and_abort_if_running()
     args = argparse.do_parse_args()
     trace_builder: TraceBuilder = TraceBuilder(args)
+    logger.debug("Created trace builder.")
     if not args.skip_strace_logging:
         helpers.check_for_root()
     try:
         asyncio.run(run())
     except KeyboardInterrupt:
-        logger.info(f"Received CTRL-C, exiting event aggregator.")
+        logger.info(f"Received CTRL-C, exiting CryptoTrack.")

@@ -1,21 +1,21 @@
 import json
 import os
+import stat
 import threading
+import time
 import typing
 from argparse import Namespace
-from loguru import logger
-import time
 from datetime import datetime
 
 
 class TraceBuilder:
     def __init__(self, args):
         self._args: Namespace = args
-        self._file_descriptor: typing.TextIO = self._get_trace_file_descriptor()
+        self._trace_file_object: typing.TextIO = self._get_trace_file_object()
         self._lock = threading.Lock()
 
     def __del__(self):
-        self._file_descriptor.close()
+        self._trace_file_object.close()
 
     def _get_filename(self):
         if self._args.outfile is not None:
@@ -26,13 +26,30 @@ class TraceBuilder:
 
         return f"{timestamp}_{process_reference}_ea_trace"
 
-    def _get_trace_file_descriptor(self) -> typing.TextIO:
-        if not os.path.exists("out"):
-            os.mkdir("out")
+    def _get_trace_file_object(self) -> typing.TextIO:
+        log_file = self._get_filename()
 
-        log_file = f"out/{self._get_filename()}"
-        logger.info(f"logging event trace to {os.getcwd()}/{log_file}")
-        return open(log_file, "w")
+        if not os.path.exists(os.path.dirname(log_file)):
+            os.makedirs(os.path.dirname(log_file), exist_ok=True)
+
+        try:
+            # 1. Check if the file exists and what type it is
+            file_stat = os.stat(log_file)
+
+            if stat.S_ISFIFO(file_stat.st_mode):
+                # make the pipe writable without waiting for a reader
+                # the pipe is still blocking if not cleared
+                # still, this allows crypto-track to start tracing despite the pipe was not yet connected
+                fd = os.open(log_file, os.O_RDWR)
+                return os.fdopen(fd, "w", buffering=1)
+
+        except FileNotFoundError:
+            pass
+        except OSError:
+            pass
+
+            # FALLBACK: Open as a regular log file
+        return open(log_file, "w", buffering=1)
 
     def _get_constant_argument(self, payload, arg_name):
         value = payload.get(arg_name)
@@ -70,5 +87,5 @@ class TraceBuilder:
     def write_trace(self, payload):
         trace = self._build_trace(payload)
         with self._lock:
-            self._file_descriptor.write(json.dumps(trace) + "\n")
-            self._file_descriptor.flush()
+            self._trace_file_object.write(json.dumps(trace) + "\n")
+            self._trace_file_object.flush()

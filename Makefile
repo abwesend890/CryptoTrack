@@ -1,18 +1,6 @@
 default:
-	npx webpack
+	docker compose up --force-recreate
 
 build:
-	npx webpack
-
-install:
-	pipenv install
-	npm install
-
-shell:
-	pipenv shell || exit 0
-
-nginx: build shell
-	sudo env PATH=$(PATH) python ./event_aggregator.py -n nginx -l libcrypto.so.3 --outfile debug_now_nginx
-
-apache: build shell
-	sudo env PATH=$(PATH) python ./event_aggregator.py -n httpd -l libcrypto.so.3 --outfile debug_now_apache
+	docker compose up --build --force-recreate 
+	#docker compose up --build --force-recreate --no-log-prefix  

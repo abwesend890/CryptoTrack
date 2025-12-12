@@ -7,7 +7,7 @@ from typing import List, Tuple
 
 import psutil
 
-PROGRAM_TITLE_NAME = "Awesome Event Aggregator"
+PROGRAM_TITLE_NAME = "CryptoTrack"
 
 C_GREEN = '\033[92m'
 C_ORANGE = '\033[33m'

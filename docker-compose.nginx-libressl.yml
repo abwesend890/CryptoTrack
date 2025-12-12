@@ -1,0 +1,6 @@
+services:
+  crypto-track:
+    command: >
+      -n nginx
+      -l libcrypto.so.53
+      --outfile /out/nginx_libressl.log

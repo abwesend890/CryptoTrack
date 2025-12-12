@@ -3,4 +3,3 @@ default:
 
 build:
 	docker compose up --build --force-recreate 
-	#docker compose up --build --force-recreate --no-log-prefix  

@@ -1,0 +1,15 @@
+services:
+  crypto-track:
+    build: .
+    container_name: crypto-track
+    image: crypto-track
+    pid: host # pid: host -> Allows the container to see process IDs (PIDs) of the host system.
+    privileged: true # privileged: true -> Allows the container to use ptrace/frida to inject code.
+    volumes:
+      - ./out:/out
+    environment:
+      LOG_LEVEL: INFO
+    command: >
+      -n nginx
+      -l libcrypto.so.3
+      --outfile /out/outpipe

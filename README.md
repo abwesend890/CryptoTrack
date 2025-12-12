@@ -1,10 +1,20 @@
 # Crypto-Track
 
+## Configure
+Select the required environment variables in the `.env` file. 
+- Set `WEBSERVER` to `nginx` or `apache`. 
+- Set `SSL_LIBRARY` to `libressl`, `openssl`, or `boringssl`. 
+
+Note that Crypto-Track was developed primarily with support for `nginx` and `openssl`. 
+
+These environment variables select the compose file, which in turn defines the program arguments for `crypto-track`. 
+
+
 ## Run
 Run with `docker compose up -d --force-recreate`.
 
 ## Build & Run
-Build and run with `docker compose up -d --force-recreate --build`.
+If you run the container a second time after modifying source files, rebuild using `docker compose up -d --force-recreate --build`. 
 
 ## Reading trace files
 ### Using regular files
@@ -15,10 +25,15 @@ This enables reading log files in `./out/` on the host.
 ### Using pipes
 The container creates a pipe at `./out/outpipe` on the host and `/out/outpipe` inside the container. 
 
+Modify the commands in the chosen `docker-compose.yml` files so that the `--outfile` parameter points to `out/outpipe`.
+We provide a example with `docker-compose.pipe.yml`.
+
 To use anonymous pipes, run: 
-`docker compose up -d && cat ./out/outpipe | cat` 
+`docker compose up -d && cat ./out/outpipe | cat`.
 You may replace the second `cat` with any program that should consume the output. 
 
+If you start the container in detached mode (-d), you can later stop it with `docker compose down`. 
+Alternatively, start it in foreground mode and run `cat` from another terminal. 
 
 
 

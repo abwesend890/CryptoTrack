@@ -1,5 +1,5 @@
 services:
-  aggregator:
+  crypto-track:
     build: .
     container_name: crypto-track
     image: crypto-track
@@ -9,7 +9,3 @@ services:
       - ./out:/out
     environment:
       LOG_LEVEL: INFO
-    command: >
-      -n nginx
-      -l libcrypto.so.53
-      --outfile /out/outpipe

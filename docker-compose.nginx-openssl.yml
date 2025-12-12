@@ -1,0 +1,6 @@
+services:
+  crypto-track:
+    command: >
+      -n nginx
+      -l libcrypto.so.3
+      --outfile /out/nginx_openssl.log

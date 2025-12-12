@@ -1,0 +1,6 @@
+services:
+  crypto-track:
+    command: >
+      -n httpd
+      -l libcrypto.so.3
+      --outfile /out/apache_openssl.log

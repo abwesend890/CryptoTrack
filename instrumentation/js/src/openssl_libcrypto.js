@@ -2767,6 +2767,44 @@ const intercept = {
       send(result);
     },
   },
+  HMAC_Update: {
+    // int HMAC_Update(HMAC_CTX *ctx, const unsigned char *data, size_t len);
+    onEnter: function (args) {
+      _add_meta_information(this, "HMAC_Update");
+      if (this.meta.skip_internal_call) return;
+
+      this.evp_hmac_ctx_ptr = args[0];
+      this.data_ptr = args[1];
+      this.datalen = args[2].toInt32();
+
+      this.data = intercept_helpers.readMemoryAsHexStringFromPtr(
+        this.data_ptr,
+        this.datalen,
+      );
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        evp_hmac_ctx_ptr: this.evp_hmac_ctx_ptr,
+        data: this.data,
+      };
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        evp_hmac_ctx_ptr: this.evp_hmac_ctx_ptr,
+        data: this.data,
+      };
+      result.retval = retval;
+      send(result);
+    },
+  },
+  // HMAC_Final
+  // HMAC_CTX_free
+  // HMAC_CTX_get_md
 };
 
 rpc.exports.hookSslFunctions = async function () {

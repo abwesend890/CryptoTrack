@@ -1,4 +1,4 @@
-# Crypto-Track
+# CryptoTrack
 CryptoTrack creates a cryptographic trace which consists of newline-separated JSON objects. 
 The trace records defined execution points within libcrypto and network I/O system calls. 
 CryptoTrack provides structured input for deserialization and analysis, exposing parameters, pointer-extracted values, and return values.

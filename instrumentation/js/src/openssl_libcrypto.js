@@ -35,7 +35,6 @@ const DO_ONLY_FUNCTION_STARTING_WITH = [];
 
 // Helper variables to be filled during execution
 const function_store = {};
-let hooked_library = null;
 
 const utils = require("./utils");
 const logger = require("./logger");
@@ -75,7 +74,7 @@ function _get_backtrace(context) {
 }
 
 function _is_internal_call(backtrace) {
-  return backtrace[0].moduleName === hooked_library;
+  return backtrace[0].moduleName === global.program_options.lib;
 }
 
 function _skip_internal_call(backtrace) {
@@ -2812,7 +2811,6 @@ rpc.exports.hookSslFunctions = async function () {
   await waitForCondition(() => global.program_options != null);
   logger.debug("Program options configured in frida script.");
   const module = Process.getModuleByName(global.program_options.lib);
-  hooked_library = global.program_options.lib;
   const exports = module.enumerateExports();
   const functions = _getModuleFunctions(global.program_options.lib);
   const hooked_functions = [];

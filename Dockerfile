@@ -23,15 +23,15 @@ RUN rm out/outpipe; exit 0
 RUN mkdir -p out
 
 # Install node dependencies
-COPY ./crypto-track/webpack.config.js /crypto-track/
 COPY ./crypto-track/package.json /crypto-track/
 COPY ./crypto-track/package-lock.json /crypto-track/
+RUN npm install
 
 COPY ./crypto-track/instrumentation /crypto-track/instrumentation
-
-RUN npm install
+COPY ./crypto-track/webpack.config.js /crypto-track/
 RUN npx webpack
 
+# entrypoint starts CryptoTrack
 COPY ./entrypoint.sh /
 
 COPY ./crypto-track/crypto-track.py /crypto-track/

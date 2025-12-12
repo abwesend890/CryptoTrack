@@ -6,10 +6,10 @@ services:
     pid: host # pid: host -> Allows the container to see process IDs (PIDs) of the host system.
     privileged: true # privileged: true -> Allows the container to use ptrace/frida to inject code.
     volumes:
-      - ./out:/crypto-track/out
+      - ./out:/out
     environment:
       LOG_LEVEL: INFO
     command: >
       -n nginx
       -l libcrypto.so.53
-      --outfile out/outpipe
+      --outfile /out/outpipe

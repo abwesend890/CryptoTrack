@@ -1,6 +1,6 @@
 #!/bin/bash
 
-PIPE_PATH="/crypto-track/out/outpipe"
+PIPE_PATH="/out/outpipe"
 
 mkdir -p $(dirname "$PIPE_PATH")
 

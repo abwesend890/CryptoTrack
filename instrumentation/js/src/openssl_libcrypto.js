@@ -2701,6 +2701,30 @@ const intercept = {
       send(result);
     },
   },
+  HMAC_CTX_new: {
+    // this is used by libssl/libcrypto.so.53
+    // HMAC_CTX *HMAC_CTX_new(void);
+    onEnter: function (args) {
+      _add_meta_information(this, "HMAC_CTX_new");
+      if (this.meta.skip_internal_call) return;
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+      };
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+      };
+      result.retval = retval;
+      send(result);
+    },
+  },
 };
 
 rpc.exports.hookSslFunctions = async function () {

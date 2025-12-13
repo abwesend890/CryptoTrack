@@ -69,6 +69,13 @@ rule HMAC_Update_cont[no-decomp, trigger=[
 	<HMAC_Update_onLeave(hmac_ctx_ptr, data, md_ptr), retval>]]:
 	[ HmacContextUpdated(hmac_ctx_ptr, md_ptr, key, data_old) ] --[ ]-> [ HmacContextUpdated(hmac_ctx_ptr, md_ptr, key, cat(byte(data_old), byte(data))) ]	
 
+rule HMAC_Final[no-decomp, trigger=[
+	<HMAC_Final_onEnter(hmac_ctx_ptr), <>>, 
+	<HMAC_Final_onLeave(hmac_ctx_ptr, subalg, out), retval>]]:
+	[ HmacContextUpdated(hmac_ctx_ptr, md_ptr, key, data) ] --[ PPEvent(<HMAC(subalg, key, data), <out>>) ]-> [ HmacFinalized(hmac_ctx_ptr, md_ptr, key, data, out) ]	
+
+
+
 
 
 

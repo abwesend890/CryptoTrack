@@ -389,4 +389,12 @@ module.exports = {
       ["pointer"], // Argument type: pointer
     );
   },
+  get HMAC_CTX_get_md() {
+    // const EVP_MD *HMAC_CTX_get_md(const HMAC_CTX *ctx);
+    return lazyNative(
+      "HMAC_CTX_get_md",
+      "pointer", // Return type
+      ["pointer"], // Argument type: pointer
+    );
+  },
 };

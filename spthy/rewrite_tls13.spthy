@@ -35,10 +35,39 @@ rule writev[no-decomp, trigger=[
 // EVP_Q_mac
 // -----------------------------------------------
 
+// this rules is used by openssl
 rule EVP_Q_mac[no-decomp, trigger=[
 	<EVP_Q_mac_onEnter(out_ptr, outsize), <>>, 
 	<EVP_Q_mac_onLeave(out_ptr, outsize, 'HMAC', subalg, ossl_param_data, ossl_param_key, ossl_param_salt, data, key, out), retval>]]:
 	[ ] --[ PPEvent(<HMAC(subalg, key, data), <out>>) ]-> [ ]	
+
+
+// the following HMAC rules are used by libressl
+rule HMAC_CTX_new[no-decomp, trigger=[
+	<HMAC_CTX_new_onEnter(), <>>, 
+	<HMAC_CTX_new_onLeave(), <retval>>]]:
+	[ ] --[ ]-> [ HmacContextNew(retval) ]	
+
+rule HMAC_Init_ex[no-decomp, trigger=[
+	<HMAC_Init_ex_onEnter(hmac_ctx_ptr, key, key_len, md_ptr), <>>, 
+	<HMAC_Init_ex_onLeave(hmac_ctx_ptr, key, key_len, md_ptr), retval>]]:
+	[ HmacContextNew(hmac_ctx_ptr) ] --[ ]-> [ HmacContextInit(hmac_ctx_ptr, md_ptr, key) ]	
+
+
+// DigestUpdate is a inner function called by HMAC_Update
+// we use 4 triggers here due to TCO preventing CryptoTrack to hide DigestUpdate
+rule HMAC_Update[no-decomp, trigger=[
+	<HMAC_Update_onEnter(hmac_ctx_ptr, data), <>>, 
+	<EVP_DigestUpdate_onEnter(md_ctx_ptr, data, cnt), <>>, 
+	<EVP_DigestUpdate_onLeave(md_ctx_ptr, data, cnt), <retval_inner>>, 
+	<HMAC_Update_onLeave(hmac_ctx_ptr, data), <retval>>
+	]]:
+	[ HmacContextInit(hmac_ctx_ptr, md_ptr, key) ] --[ ]-> [ HmacContextUpdated(hmac_ctx_ptr, md_ptr, key, data) ]	
+
+rule HMAC_Update_cont[no-decomp, trigger=[
+	<HMAC_Update_onEnter(hmac_ctx_ptr, data), <>>, 
+	<HMAC_Update_onLeave(hmac_ctx_ptr, data, md_ptr), retval>]]:
+	[ HmacContextUpdated(hmac_ctx_ptr, md_ptr, key, data_old) ] --[ ]-> [ HmacContextUpdated(hmac_ctx_ptr, md_ptr, key, cat(byte(data_old), byte(data))) ]	
 
 
 

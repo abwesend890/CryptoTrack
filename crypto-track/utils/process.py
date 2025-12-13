@@ -1,7 +1,9 @@
 import subprocess
-from typing import List
+import sys
+from typing import List, Union
 from loguru import logger
 
+import time
 import psutil
 import frida
 import pty
@@ -27,19 +29,51 @@ def get_pid_by_name(process_name):
     return matching_pids
 
 
-def retrieve_process_id(process_name_or_id) -> List[int]:
-    if type(process_name_or_id) == str:
-        pids = get_pid_by_name(process_name_or_id)
-        if len(pids) < 1:
-            helpers.exit_error(
-                f"Process name \033[033m{process_name_or_id}\033[0m not found."
-            )
+# def retrieve_process_id(process_name_or_id) -> List[int]:
+#     if type(process_name_or_id) == str:
+#         pids = get_pid_by_name(process_name_or_id)
+#         if len(pids) < 1:
+#             helpers.exit_error(
+#                 f"Process name \033[033m{process_name_or_id}\033[0m not found."
+#             )
+#         return pids
+#
+#     if type(process_name_or_id) == int:
+#         pid = process_name_or_id
+#
+#     return [pid]
+
+def retrieve_process_id(process_name_or_id: Union[str, int]) -> List[int]:
+    # PID by int
+    if isinstance(process_name_or_id, int):
+        return [process_name_or_id]
+
+    # Process Name (with retry)
+    if isinstance(process_name_or_id, str):
+        return _wait_for_process_by_name(process_name_or_id)
+
+    raise AssertionError("process_name_or_id must be either a string or an integer")
+
+
+def _wait_for_process_by_name(process_name: str) -> List[int]:
+    # Try immediately (fast path)
+    pids = get_pid_by_name(process_name)
+    if pids:
         return pids
 
-    if type(process_name_or_id) == int:
-        pid = process_name_or_id
+    # If not found, enter the backoff loop
+    # The generator provides the exact seconds to sleep for each step
+    for sleep_seconds in helpers.exponential_backoff_timer(timeout=60):
+        logger.error(f"Process {process_name} not found, waiting for {sleep_seconds} seconds.")
+        time.sleep(sleep_seconds)
 
-    return [pid]
+        pids = get_pid_by_name(process_name)
+        if pids:
+            return pids
+
+    # Final failure after timeout
+    logger.critical(f"Process {process_name} not found. Exiting.")
+    sys.exit(1)
 
 
 def _attach_process(device, pid):

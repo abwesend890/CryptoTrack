@@ -3,7 +3,8 @@ import setproctitle
 import asyncio
 import os
 import sys
-from typing import List, Tuple
+import time
+from typing import List, Tuple, Iterator
 
 import psutil
 
@@ -58,3 +59,27 @@ def check_and_abort_if_running():
 
 def set_title():
     setproctitle.setproctitle(PROGRAM_TITLE_NAME)
+
+
+def exponential_backoff_timer(timeout: float, start_delay: float = 1.0, max_delay: float = 5.0) -> Iterator[float]:
+    """
+    Generator that yields sleep durations.
+    It handles the exponential math, the max cap, and the timeout boundaries.
+    """
+    start_time = time.monotonic()
+    deadline = start_time + timeout
+    current_delay = start_delay
+
+    while True:
+        # Check if we have time left
+        remaining_time = deadline - time.monotonic()
+        if remaining_time <= 0:
+            return  # Stop the generator (Timeout reached)
+
+        # Yield the sleep time:
+        # We pick the smaller of 'current_delay' or 'remaining_time'
+        # so we never sleep past the deadline.
+        yield min(current_delay, remaining_time)
+
+        # Calculate backoff for the NEXT iteration
+        current_delay = min(current_delay * 2, max_delay)

@@ -2801,9 +2801,52 @@ const intercept = {
       send(result);
     },
   },
-  // HMAC_Final
+  HMAC_Final: {
+    // int HMAC_Final(HMAC_CTX *ctx, unsigned char *md, unsigned int *len);
+    onEnter: function (args) {
+      _add_meta_information(this, "HMAC_Final");
+      if (this.meta.skip_internal_call) return;
+
+      this.evp_hmac_ctx_ptr = args[0];
+      this.char_md_ptr = args[1];
+      this.md_len_ptr = args[2];
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        evp_hmac_ctx_ptr: this.evp_hmac_ctx_ptr,
+      };
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+      //
+      this.md_len = this.md_len_ptr.readUInt();
+
+      this.data = intercept_helpers.readMemoryAsHexStringFromPtr(
+        this.char_md_ptr,
+        this.md_len,
+      );
+
+      this.subalg = intercept_helpers
+        .getMdNamePointer(
+          libcrypto_functions.HMAC_CTX_get_md(this.evp_hmac_ctx_ptr),
+        )
+        .readUtf8String();
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        evp_hmac_ctx_ptr: this.evp_hmac_ctx_ptr,
+        subalg: this.subalg,
+        out: this.data,
+      };
+      result.retval = retval;
+      send(result);
+    },
+  },
+
   // HMAC_CTX_free
-  // HMAC_CTX_get_md
 };
 
 rpc.exports.hookSslFunctions = async function () {

@@ -3,7 +3,7 @@ For a simpler execution, have a look at the README.md in the parent directory.
 If you want to execute CryptoTrack without docker, continue reading here.
 
 # CryptoTrack Requirements
-make sure to have `pipenv` and `npm` installed
+Make sure to have `pipenv` and `npm` installed.
 
 ## root privileges
 
@@ -18,6 +18,10 @@ Afterward, the virtual environment on the shell can be activated by using `pipen
 If we use `sudo` to execute python, the python path changes. Thus, we also loose the virtual environment.
 This can by circumvented by using `sudo env PATH=$PATH`.
 That way the correct python interpreter is kept when then `pipenv shell` was used.
+
+#### Alternative: python-sudo.sh
+You can also make use of the `python-sudo.sh` script and execute crypto-track as follows: `./python-sudo.sh crypto-track.py ...`.
+This also allows to execute CryptoTrack in Pycharm. Ensure to read the comments within `python-sudo.sh` if you want to use this.
 
 ## node modules
 Once `make install` is executed, next to the python environment, `npm` will install `webpack` to the development dependencies.
@@ -63,3 +67,8 @@ log levels are available:
 [//]: # (- ERROR)
 
 [//]: # (- CRITICAL)
+
+# Example CMD:
+- `./python-sudo.sh crypto-track.py -n nginx --outfile /tmp/trace.log`
+- `make && sudo env PATH=$PATH python ./crypto-track.py -n nginx -l libcrypto.so.3 --outfile /tmp/trace.log`
+

@@ -1,7 +1,8 @@
 # Low Level Execution
-For a simpler execution, have a look at the README.md in the parent directory
+For a simpler execution, have a look at the README.md in the parent directory.
+If you want to execute CryptoTrack without docker, continue reading here.
 
-# Crypto Track Requirements
+# CryptoTrack Requirements
 make sure to have `pipenv` and `npm` installed
 
 ## root privileges

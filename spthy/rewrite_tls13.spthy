@@ -75,6 +75,12 @@ rule HMAC_Final[no-decomp, trigger=[
 	[ HmacContextUpdated(hmac_ctx_ptr, md_ptr, key, data) ] --[ PPEvent(<HMAC(subalg, key, data), <out>>) ]-> [ HmacFinalized(hmac_ctx_ptr, md_ptr, key, data, out) ]	
 
 
+rule HMAC_CTX_free[no-decomp, trigger=[
+	<HMAC_CTX_free_onEnter(hmac_ctx_ptr), <>>, 
+	<HMAC_CTX_free_onLeave(hmac_ctx_ptr), retval>]]:
+	[ HmacFinalized(hmac_ctx_ptr, md_ptr, key, data, out) ] --[ ]-> [ ]	
+
+
 
 
 

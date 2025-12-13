@@ -2845,7 +2845,35 @@ const intercept = {
       send(result);
     },
   },
+  HMAC_CTX_free: {
+    // void HMAC_CTX_free(HMAC_CTX *ctx);
+    onEnter: function (args) {
+      _add_meta_information(this, "HMAC_CTX_free");
+      if (this.meta.skip_internal_call) return;
 
+      this.hmac_ctx_ptr = args[0];
+
+      if (this.hmac_ctx_ptr.isNull()) return;
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        hmac_ctx_ptr: this.hmac_ctx_ptr,
+      };
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+      if (this.hmac_ctx_ptr.isNull()) return;
+
+      const result = {
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        hmac_ctx_ptr: this.hmac_ctx_ptr,
+      };
+      result.retval = retval;
+      send(result);
+    },
+  },
   // HMAC_CTX_free
 };
 

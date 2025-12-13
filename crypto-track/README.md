@@ -1,17 +1,16 @@
 # Low Level Execution
-For a simpler execution, have a look at the README.md in the parent directory.
-If you want to execute CryptoTrack without docker, continue reading here.
+For a simpler execution, have a look at the `README.md` in the parent directory.
+If you want to execute CryptoTrack without `docker`, continue reading here.
 
 # CryptoTrack Requirements
 Make sure to have `pipenv` and `npm` installed.
 
 ## root privileges
-
-- CryptoTrack requires root privileges for frida and strace to work correctly.
+CryptoTrack requires root privileges for frida and strace to work correctly.
 
 ## pipenv
 
-The python virtual environment can be installed with `make install`
+The python virtual environment can be installed with `make install`.
 Afterward, the virtual environment on the shell can be activated by using `pipenv shell`.
 
 ### sudo with pipenv

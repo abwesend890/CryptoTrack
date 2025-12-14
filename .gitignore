@@ -5,3 +5,4 @@ node_modules/
 crypto-track/instrumentation/js/bundled_instrumentation.js
 .idea/
 *.pyc
+.env

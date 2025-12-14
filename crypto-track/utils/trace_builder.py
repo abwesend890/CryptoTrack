@@ -1,4 +1,6 @@
 import json
+from functools import cached_property
+
 from .helpers import PROGRAM_TITLE_NAME
 import os
 import stat
@@ -13,8 +15,11 @@ from datetime import datetime
 class TraceBuilder:
     def __init__(self, args):
         self._args: Namespace = args
-        self._trace_file_object: typing.TextIO = self._get_trace_file_object()
         self._lock = threading.Lock()
+
+    @cached_property
+    def _trace_file_object(self) -> typing.TextIO:
+        return self._get_trace_file_object()
 
     def __del__(self):
         self._trace_file_object.close()
@@ -30,12 +35,12 @@ class TraceBuilder:
 
     def _get_trace_file_object(self) -> typing.TextIO:
         log_file = self._get_filename()
-        logger.info(f"Writing trace to '{log_file}'.")
+        logger.info(f"Result Trace at: '{log_file}'")
         if not os.path.exists(os.path.dirname(log_file)):
             os.makedirs(os.path.dirname(log_file), exist_ok=True)
 
         try:
-            # 1. Check if the file exists and what type it is
+            # Check if the file exists and what type it is
             file_stat = os.stat(log_file)
 
             if stat.S_ISFIFO(file_stat.st_mode):
@@ -55,8 +60,6 @@ class TraceBuilder:
 
     def _get_constant_argument(self, payload, arg_name):
         value = payload.get(arg_name)
-        # if value is None:
-        #     return None
         result = dict(name=arg_name, type="constant", value=value)
         return result
 

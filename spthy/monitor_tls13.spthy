@@ -320,7 +320,7 @@ rule ReceiveClientHello [trigger=[<receive(), <data>>]]:
 	[ 	
 			// DEBUG_RECEIVED(first_message_container), 
 			// DEBUG_CLIENT_HELLO(client_hello_content), 
-			DEBUG_KEY_SHARE_NAME(client_key_share_entry_string),
+			// DEBUG_KEY_SHARE_NAME(client_key_share_entry_string),
 			CLIENT_KEY_EXCHANGE(client_key_exchange_value),
 			CAN_SEND_SERVER_HELLO_OR_HELLO_RETRY_REQUEST(),
 			!RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions_list), 

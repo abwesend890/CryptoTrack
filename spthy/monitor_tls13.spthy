@@ -469,7 +469,7 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		
 		// CERTIFICATE VERIFY
 		AEAD_TAGGED(certificate_verify_encryption_input_matched_by_encrypted_network_message, enc_certificate_verify_computed),
-		!SIGNATURE_OUTPUT(computed_signature),
+		SIGNATURE_OUTPUT(computed_signature),
 		NewRandom(new_random),
 		
 		// FINISHED

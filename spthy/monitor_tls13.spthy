@@ -516,7 +516,6 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 	]-> 
 	[ 
 		DEBUG_CERTIFICATE_RECORD_HANDSHAKE_MESSAGE_DECRYPTED(certificate_encryption_input),
-		DEBUG_PARSED_CERTIFICATE_ENCRYPTION_INPUT(parsed_certificate_encryption_input),
 		CAN_RECEIVE_FINISHED(),
 		Send(data), 
 		ParsedSend(message_container), 
@@ -735,8 +734,7 @@ rule enc_aead_hs_init [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
 		!KDF_s_hs_traffic_iv(nonce), 
 		ServerHandshakeSequenceNr(serverSequenceNr)]  
 	--[]-> 
-	[ ServerHandshakeSequenceNr(serverSequenceNr_inc), 
-		AEAD(invalue, outvalue, tag), 
+	[ ServerHandshakeSequenceNr(serverSequenceNr_inc),  
 		AEAD_TAGGED(invalue, cat(byte(outvalue), byte(tag))), DEBUG_ENCRYPTION_INDATA1(invalue) ]
 
 rule enc_aead_hs_cont [trigger=[<enc_aead(description, nonce, key, tag, aad, invalue), outvalue>]]:
@@ -750,7 +748,6 @@ rule enc_aead_hs_cont [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
 		// We prevent that this rule is triggered instead of rule enc_aead_hs_init by using Neq
 	--[ Neq(sqNr, '0x00') ]-> 
 	[ ServerHandshakeSequenceNr(sqNr_inc), 
-		AEAD(invalue, outvalue, tag), 
 		AEAD_TAGGED(invalue, cat(byte(outvalue), byte(tag))), 
 		DEBUG_ENCRYPTION_INDATA2(invalue)]	
 
@@ -764,7 +761,6 @@ rule enc_aead_ap_init [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
 		!KDF_s_ap_traffic_iv(iv), 
 		ServerApplicationSequenceNumber(serverSequenceNr)]  --[]-> 
 	[ ServerApplicationSequenceNumber(sqNr_inc), 
-		AEAD(invalue, outvalue, tag), 
 		AEAD_TAGGED(invalue, cat(byte(outvalue), byte(tag))), 
 		DEBUG_ENCRYPTION_INDATA3(invalue) ]
 

@@ -443,6 +443,11 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		plain_finished_content_network = slice(plain_finished_with_handshake_header, '4', '0')
 		// pepare verify that the tranmitted parsed server hello part is correctly used in the transcript hash
 
+
+		// CERTIFICATE
+		// parse decrypted certificate
+		// for some reason SpecMon does not resolve function calls in here
+		// parsed_certificate_encryption_input = parse_TLS(certificate_encryption_input)
 	in
 	[
 		// GENERAL
@@ -457,9 +462,13 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		CLIENT_HELLO_TRANSCRIPT_BY_NETWORK(client_hello_transcript_by_network),
 		
 		// ENCRYPTED EXTENSIONS
-		AEAD_TAGGED(encryption_input, computed_encrypted_extensions_with_tag),
+		AEAD_TAGGED(encrypted_extensions_encryption_input, computed_encrypted_extensions_with_tag),
+
+		// CERTIFICATE
+		AEAD_TAGGED(certificate_encryption_input, certificate_encrypted_record),
 		
 		// CERTIFICATE VERIFY
+		AEAD_TAGGED(certificate_verify_encryption_input_matched_by_encrypted_network_message, enc_certificate_verify_computed),
 		!SIGNATURE_OUTPUT(computed_signature),
 		NewRandom(new_random),
 		
@@ -467,7 +476,7 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		// when we send the finished message, we must have computed the HMAC with the verify data
 		// to get it, we first reverse match encryption operations to get the plaintext finished message
 		// then we can check if it is the output for a HMAC operation
-		AEAD_TAGGED(certificate_verify_encryption_input_matched_by_encrypted_network_message, enc_certificate_verify_computed),
+
 		AEAD_TAGGED(plain_finished_record_layer, enc_finished_computed),
 		HMAC_server(hmac_input, plain_finished_content_computed)
 	] 
@@ -478,6 +487,14 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		Eq(cat(byte(client_hello_transcript_by_network), byte(server_hello_by_network)), full_server_hello_transcript_by_network_and_hash),
 		// verify that the computed output and tag of encryption functions matches the encrypted message sent via the network
 		Eq(computed_encrypted_extensions_with_tag, network_transmitted_encrypted_extensions_with_tag),
+		// CERTIFICATE
+		// we append 0x16 as the encrypted record is suffixed with 0x16 to indicate protocol layer carried in this record
+		// we slice the frist 4 bytes from to strip the handshake header for a certificate message
+		Eq(certificate_encrypted_record, enc_certificate),
+
+
+
+
 		// WIP
 		// @Kevin: if i replace this with pattern matching on, why doesn't it work?
 		Eq(enc_certificate_verify, enc_certificate_verify_computed),
@@ -498,8 +515,8 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		Eq(sh_random, new_random)
 	]-> 
 	[ 
-		// DEBUG_PLAIN_FINISHED_CONTENT(plain_finished_content),
-		// DEBUG_PLAIN_FINISHED(plain_finished),
+		DEBUG_CERTIFICATE_RECORD_HANDSHAKE_MESSAGE_DECRYPTED(certificate_encryption_input),
+		DEBUG_PARSED_CERTIFICATE_ENCRYPTION_INPUT(parsed_certificate_encryption_input),
 		CAN_RECEIVE_FINISHED(),
 		Send(data), 
 		ParsedSend(message_container), 
@@ -507,10 +524,10 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		DEBUG_COMPUTED_SIGNATURE(computed_signature),
 		DEBUG_SIGNATURE_USED_IN_NETWORK_TRANSMISSION(signature_used_in_network_transmission_with_content_type),
 		DEBUG_SERVER_HELLO(sh_object),
-		DEBUG_SH_RAW_TRANSMITTED(server_hello_by_network)
+		DEBUG_SH_RAW_TRANSMITTED(server_hello_by_network),
 
 		// DEBUG_PARSED_ENCRYPTED_APP_DATA_EE(network_transmitted_encrypted_extensions_with_tag),
-		// DEBUG_PARSED_ENCRYPTED_APP_DATA_C(enc_certificate),
+		DEBUG_PARSED_ENCRYPTED_APP_DATA_C(enc_certificate)
 		// DEBUG_PARSED_ENCRYPTED_APP_DATA_CV(enc_certificate_verify),
 		// DEBUG_PARSED_ENCRYPTED_APP_DATA_F(enc_finished)
 	]

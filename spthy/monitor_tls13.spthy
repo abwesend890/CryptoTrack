@@ -138,7 +138,7 @@ rule hash_full_certificate_verify_transcript [trigger=[<hash(mdName, indata), <o
 	[ 
 		DEBUG_CERTIFICATE_VERIFY_TRANSCRIPT_BY_HASH(certificate_verify_transcript),
 		// the result of the hash function is used as input data for the HMAC operation
-		DIGEST_FOR_HMAC_SERVER(indata, outdata),
+		FULL_CERTIFICATE_VERIFY_TRANSCRIPT_DIGEST_FOR_HMAC_SERVER(indata, outdata),
 		FULL_CERTIFICATE_VERIFY_TRANSCRIPT(indata)
 	]
 
@@ -146,15 +146,24 @@ rule hash_full_certificate_verify_transcript [trigger=[<hash(mdName, indata), <o
 rule hash_full_server_finished_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
 	let 
 		indata = cat(byte(full_certificate_verify_transcript), byte(finished_transcript))
+
+		// encryption_input_full_certificate_verify_transcript = slice(full_certificate_verify_transcript_to_be_encrypted, '0', '-1')
 	in
 	[ 
+		// AEAD and AEAD_TAGGED are redundant currently afaik
+		// AEAD(invalue, outvalue, tag),
+		// AEAD_TAGGED(invalue, outvalue_tagged),
+		// DEBUG_ENCRYPTION_INDATA2(full_certificate_verify_transcript_to_be_encrypted),
 		FULL_CERTIFICATE_VERIFY_TRANSCRIPT(full_certificate_verify_transcript)
 	] 
+	// --[	Eq(encryption_input_full_certificate_verify_transcript, full_certificate_verify_transcript) ]-> 
 	--[	]-> 
 	[ 
+		// DEBUG_NOW_1(encryption_input_full_certificate_verify_transcript),
+		// DEBUG_NOW_2(full_certificate_verify_transcript),
 		DEBUG_SERVER_FINISHED_TRANSCRIPT_BY_HASH(finished_transcript),
 		// the result of the hash function is used as input data for the HMAC operation
-		DIGEST_FOR_HMAC_CLIENT(indata, outdata),
+		FULL_CERTIFICATE_VERIFY_TRANSCRIPT_DIGEST_FOR_HMAC_CLIENT(indata, outdata),
 		FULL_SERVER_FINISHED_TRANSCRIPT_HASH(outdata), FULL_SERVER_FINISHED_TRANSCRIPT_HASH(outdata),
 		FULL_SERVER_FINISHED_TRANSCRIPT_FOR_HASH_1(indata),
 		FULL_CERTIFICATE_VERIFY_TRANSCRIPT_FOR_COPY(full_certificate_verify_transcript)
@@ -184,7 +193,7 @@ rule hash_client_finished_transcript [trigger=[<hash(mdName, indata), <outdata>>
 	in
 	[ FULL_SERVER_FINISHED_TRANSCRIPT_FOR_HASH_2(full_server_finished_transcript) ] 
 	--[]-> 
-	[ CLIENT_FINISHED_TRANSCRIPT(client_finished_transcript) ]
+	[ DEBUG_CLIENT_FINISHED_TRANSCRIPT_BY_HASH(client_finished_transcript) ]
 
 // ----------------------------
 // ------ WIP -----
@@ -421,8 +430,12 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		enc_certificate_verify = getFromPairByIndex(getFromPairByIndex(application_data_cv_container, '1'), '1')
 		// parse finished
 		application_data_f_container = getFromPairByIndex(getFromPairByIndex(message_container, '1'), '4')
-		enc_finished = getFromPairByIndex(getFromPairByIndex(application_data_f_container, '1'), '1')
-
+		enc_finished_network = getFromPairByIndex(getFromPairByIndex(application_data_f_container, '1'), '1')
+		// finished verification
+		// the record layer wraps a 0x16 at the end (indicating handshake protocol type)
+		plain_finished_with_handshake_header = slice(plain_finished_record_layer, '0', '-1')
+		// the handshake header has 1 byte of handshake type (finished = 0x14) and 3 bytes of length
+		plain_finished_content_network = slice(plain_finished_with_handshake_header, '4', '0')
 		// pepare verify that the tranmitted parsed server hello part is correctly used in the transcript hash
 
 		// 1 byte HandshakeType CertificateVerify, 3 bytes payload length, 4 bytes signature alg infos
@@ -437,8 +450,13 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		AEAD_TAGGED(encryption_input, computed_encrypted_extensions_with_tag),
 		// certificate verify stuff
 		!SIGNATURE_OUTPUT(computed_signature),
+		NewRandom(new_random),
+		// when we send the finished message, we must have computed the HMAC with the verify data
+		// to get it, we first reverse match encryption operations to get the plaintext finished message
+		// then we can check if it is the output for a HMAC operation
 		AEAD_TAGGED(certificate_verify_encryption_input_matched_by_encrypted_network_message, enc_certificate_verify_computed),
-		NewRandom(new_random)
+		AEAD_TAGGED(plain_finished_record_layer, enc_finished_computed),
+		HMAC_server(hmac_input, plain_finished_content_computed)
 	] 
 	--[ 
 		// verify that we indeed parsed a server hello
@@ -459,10 +477,16 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 			// ContentType is Handshake = 0x16 - can be hardcoded
 		Eq(signature_used_in_network_transmission_with_content_type, cat(byte(computed_signature), byte('0x16'))),
 
+		// this belongs to finished verification
+		Eq(enc_finished_computed, enc_finished_network),
+		Eq(plain_finished_content_network, plain_finished_content_computed),
+
 		// @Kevin: if i replace this with pattern matching, why doesn't it work?
 		Eq(sh_random, new_random)
 	]-> 
 	[ 
+		// DEBUG_PLAIN_FINISHED_CONTENT(plain_finished_content),
+		// DEBUG_PLAIN_FINISHED(plain_finished),
 		CAN_RECEIVE_FINISHED(),
 		Send(data), 
 		ParsedSend(message_container), 
@@ -515,12 +539,12 @@ rule HMAC_server[no-decomp, trigger=[<HMAC(subalg, key, indata), <out>>]]:
 	[ 
 		KDF_s_finished_secret(key), 
 		// assert correct indata is used, indata is the digest message here
-		DIGEST_FOR_HMAC_SERVER(hashed_data, indata)
+		FULL_CERTIFICATE_VERIFY_TRANSCRIPT_DIGEST_FOR_HMAC_SERVER(hashed_data, indata)
 		// TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(hashed_data, indata) 
 	] 
 	--[]-> 
 	[ 
-		HMAC(indata, out)
+		HMAC_server(indata, out)
 		// We keep this for later verification
 		// TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(hashed_data, indata) 
 	]	
@@ -529,7 +553,7 @@ rule HMAC_server[no-decomp, trigger=[<HMAC(subalg, key, indata), <out>>]]:
 rule HMAC_client[no-decomp, trigger=[<HMAC(subalg, key, indata), <out>>]]:
 	[ 
 		KDF_c_finished_secret(key),
-		DIGEST_FOR_HMAC_CLIENT(hashed_data, indata)
+		FULL_CERTIFICATE_VERIFY_TRANSCRIPT_DIGEST_FOR_HMAC_CLIENT(hashed_data, indata)
 		// TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(hashed_data, indata) 
 	] 
 	--[]-> 

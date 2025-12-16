@@ -549,11 +549,32 @@ rule ReceivedFinishedAndContent [trigger=[<receive(), <data>>]]:
 
 
 
-// rule Send [trigger=[<send(), <data>>]]:
-// 	let
-// 		answer = parse_TLS(data)
-// 	in
-// 	[ ] --[ ]-> [ Send(data), ParsedSend(answer) ]
+rule SendNewSessionTicket [trigger=[<send(), <data>>]]:
+	// at this point we should not need the parser for encrypted content anymore
+	// except if there are multiple records...
+	// which is not the case in my test cases
+	// let
+		// strip the record header to get the new session ticket handshake message
+		// 1 byte handshake content type application data 0x17
+		// 2 byte tls version 0x0303
+		// 2 byte length
+		// 
+		// data = cat(byte('0x17'), byte('0x0303'), byte(new_session_ticket_length_and_content))
+		// encrypted_new_session_ticket_by_network = slice(new_session_ticket_length_and_content, '2', '0')
+	// in
+	[ 
+		// AEAD_TAGGED(m1, m2),
+		CLIENT_HMAC_VERIFIED()
+		// AEAD_TAGGED(plain_new_session_ticket, encrypted_new_session_ticket_computed) 
+		
+	] 
+	--[ 
+		// Eq(encrypted_new_session_ticket_by_network, encrypted_new_session_ticket_computed) 
+	]-> 
+	[ 
+		// DEBUG_ENCRYPTED_NEW_SESSION_TICKET_CONTENT(encrypted_new_session_ticket_computed),
+		// DEBUG_PLAIN_NEW_SESSION_TICKET_CONTENT(plain_new_session_ticket),
+		SendApplicationData(data) ]
 
 
 
@@ -601,8 +622,7 @@ rule HMAC_client[no-decomp, trigger=[<HMAC(subalg, key, indata), <out>>]]:
 		Eq(slice(handshake_plain_client_finished_message, '4', '0'), cat(byte(out), byte('0x16'))) 
 	]-> 
 	[ 
-		// DEBUG_PLAIN_CLIENT_FINISHED(handshake_plain_client_finished_message),
-		// HMAC_client(indata, out)
+		CLIENT_HMAC_VERIFIED()
 	]	
 
 
@@ -630,7 +650,6 @@ rule EVP_DigestSign[no-decomp, trigger=[<DigestSign(md_name, rsa_private_key_par
 // ------ KEY SCHEDULE / DERIVATION ------
 // ---------------------------------------
 // Notes:
-// 	ossl_param_prefix is 746c73313320 = 'tls13 ' in hex
 // 	mode 1 is HKDF extract
 //  mode 2 is HKDF expand
 
@@ -786,7 +805,7 @@ rule enc_aead_ap_cont [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
 	in
 	[ ServerApplicationSequenceNumber(sqNr), !KDF_s_ap_traffic_key(key), !KDF_s_ap_traffic_iv(iv)]  
 	--[ Neq(sqNr, '0x00') ]-> 
-	[ ServerApplicationSequenceNumber(sqNr_inc), AEAD(invalue, outvalue, tag)]
+	[ ServerApplicationSequenceNumber(sqNr_inc), AEAD(invalue, outvalue, tag), AEAD_TAGGED(invalue, cat(byte(outvalue), byte(tag)))]
 
 
 

@@ -15,7 +15,8 @@ macros:
 // macro name      data             server name        service name            Request Name   parameter
   parse_TLS(plain_data) = getFromPairByIndex(grpc('127.0.0.1:50051', 'Tls13Parser.Generic', 'Parse', plain_data), '0'),
   // Note: we unwrap with getFromPairByIndex as the parser returns a list of parsed messages, for now i assume only 1 message is returned
-  parse_TLSHelloRetryRequest(plain_data) = getFromPairByIndex(grpc('127.0.0.1:50051', 'Tls13Parser.Specific', 'ParseHelloRetryRequest', plain_data), '0')
+  parse_TLSHelloRetryRequest(plain_data) = getFromPairByIndex(grpc('127.0.0.1:50051', 'Tls13Parser.Specific', 'ParseHelloRetryRequest', plain_data), '0'),
+  parse_TLSGetKeyShareExtension(plain_data) = getFromPairByIndex(grpc('127.0.0.1:50051', 'Tls13Parser.Specific', 'GetKeyShareExtension', plain_data), '0')
 
   // if i use macros and want to put snd outside of the macro, it errors as grpc is not yet resolved
 #endif
@@ -301,7 +302,7 @@ rule ReceiveClientHello [trigger=[<receive(), <data>>]]:
 		extensions_list = getFromPairByIndex(getFromPairByIndex(client_hello_content, '5'), '1')
 		
 		// this key share is only used if there is no follow up HelloRetryRequest
-		client_key_share_entry_extension = getFromPairByIndex(grpc('127.0.0.1:50051', 'Tls13Parser.Specific', 'GetKeyShareExtension', data), '0')
+		client_key_share_entry_extension = parse_TLSGetKeyShareExtension(data)
 		client_key_share_entry_string = getFromPairByIndex(client_key_share_entry_extension, '0')
 		client_key_share_entry_list = getFromPairByIndex(client_key_share_entry_extension, '1')
 		client_key_exchange_container = getFromPairByIndex(getFromPairByIndex(client_key_share_entry_list, '0'), '1')
@@ -386,7 +387,7 @@ rule ReceiveChangeCipherSpecAndClientHello [trigger=[<receive(), <data>>]]:
 
 		extensions_list = getFromPairByIndex(getFromPairByIndex(client_hello_content, '5'), '1')
 		
-		client_key_share_entry_extension = getFromPairByIndex(grpc('127.0.0.1:50051', 'Tls13Parser.Specific', 'GetKeyShareExtension', data), '0')
+		client_key_share_entry_extension = parse_TLSGetKeyShareExtension(data)
 		client_key_share_entry_string = getFromPairByIndex(client_key_share_entry_extension, '0')
 		client_key_share_entry_list = getFromPairByIndex(client_key_share_entry_extension, '1')
 		client_key_exchange_container = getFromPairByIndex(getFromPairByIndex(client_key_share_entry_list, '0'), '1')

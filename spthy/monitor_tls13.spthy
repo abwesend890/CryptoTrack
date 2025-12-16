@@ -544,9 +544,16 @@ rule ReceivedFinishedAndContent [trigger=[<receive(), <data>>]]:
 	in
 	[ CAN_RECEIVE_FINISHED() ] 
 	--[ ]-> 
-	[ DEBUG_CLIENT_FINISHED_TRANSCRIPT(finished_transcript),
+	[ CLIENT_FINISHED_TRANSCRIPT_BY_NETWORK(finished_transcript),
 		DEBUG_APPLICATION_DATA(application_data_transcript) ]
 
+
+
+// rule Send [trigger=[<send(), <data>>]]:
+// 	let
+// 		answer = parse_TLS(data)
+// 	in
+// 	[ ] --[ ]-> [ Send(data), ParsedSend(answer) ]
 
 
 
@@ -789,7 +796,7 @@ rule enc_aead_ap_cont [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
 
 // the only valid occurance I observed was to decrypt the client finished message
 rule dec_aead_hs [trigger=[<dec_aead(description, iv, key, tag, aad, invalue), outvalue>]]:
-	[ DEBUG_CLIENT_FINISHED_TRANSCRIPT(client_finished_transcript),
+	[ CLIENT_FINISHED_TRANSCRIPT_BY_NETWORK(client_finished_transcript),
 		KDF_c_hs_traffic_key(key), 
 		KDF_c_hs_traffic_iv(iv)
 	] 

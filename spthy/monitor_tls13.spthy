@@ -324,8 +324,8 @@ rule ReceiveClientHello [trigger=[<receive(), <data>>]]:
 			CLIENT_KEY_EXCHANGE(client_key_exchange_value),
 			CAN_SEND_SERVER_HELLO_OR_HELLO_RETRY_REQUEST(),
 			!RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions_list), 
-			CLIENT_HELLO_RECORD_BY_NETWORK_1(data),
-			CLIENT_HELLO_RECORD_BY_NETWORK_2(data)
+			CLIENT_HELLO_RECORD_BY_NETWORK_1(data)
+			// CLIENT_HELLO_RECORD_BY_NETWORK_2(data)
 			
   ]	
 
@@ -735,7 +735,7 @@ rule enc_aead_hs_init [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
 		ServerHandshakeSequenceNr(serverSequenceNr)]  
 	--[]-> 
 	[ ServerHandshakeSequenceNr(serverSequenceNr_inc),  
-		AEAD_TAGGED(invalue, cat(byte(outvalue), byte(tag))), DEBUG_ENCRYPTION_INDATA1(invalue) ]
+		AEAD_TAGGED(invalue, cat(byte(outvalue), byte(tag))) ]
 
 rule enc_aead_hs_cont [trigger=[<enc_aead(description, nonce, key, tag, aad, invalue), outvalue>]]:
 	let 
@@ -748,8 +748,7 @@ rule enc_aead_hs_cont [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
 		// We prevent that this rule is triggered instead of rule enc_aead_hs_init by using Neq
 	--[ Neq(sqNr, '0x00') ]-> 
 	[ ServerHandshakeSequenceNr(sqNr_inc), 
-		AEAD_TAGGED(invalue, cat(byte(outvalue), byte(tag))), 
-		DEBUG_ENCRYPTION_INDATA2(invalue)]	
+		AEAD_TAGGED(invalue, cat(byte(outvalue), byte(tag))) ]	
 
 
 rule enc_aead_ap_init [trigger=[<enc_aead(description, nonce, key, tag, aad, invalue), outvalue>]]:
@@ -799,25 +798,6 @@ rule dec_aead_ap_cont [trigger=[<dec_aead(description, nonce, key, tag, aad, inv
 	in
 	[ ClientSequenceNr(sqNr), !KDF_c_ap_traffic_key(key), !KDF_c_ap_traffic_iv(iv)  ] --[ ]-> [ ClientSequenceNr(sqNr_inc), DecryptedApplicationAAD(aad, invalue, outvalue)]	
 
-
-
-
-// ----------------------------
-// ------ NOT IMPLEMENTED -----
-// ----------------------------
-
-
-
-
-
-// I probably get the ltk through the Digest Sign Operation; but for now we continue with the order
-// rule (modulo E) Register_pk:
-//    [ Fr( ~ltkA ) ]
-//   --[ GenLtk( $A, ~ltkA ), HonestUse( ~ltkA ) ]->
-//    [ !Ltk( $A, ~ltkA ), !Pk( $A, pk(~ltkA) ), Out( pk(~ltkA) ) ]
-
-// rule (modulo E) Register_pk:
-//    [ PublicKey(pk) ] --[  ]-> [ !Ltk( $A, ~ltkA ), !Pk( $A, pk(~ltkA) ), Out( pk(~ltkA) ) ]
 
 
 end

@@ -537,14 +537,15 @@ rule ReceivedFinishedAndContent [trigger=[<receive(), <data>>]]:
 	let
 		message_container = parse_TLS(data)
 		finished_container = getFromPairByIndex(getFromPairByIndex(message_container, '1'), '0')
+		finished_transcript = getFromPairByIndex(getFromPairByIndex(finished_container, '1'), '1')
 		application_data_container = getFromPairByIndex(getFromPairByIndex(message_container, '1'), '1')
+		application_data_transcript = getFromPairByIndex(getFromPairByIndex(application_data_container, '1'), '1')
 
 	in
 	[ CAN_RECEIVE_FINISHED() ] 
 	--[ ]-> 
-	[ DEBUG_MESSAGE_CONTAINER(message_container), 
-		DEBUG_FINISHED(finished_container), 
-		DEBUG_APPLICATION_DATA(application_data_container) ]
+	[ DEBUG_CLIENT_FINISHED_TRANSCRIPT(finished_transcript),
+		DEBUG_APPLICATION_DATA(application_data_transcript) ]
 
 
 
@@ -580,14 +581,21 @@ rule HMAC_server[no-decomp, trigger=[<HMAC(subalg, key, indata), <out>>]]:
 
 
 rule HMAC_client[no-decomp, trigger=[<HMAC(subalg, key, indata), <out>>]]:
-	[ 
+	[ // TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(hashed_data, indata) 
 		KDF_c_finished_secret(key),
-		FULL_CERTIFICATE_VERIFY_TRANSCRIPT_DIGEST_FOR_HMAC_CLIENT(hashed_data, indata)
-		// TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(hashed_data, indata) 
+		FULL_CERTIFICATE_VERIFY_TRANSCRIPT_DIGEST_FOR_HMAC_CLIENT(hashed_data, indata),
+		PLAIN_CLIENT_FINISHED(handshake_plain_client_finished_message)
 	] 
-	--[]-> 
+	--[ 
+		// verify that verify_data of the finished handshake protocol header retrieved in transmission matches
+		// the computed HMAC output for the client
+		// At the start we remove 1 byte handshake content type and 3 bytes length 
+		// At the end we match 1 byte record content type (handshake = 0x16)
+		Eq(slice(handshake_plain_client_finished_message, '4', '0'), cat(byte(out), byte('0x16'))) 
+	]-> 
 	[ 
-		// TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(hashed_data, indata) 
+		// DEBUG_PLAIN_CLIENT_FINISHED(handshake_plain_client_finished_message),
+		// HMAC_client(indata, out)
 	]	
 
 
@@ -779,8 +787,16 @@ rule enc_aead_ap_cont [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
 // ------ DECRYPTION ------
 // ----------------------------
 
+// the only valid occurance I observed was to decrypt the client finished message
 rule dec_aead_hs [trigger=[<dec_aead(description, iv, key, tag, aad, invalue), outvalue>]]:
-	[ KDF_c_hs_traffic_key(key), KDF_c_hs_traffic_iv(iv) ] --[ ]-> [ DecryptedHandshakeAAD(aad, invalue, outvalue, tag)]	
+	[ DEBUG_CLIENT_FINISHED_TRANSCRIPT(client_finished_transcript),
+		KDF_c_hs_traffic_key(key), 
+		KDF_c_hs_traffic_iv(iv)
+	] 
+	--[ Eq(client_finished_transcript, cat(byte(invalue), byte(tag)))
+	]-> 
+	[ DecryptedHandshakeAAD(aad, invalue, outvalue, tag), 
+		PLAIN_CLIENT_FINISHED(outvalue) ]	
 
 
 rule dec_aead_ap_init [trigger=[<dec_aead(description, nonce, key, tag, aad, invalue), outvalue>]]:

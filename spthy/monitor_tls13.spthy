@@ -557,26 +557,25 @@ rule SendNewSessionTicket [trigger=[<send(), <data>>]]:
 	// at this point we should not need the parser for encrypted content anymore
 	// except if there are multiple records...
 	// which is not the case in my test cases
-	// let
+	let
 		// strip the record header to get the new session ticket handshake message
 		// 1 byte handshake content type application data 0x17
 		// 2 byte tls version 0x0303
 		// 2 byte length
 		// 
-		// data = cat(byte('0x17'), byte('0x0303'), byte(new_session_ticket_length_and_content))
-		// encrypted_new_session_ticket_by_network = slice(new_session_ticket_length_and_content, '2', '0')
-	// in
+		data = cat(byte('0x17'), byte('0x0303'), byte(new_session_ticket_length_and_content))
+		encrypted_new_session_ticket_by_network = slice(new_session_ticket_length_and_content, '2', '0')
+	in
 	[ 
 		// AEAD_TAGGED(m1, m2),
+		AEAD_TAGGED(plain_new_session_ticket, encrypted_new_session_ticket_computed),
 		CLIENT_HMAC_VERIFIED()
-		// AEAD_TAGGED(plain_new_session_ticket, encrypted_new_session_ticket_computed) 
 		
 	] 
 	--[ 
-		// Eq(encrypted_new_session_ticket_by_network, encrypted_new_session_ticket_computed) 
+		Eq(encrypted_new_session_ticket_by_network, encrypted_new_session_ticket_computed) 
 	]-> 
 	[ 
-		// DEBUG_ENCRYPTED_NEW_SESSION_TICKET_CONTENT(encrypted_new_session_ticket_computed),
 		// DEBUG_PLAIN_NEW_SESSION_TICKET_CONTENT(plain_new_session_ticket),
 		SendApplicationData(data) ]
 

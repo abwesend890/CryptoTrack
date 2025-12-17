@@ -43,10 +43,25 @@ function getCodeLocation() {
   return loc.join("\n").trim();
 }
 
+function lazyNative(name, retType, argTypes, getModuleFunction) {
+  let func = null;
+  return function (...args) {
+    // Initialize on first call
+    if (!func) {
+      const mod = getModuleFunction();
+      const ptr = mod.findExportByName(name);
+      if (!ptr) throw new Error(`Export ${name} not found in ${mod.name}`);
+      func = new NativeFunction(ptr, retType, argTypes);
+    }
+    return func(...args);
+  };
+}
+
 module.exports.prefix_entries = prefix_entries;
 module.exports.sortKeysFor = sortKeysFor;
 module.exports.toHexRepr = toHexRepr;
 module.exports.raiseError = raiseException;
 module.exports.flatMerge = flatMerge;
+module.exports.lazyNative = lazyNative;
 
 module.exports.getCodeLocation = getCodeLocation;

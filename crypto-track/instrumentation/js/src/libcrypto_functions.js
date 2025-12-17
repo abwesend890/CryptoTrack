@@ -1,11 +1,9 @@
-// Supported types:
-// void, pointer, int, uint, long, ulong, char, uchar, float, double, int8, uint8, int16, uint16, int32, uint32, int64, uint64 and bool.
 const logger = require("./logger");
+const utils = require("./utils");
 
 let cachedModule = null;
 
-// Helper to resolve the module safely
-function getModule() {
+function getLibcryptoModule() {
   if (cachedModule) return cachedModule;
 
   // Check if options exist yet
@@ -20,19 +18,9 @@ function getModule() {
   return cachedModule;
 }
 
-function lazyNative(name, retType, argTypes) {
-  let func = null;
-  return function (...args) {
-    // Initialize on first call
-    if (!func) {
-      const mod = getModule(); // This will trigger the error if options aren't ready
-      const ptr = mod.findExportByName(name);
-      if (!ptr) throw new Error(`Export ${name} not found in ${mod.name}`);
-      func = new NativeFunction(ptr, retType, argTypes);
-    }
-    return func(...args);
-  };
-}
+const lazyNative = (...args) => {
+  return utils.lazyNative(...args, getLibcryptoModule);
+};
 
 module.exports = {
   // OPENSSL / libcrypto.so.3

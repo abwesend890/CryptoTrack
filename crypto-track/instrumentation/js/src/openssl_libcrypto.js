@@ -40,11 +40,8 @@ const utils = require("./utils");
 const logger = require("./logger");
 const libcrypto_constants = require("./libcrypto_constants");
 const libcrypto_functions = require("./libcrypto_functions");
+const libc_functions = require("./libc_functions");
 
-// const java_bridge = require("/home/nico/.local/share/virtualenvs/libcrypto_instrumentation-wXYUQ4yV/lib/python3.13/site-packages/frida_tools/bridges/java.js");
-
-// logger.info(java_bridge);
-// This area hold configuration variables helping to restrict functions being hooked
 const functionNameSuffix = {
   onEnter: "_onEnter",
   onLeave: "_onLeave",
@@ -161,7 +158,11 @@ function _add_meta_information(obj, functionName) {
     obj.meta.functionName + functionNameSuffix.onEnter;
   obj.meta.functionNameOnLeave =
     obj.meta.functionName + functionNameSuffix.onLeave;
+  obj.meta.enterTimestamp = libc_functions.getNanoseconds();
   logger.trace("Function Context: " + JSON.stringify(obj));
+}
+function _add_exit_timestamp_to_meta_information(obj) {
+  obj.meta.exitTimestamp = libc_functions.getNanoseconds();
 }
 
 function _shouldSkip(fn) {
@@ -595,6 +596,7 @@ const intercept_helpers = {
     intercept_helpers.EVP_CipherInit_update_key_iv_enc(this);
 
     const result = {
+      timestamp: this.meta.enterTimestamp,
       backtrace: this.meta.backtrace,
       functionName: this.meta.functionNameOnEnter,
       cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
@@ -614,6 +616,7 @@ const intercept_helpers = {
     intercept_helpers.EVP_CipherInit_update_key_iv_enc(this);
 
     const result = {
+      timestamp: this.meta.enterTimestamp,
       backtrace: this.meta.backtrace,
       functionName: this.meta.functionNameOnEnter,
       cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
@@ -633,6 +636,7 @@ const intercept_helpers = {
     intercept_helpers.EVP_CipherInit_update_key_iv_enc(this);
 
     const result = {
+      timestamp: this.meta.enterTimestamp,
       backtrace: this.meta.backtrace,
       functionName: this.meta.functionNameOnEnter,
       cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
@@ -704,10 +708,12 @@ const intercept_helpers = {
   },
   handleOnLeave_EVP_CipherInit: function (retval) {
     if (this.meta.skip_internal_call) return;
+    _add_exit_timestamp_to_meta_information(this);
 
     intercept_helpers.EVP_CipherInit_update_key_iv_enc(this);
 
     const result = {
+      timestamp: this.meta.exitTimestamp,
       backtrace: this.meta.backtrace,
       functionName: this.meta.functionNameOnLeave,
       cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
@@ -750,6 +756,7 @@ const intercept_helpers = {
       0;
 
     const result = {
+      timestamp: this.meta.enterTimestamp,
       backtrace: this.meta.backtrace,
       functionName: this.meta.functionNameOnEnter,
       cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
@@ -763,6 +770,7 @@ const intercept_helpers = {
   },
   handleOnLeave_EVP_CipherUpdate: function (retval) {
     if (this.meta.skip_internal_call) return;
+    _add_exit_timestamp_to_meta_information(this);
 
     const outlen = this.outlen_ptr.readUInt();
     const function_output_hex = intercept_helpers.readMemoryAsHexStringFromPtr(
@@ -771,6 +779,7 @@ const intercept_helpers = {
     );
 
     const result = {
+      timestamp: this.meta.exitTimestamp,
       backtrace: this.meta.backtrace,
       functionName: this.meta.functionNameOnLeave,
       cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
@@ -783,15 +792,6 @@ const intercept_helpers = {
     };
     result.retval = retval;
     send(result);
-
-    // send(`[LEAVE] Function: ${DebugSymbol.fromAddress(this.context.pc).name}
-    //     Cipher CTX PTR: ${this.evp_cipher_ctx_ptr}
-    //     description: ${description.toUpperCase()}
-    //     In (length: ${this.inlen}, HEX): ${this.invalue_hex}
-    //     Out (length: ${outlen}, HEX): ${function_output_hex}
-    //     In (length: ${this.inlen}, string): ${this.invalue_string}
-    //     Out (length: ${outlen}, string): ${function_output}
-    //     `)
   },
   handleOnEnter_EVP_CipherFinal: function (args, self, functionName) {
     _add_meta_information(self, functionName);
@@ -805,6 +805,7 @@ const intercept_helpers = {
       .toUpperCase();
 
     const result = {
+      timestamp: self.meta.enterTimestamp,
       backtrace: self.meta.backtrace,
       functionName: self.meta.functionNameOnEnter,
       cipher_ctx_ptr: self.evp_cipher_ctx_ptr,
@@ -814,6 +815,7 @@ const intercept_helpers = {
   },
   handleOnLeave_EVP_CipherFinal: function (retval) {
     if (this.meta.skip_internal_call) return;
+    _add_exit_timestamp_to_meta_information(this);
 
     const outlen = this.outlen_ptr.readUInt();
     const out_hex = intercept_helpers.readMemoryAsHexStringFromPtr(
@@ -822,6 +824,7 @@ const intercept_helpers = {
     );
 
     const result = {
+      timestamp: this.meta.exitTimestamp,
       backtrace: this.meta.backtrace,
       functionName: this.meta.functionNameOnLeave,
       cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
@@ -840,6 +843,7 @@ const intercept_helpers = {
     this.num = args[1].toInt32();
 
     const result = {
+      timestamp: this.meta.enterTimestamp,
       backtrace: this.meta.backtrace,
       functionName: this.meta.functionNameOnEnter,
       buf_ptr: this.buf_ptr,
@@ -862,6 +866,7 @@ const intercept_helpers = {
     }
 
     const result = {
+      timestamp: this.meta.enterTimestamp,
       backtrace: this.meta.backtrace,
       functionName: this.meta.functionNameOnEnter,
       buf_ptr: this.buf_ptr,
@@ -886,6 +891,7 @@ const intercept_helpers = {
     }
 
     const result = {
+      timestamp: this.meta.enterTimestamp,
       backtrace: this.meta.backtrace,
       functionName: this.meta.functionNameOnEnter,
       ossl_lib_ctx_ptr: this.ossl_lib_ctx_ptr.isNull()
@@ -912,6 +918,7 @@ const intercept_helpers = {
     }
 
     const result = {
+      timestamp: this.meta.enterTimestamp,
       backtrace: this.meta.backtrace,
       functionName: this.meta.functionNameOnEnter,
       buf_ptr: this.buf_ptr,
@@ -921,12 +928,14 @@ const intercept_helpers = {
   },
   handleOnLeave_EVP_RAND_bytes_all: function (retval) {
     if (this.meta.skip_internal_call) return;
+    _add_exit_timestamp_to_meta_information(this);
 
     const bufValue = intercept_helpers.readMemoryAsHexStringFromPtr(
       this.buf_ptr,
       this.num,
     );
     const result = {
+      timestamp: this.meta.exitTimestamp,
       backtrace: this.meta.backtrace,
       functionName: this.meta.functionNameOnLeave,
     };
@@ -968,6 +977,7 @@ const intercept_helpers = {
     }
 
     const result = {
+      timestamp: self.meta.enterTimestamp,
       functionName: self.meta.functionNameOnEnter,
       backtrace: self.meta.backtrace,
       evp_md_ctx_ptr: self.evp_md_ctx_ptr,
@@ -977,6 +987,7 @@ const intercept_helpers = {
   },
   handleOnLeave_EVP_DigestInit: function (retval) {
     if (this.meta.skip_internal_call) return;
+    _add_exit_timestamp_to_meta_information(this);
 
     const md_name_ptr = intercept_helpers.getMdNamePointer(this.evp_md_ptr);
     const md_name = md_name_ptr.readUtf8String();
@@ -986,6 +997,7 @@ const intercept_helpers = {
     );
 
     const result = {
+      timestamp: this.meta.exitTimestamp,
       functionName: this.meta.functionNameOnLeave,
       backtrace: this.meta.backtrace,
       evp_md_ctx_ptr: this.evp_md_ctx_ptr,
@@ -1010,6 +1022,7 @@ const intercept_helpers = {
     );
 
     const result = {
+      timestamp: this.meta.enterTimestamp,
       functionName: this.meta.functionNameOnEnter,
       backtrace: this.meta.backtrace,
       evp_md_ctx_ptr: this.evp_md_ctx_ptr,
@@ -1020,8 +1033,10 @@ const intercept_helpers = {
   },
   handleOnLeave_EVP_DigestUpdate: function (retval) {
     if (this.meta.skip_internal_call) return;
+    _add_exit_timestamp_to_meta_information(this);
 
     const result = {
+      timestamp: this.meta.exitTimestamp,
       functionName: this.meta.functionNameOnLeave,
       backtrace: this.meta.backtrace,
       evp_md_ctx_ptr: this.evp_md_ctx_ptr,
@@ -1049,6 +1064,7 @@ const intercept_helpers = {
     );
 
     const result = {
+      timestamp: self.meta.enterTimestamp,
       functionName: self.meta.functionNameOnEnter,
       backtrace: self.meta.backtrace,
       evp_md_ctx_ptr: self.evp_md_ctx_ptr,
@@ -1060,6 +1076,7 @@ const intercept_helpers = {
   },
   handleOnLeave_EVP_DigestFinal: function (retval) {
     if (this.meta.skip_internal_call) return;
+    _add_exit_timestamp_to_meta_information(this);
 
     this.svalue = this.s_ptr.isNull() ? null : this.s_ptr.readUInt();
 
@@ -1069,6 +1086,7 @@ const intercept_helpers = {
     );
 
     const result = {
+      timestamp: this.meta.exitTimestamp,
       functionName: this.meta.functionNameOnLeave,
       backtrace: this.meta.backtrace,
       evp_md_ctx_ptr: this.evp_md_ctx_ptr,
@@ -1092,6 +1110,7 @@ const intercept_helpers = {
     // the pointer within EVP_PKEY ** (evp_pkey_ptr) may not be initialized @onEnter
 
     const result = {
+      timestamp: this.meta.enterTimestamp,
       backtrace: this.meta.backtrace,
       functionName: this.meta.functionNameOnEnter,
       pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
@@ -1101,6 +1120,7 @@ const intercept_helpers = {
   },
   handleOnLeave_EVP_PKEY_keygen: function (retval) {
     if (this.meta.skip_internal_call) return;
+    _add_exit_timestamp_to_meta_information(this);
 
     this.evp_pkey_ptr = this.evp_pkey_ptr_ptr.readPointer();
 
@@ -1115,6 +1135,7 @@ const intercept_helpers = {
     );
 
     const result = {
+      timestamp: this.meta.exitTimestamp,
       backtrace: this.meta.backtrace,
       functionName: this.meta.functionNameOnLeave,
       pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
@@ -1374,6 +1395,7 @@ const intercept_todo_but_no_test_case = {
       );
 
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
         pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
@@ -1384,6 +1406,7 @@ const intercept_todo_but_no_test_case = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
+      _add_exit_timestamp_to_meta_information(this);
 
       this.outlen = this.outlen_ptr.readUInt();
       this.outvalue = intercept_helpers.readMemoryAsHexStringFromPtr(
@@ -1392,6 +1415,7 @@ const intercept_todo_but_no_test_case = {
       );
 
       const result = {
+        timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
@@ -1418,6 +1442,7 @@ const intercept_todo_but_no_test_case = {
       );
 
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
         mac_ctx_ptr: this.evp_mac_ctx_ptr,
@@ -1427,6 +1452,7 @@ const intercept_todo_but_no_test_case = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
+      _add_exit_timestamp_to_meta_information(this);
 
       this.keyvalue = intercept_helpers.readMemoryAsHexStringFromPtr(
         this.key_ptr,
@@ -1434,6 +1460,7 @@ const intercept_todo_but_no_test_case = {
       );
 
       const result = {
+        timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         mac_ctx_ptr: this.evp_mac_ctx_ptr,
@@ -1454,6 +1481,7 @@ const intercept_todo_but_no_test_case = {
       if (this.pointer.isNull()) return (this.meta.skip_internal_call = true);
 
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
         pointer: this.pointer,
@@ -1462,7 +1490,10 @@ const intercept_todo_but_no_test_case = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
+      _add_exit_timestamp_to_meta_information(this);
+
       const result = {
+        timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         pointer: this.pointer,
@@ -1482,6 +1513,7 @@ const intercept = {
       if (this.meta.skip_internal_call) return;
 
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionName,
       };
@@ -1533,6 +1565,7 @@ const intercept = {
       if (this.meta.skip_internal_call) return;
 
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
       };
@@ -1540,8 +1573,10 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
+      _add_exit_timestamp_to_meta_information(this);
 
       const result = {
+        timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
       };
@@ -1560,6 +1595,7 @@ const intercept = {
         return (this.meta.skip_internal_call = true);
 
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
         cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
@@ -1568,8 +1604,10 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
+      _add_exit_timestamp_to_meta_information(this);
 
       const result = {
+        timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
@@ -1586,6 +1624,7 @@ const intercept = {
       this.evp_cipher_ctx_ptr = args[0];
 
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
         cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
@@ -1594,7 +1633,10 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
+      _add_exit_timestamp_to_meta_information(this);
+
       const result = {
+        timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
@@ -1631,6 +1673,7 @@ const intercept = {
         libcrypto_constants.cipher_ctx_ctrl_cmd_mapping[this.cmd].join(" | ");
 
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
         cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
@@ -1641,6 +1684,7 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
+      _add_exit_timestamp_to_meta_information(this);
 
       // if (this.cmd !== 0x10) {
       //   // for now we only try to see the TAG retrieved
@@ -1653,6 +1697,7 @@ const intercept = {
       );
 
       const result = {
+        timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
@@ -1674,6 +1719,7 @@ const intercept = {
       this.ossl_params_ptr = args[1];
 
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
         cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
@@ -1689,6 +1735,7 @@ const intercept = {
       );
 
       const result = {
+        timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
@@ -1723,6 +1770,7 @@ const intercept = {
       );
 
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
         evp_rand_ctx_ptr: this.evp_cipher_ctx_ptr,
@@ -1734,6 +1782,7 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
+      _add_exit_timestamp_to_meta_information(this);
 
       const out_hex = intercept_helpers.readMemoryAsHexStringFromPtr(
         this.out_ptr,
@@ -1741,6 +1790,7 @@ const intercept = {
       );
 
       const result = {
+        timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         evp_rand_ctx_ptr: this.evp_cipher_ctx_ptr,
@@ -1783,6 +1833,7 @@ const intercept = {
       this.evp_md_ctx_ptr = args[0];
 
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
         evp_md_ctx_ptr: this.evp_md_ctx_ptr,
@@ -1791,7 +1842,10 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
+      _add_exit_timestamp_to_meta_information(this);
+
       const result = {
+        timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         evp_md_ctx_ptr: this.evp_md_ctx_ptr,
@@ -1807,6 +1861,7 @@ const intercept = {
       if (this.meta.skip_internal_call) return;
 
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
       };
@@ -1814,8 +1869,10 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
+      _add_exit_timestamp_to_meta_information(this);
 
       const result = {
+        timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
       };
@@ -1833,6 +1890,7 @@ const intercept = {
 
       if (this.evp_md_ctx_ptr.isNull()) return;
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
         evp_md_ctx_ptr: this.evp_md_ctx_ptr,
@@ -1841,9 +1899,12 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
+      _add_exit_timestamp_to_meta_information(this);
+
       if (this.evp_md_ctx_ptr.isNull()) return;
 
       const result = {
+        timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         evp_md_ctx_ptr: this.evp_md_ctx_ptr,
@@ -1862,6 +1923,7 @@ const intercept = {
 
       if (this.evp_md_ctx_ptr.isNull()) return;
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
         evp_md_ctx_ptr: this.evp_md_ctx_ptr,
@@ -1870,9 +1932,12 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
+      _add_exit_timestamp_to_meta_information(this);
+
       if (this.evp_md_ctx_ptr.isNull()) return;
 
       const result = {
+        timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         evp_md_ctx_ptr: this.evp_md_ctx_ptr,
@@ -1889,6 +1954,7 @@ const intercept = {
       this.evp_md_ctx_ptr_out = args[0];
       this.evp_md_ctx_ptr_in = args[1];
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
         md_ctx_ptr_out: this.evp_md_ctx_ptr_out,
@@ -1899,8 +1965,10 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
+      _add_exit_timestamp_to_meta_information(this);
 
       const result = {
+        timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         md_ctx_ptr_out: this.evp_md_ctx_ptr_out,
@@ -1982,6 +2050,7 @@ const intercept = {
       this.ossl_params_ptr = args[3];
 
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
         kdf_ctx_ptr: this.evp_kdf_ctx_ptr,
@@ -1993,6 +2062,7 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
+      _add_exit_timestamp_to_meta_information(this);
 
       this.keyvalue = intercept_helpers.readMemoryAsHexStringFromPtr(
         this.key_ptr,
@@ -2014,6 +2084,7 @@ const intercept = {
       this.ossl_params.mode = mode_mapping[this.ossl_params.mode];
 
       const result = {
+        timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         kdf_ctx_ptr: this.evp_kdf_ctx_ptr,
@@ -2032,6 +2103,7 @@ const intercept = {
       this.evp_pkey_ctx_ptr = args[0];
 
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
         pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
@@ -2041,8 +2113,10 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
+      _add_exit_timestamp_to_meta_information(this);
 
       const result = {
+        timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
@@ -2063,6 +2137,7 @@ const intercept = {
         return (this.meta.skip_internal_call = true);
 
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
         pkey_ptr: this.evp_pkey_ptr,
@@ -2071,8 +2146,10 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
+      _add_exit_timestamp_to_meta_information(this);
 
       const result = {
+        timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         pkey_ptr: this.evp_pkey_ptr,
@@ -2108,6 +2185,7 @@ const intercept = {
       // }
 
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
         pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
@@ -2117,6 +2195,7 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
+      _add_exit_timestamp_to_meta_information(this);
 
       this.keyvalue = intercept_helpers.readMemoryAsHexStringFromPtr(
         this.key_ptr,
@@ -2124,6 +2203,7 @@ const intercept = {
       );
 
       const result = {
+        timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
@@ -2143,6 +2223,7 @@ const intercept = {
       this.evp_pkey_peer_ptr = args[1];
 
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
         pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
@@ -2153,6 +2234,7 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
+      _add_exit_timestamp_to_meta_information(this);
 
       // retrieve public key type
       this.sn = intercept_helpers.getSnFromPKEY(this.evp_pkey_peer_ptr);
@@ -2170,6 +2252,7 @@ const intercept = {
       }
 
       const result = {
+        timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
@@ -2201,6 +2284,7 @@ const intercept = {
       this.evp_pkey_ptr = args[4];
 
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
         md_ctx_ptr: this.evp_md_ctx_ptr,
@@ -2213,6 +2297,8 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
+      _add_exit_timestamp_to_meta_information(this);
+
       if (this.evp_pkey_ctx_ptr_ptr.isNull()) {
         return (this.meta.skip_internal_call = true);
       }
@@ -2231,6 +2317,7 @@ const intercept = {
       );
 
       const result = {
+        timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         md_ctx_ptr: this.evp_md_ctx_ptr,
@@ -2263,6 +2350,7 @@ const intercept = {
       this.evp_pkey_ptr = args[5];
 
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
         md_ctx_ptr: this.evp_md_ctx_ptr,
@@ -2275,6 +2363,8 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
+      _add_exit_timestamp_to_meta_information(this);
+
       if (this.evp_pkey_ctx_ptr_ptr.isNull()) {
         // The documentation states:
         //       EVP_DigestSignInit() and EVP_DigestSignInit_ex() functions can be called multiple times on a context
@@ -2300,6 +2390,7 @@ const intercept = {
       );
 
       const result = {
+        timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         md_ctx_ptr: this.evp_md_ctx_ptr,
@@ -2332,6 +2423,7 @@ const intercept = {
       if (this.sig_ptr.isNull()) return (this.meta.skip_internal_call = true);
 
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
         md_ctx_ptr: this.evp_md_ctx_ptr,
@@ -2342,6 +2434,8 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
+      _add_exit_timestamp_to_meta_information(this);
+
       //
       // this.evp_pkey_ctx_ptr = libcrypto_functions.EVP_MD_CTX_get_pkey_ctx(
       //   this.evp_md_ctx_ptr,
@@ -2371,6 +2465,7 @@ const intercept = {
       );
 
       const result = {
+        timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         md_ctx_ptr: this.evp_md_ctx_ptr,
@@ -2400,6 +2495,7 @@ const intercept = {
       this.tbslen = args[4].toInt32();
 
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
         evp_md_ctx_ptr: this.evp_md_ctx_ptr,
@@ -2409,6 +2505,7 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
+      _add_exit_timestamp_to_meta_information(this);
 
       this.evp_pkey_ctx_ptr = libcrypto_functions.EVP_MD_CTX_get_pkey_ctx(
         this.evp_md_ctx_ptr,
@@ -2434,6 +2531,7 @@ const intercept = {
       );
 
       const result = {
+        timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         evp_md_ctx_ptr: this.evp_md_ctx_ptr,
@@ -2465,6 +2563,7 @@ const intercept = {
       this.ossl_params_ptr = args[6];
 
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
         evp_md_ctx_ptr: this.evp_md_ctx_ptr,
@@ -2474,6 +2573,7 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
+      _add_exit_timestamp_to_meta_information(this);
 
       this.evp_pkey_ctx_ptr = libcrypto_functions.EVP_MD_CTX_get_pkey_ctx(
         this.evp_md_ctx_ptr,
@@ -2500,6 +2600,7 @@ const intercept = {
       }
 
       const result = {
+        timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         evp_md_ctx_ptr: this.evp_md_ctx_ptr,
@@ -2525,6 +2626,7 @@ const intercept = {
       this.siglen = args[2].toInt32();
 
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
         evp_md_ctx_ptr: this.evp_md_ctx_ptr,
@@ -2534,6 +2636,7 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
+      _add_exit_timestamp_to_meta_information(this);
 
       const signature = intercept_helpers.readMemoryAsHexStringFromPtr(
         this.sig_ptr,
@@ -2541,6 +2644,7 @@ const intercept = {
       );
 
       const result = {
+        timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         evp_md_ctx_ptr: this.evp_md_ctx_ptr,
@@ -2560,6 +2664,7 @@ const intercept = {
       this.x509_store_ctx_ptr = args[0];
 
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
         x509_store_ctx_ptr: this.x509_store_ctx_ptr,
@@ -2568,8 +2673,10 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
+      _add_exit_timestamp_to_meta_information(this);
 
       const result = {
+        timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         x509_store_ctx_ptr: this.x509_store_ctx_ptr,
@@ -2587,6 +2694,7 @@ const intercept = {
       this.x509_store_ctx_ptr = args[0];
 
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
         x509_store_ctx_ptr: this.x509_store_ctx_ptr,
@@ -2595,11 +2703,13 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
+      _add_exit_timestamp_to_meta_information(this);
 
       const return_value_mapping =
         libcrypto_constants.x509_error_codes[Number(retval)];
 
       const result = {
+        timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         x509_store_ctx_ptr: this.x509_store_ctx_ptr,
@@ -2634,6 +2744,7 @@ const intercept = {
       this.outlen_ptr = args[11]; // written by the callee - also on error
 
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
         out_ptr: this.out_ptr,
@@ -2643,6 +2754,7 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
+      _add_exit_timestamp_to_meta_information(this);
 
       const alg_name = this.alg_name_ptr.readUtf8String();
 
@@ -2677,6 +2789,7 @@ const intercept = {
       );
 
       const result = {
+        timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         out_ptr: this.out_ptr,
@@ -2708,6 +2821,7 @@ const intercept = {
       if (this.meta.skip_internal_call) return;
 
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
       };
@@ -2715,8 +2829,10 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
+      _add_exit_timestamp_to_meta_information(this);
 
       const result = {
+        timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
       };
@@ -2742,6 +2858,7 @@ const intercept = {
         this.key_len,
       );
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
         evp_hmac_ctx_ptr: this.evp_hmac_ctx_ptr,
@@ -2753,8 +2870,10 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
+      _add_exit_timestamp_to_meta_information(this);
 
       const result = {
+        timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         evp_hmac_ctx_ptr: this.evp_hmac_ctx_ptr,
@@ -2782,6 +2901,7 @@ const intercept = {
       );
 
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
         evp_hmac_ctx_ptr: this.evp_hmac_ctx_ptr,
@@ -2791,7 +2911,10 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
+      _add_exit_timestamp_to_meta_information(this);
+
       const result = {
+        timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         evp_hmac_ctx_ptr: this.evp_hmac_ctx_ptr,
@@ -2812,6 +2935,7 @@ const intercept = {
       this.md_len_ptr = args[2];
 
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
         evp_hmac_ctx_ptr: this.evp_hmac_ctx_ptr,
@@ -2820,6 +2944,7 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
+      _add_exit_timestamp_to_meta_information(this);
       //
       this.md_len = this.md_len_ptr.readUInt();
 
@@ -2835,6 +2960,7 @@ const intercept = {
         .readUtf8String();
 
       const result = {
+        timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         evp_hmac_ctx_ptr: this.evp_hmac_ctx_ptr,
@@ -2855,6 +2981,7 @@ const intercept = {
 
       if (this.hmac_ctx_ptr.isNull()) return;
       const result = {
+        timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
         hmac_ctx_ptr: this.hmac_ctx_ptr,
@@ -2863,9 +2990,12 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
+      _add_exit_timestamp_to_meta_information(this);
+
       if (this.hmac_ctx_ptr.isNull()) return;
 
       const result = {
+        timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         hmac_ctx_ptr: this.hmac_ctx_ptr,

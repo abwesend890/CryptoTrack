@@ -63,9 +63,18 @@ class TraceBuilder:
         result = dict(name=arg_name, type="constant", value=value)
         return result
 
+    def _get_timestamp(self, payload):
+        timestamp = payload.get("timestamp", None)
+        if timestamp is None:
+            logger.trace(f"No timestamp found in payload {payload}. Using fallback timestamp.")
+        timestamp = int(timestamp) if timestamp is not None else time.time_ns()
+        return timestamp
+
     def _build_trace(self, payload):
+        timestamp = self._get_timestamp(payload)
+
         # format function arguments
-        skip_keys = ["retval", "functionName", ]
+        skip_keys = ["retval", "functionName", "timestamp"]
         if not self._args.append_backtrace:
             skip_keys.append("backtrace")
 
@@ -86,7 +95,7 @@ class TraceBuilder:
         function_pair = dict(name="pair", type="function", args=[event, retval])
 
         # format trace
-        trace = dict(time=time.time_ns(), event=function_pair)
+        trace = dict(time=timestamp, event=function_pair)
         return trace
 
     def write_trace(self, payload):

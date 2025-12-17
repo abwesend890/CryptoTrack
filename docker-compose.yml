@@ -8,4 +8,4 @@ services:
     volumes:
       - ./out:/out
     environment:
-      LOG_LEVEL: INFO
+      LOG_LEVEL: "${LOG_LEVEL:-INFO}"

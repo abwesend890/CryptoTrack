@@ -16,12 +16,21 @@ class TraceBuilder:
     def __init__(self, args):
         self._args: Namespace = args
         self._lock = threading.Lock()
+        self._buffer = []
+        self._flush_delay_ns = 0.5 * 10 ** 9 # multiply to get nanoseconds
+        # as we delay writing to the output file to reorder trace elements if necessary,
+        # we need to periodically ensure that the buffer is written to the file even if no event is triggered
+        self._stop_event = threading.Event()
+        self._flush_thread = threading.Thread(target=self._flush_worker, daemon=True)
+        self._flush_thread.start()
+
 
     @cached_property
     def _trace_file_object(self) -> typing.TextIO:
         return self._get_trace_file_object()
 
     def __del__(self):
+        self.close()
         self._trace_file_object.close()
 
     def _get_filename(self):
@@ -98,8 +107,69 @@ class TraceBuilder:
         trace = dict(time=timestamp, event=function_pair)
         return trace
 
-    def write_trace(self, payload):
-        trace = self._build_trace(payload)
+    def close(self):
+        """
+        Stops the background thread and flushes everything remaining.
+        """
+        # Signal the background thread to stop
+        self._stop_event.set()
+        # Wait for the thread to finish (with a short timeout to prevent hanging)
+        if self._flush_thread.is_alive():
+            self._flush_thread.join(timeout=1.0)
+        # Final flush of EVERYTHING (ignoring timestamps)
         with self._lock:
-            self._trace_file_object.write(json.dumps(trace) + "\n")
+            for trace_line in self._buffer:
+                self._trace_file_object.write(json.dumps(trace_line) + "\n")
             self._trace_file_object.flush()
+            self._buffer = []
+
+    def _flush_buffer(self):
+        """
+        Shared logic to flush items older than cutoff_time.
+        Must be called while holding self._lock.
+        """
+        if not self._buffer:
+            return
+
+        cutoff_time = time.time_ns() - self._flush_delay_ns
+        split_index = 0
+
+        # Identify how many items are old enough to be written
+        for trace_line in self._buffer:
+            if trace_line['time'] > cutoff_time:
+                break
+            split_index += 1
+
+        if split_index > 0:
+            trace_lines_to_write = self._buffer[:split_index]
+            self._buffer = self._buffer[split_index:]
+
+            for trace_line in trace_lines_to_write:
+                self._trace_file_object.write(json.dumps(trace_line) + "\n")
+
+            self._trace_file_object.flush()
+
+    def _flush_worker(self):
+        """
+        Background thread that periodically checks the buffer.
+        """
+        while not self._stop_event.is_set():
+            with self._lock:
+                self._flush_buffer()
+
+            # Sleep for a fraction of the delay to remain responsive
+            # converting ns to seconds for sleep()
+            sleep_seconds = (self._flush_delay_ns / 1_000_000_000) / 4
+            self._stop_event.wait(sleep_seconds)
+
+    def _sort_buffer(self):
+        self._buffer.sort(key=lambda x: x['time'])
+
+    def write_trace(self, payload):
+        trace_line = self._build_trace(payload)
+        with self._lock:
+            self._buffer.append(trace_line)
+            # Re-sort to handle out-of-order arrivals
+            self._sort_buffer()
+            # Attempt to flush immediately if data is ready
+            # self._flush_buffer_logic()

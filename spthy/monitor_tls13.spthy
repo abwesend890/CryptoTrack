@@ -326,9 +326,8 @@ rule ReceiveClientHello [trigger=[<receive(), <data>>]]:
 			// DEBUG_KEY_SHARE_NAME(client_key_share_entry_string),
 			CLIENT_KEY_EXCHANGE(client_key_exchange_value),
 			CAN_SEND_SERVER_HELLO_OR_HELLO_RETRY_REQUEST(),
-			!RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions_list), 
+			RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions_list), 
 			CLIENT_HELLO_RECORD_BY_NETWORK_1(data)
-			// CLIENT_HELLO_RECORD_BY_NETWORK_2(data)
 			
   ]	
 
@@ -549,7 +548,7 @@ rule ReceivedFinishedAndContent [trigger=[<receive(), <data>>]]:
 	--[ ]-> 
 	[ CLIENT_FINISHED_TRANSCRIPT_BY_NETWORK(finished_transcript),
 		ENCRYPTED_APPLICATION_DATA(application_data_transcript),
-		!CAN_SEND_APPLICATION_DATA() ]
+		!CAN_SEND_APPLICATION_DATA(), !CAN_RECEIVE_APPLICATION_DATA() ]
 
 
 
@@ -565,19 +564,34 @@ rule SendApplicationData [trigger=[<send(), <data>>]]:
 		// 2 byte length
 		// 
 		data = cat(byte('0x17'), byte('0x0303'), byte(application_data_length_and_content))
-		encrypted_new_session_ticket_by_network = slice(application_data_length_and_content, '2', '0')
+		encrypted_application_data_by_network = slice(application_data_length_and_content, '2', '0')
 	in
 	[ 
 		AEAD_TAGGED(plain_application_data, encrypted_application_data),
 		!CAN_SEND_APPLICATION_DATA()
 	] 
 	--[ 
-		Eq(encrypted_new_session_ticket_by_network, encrypted_application_data) 
+		Eq(encrypted_application_data_by_network, encrypted_application_data) 
 	]-> 
 	[ 
 		// DEBUG_PLAIN_NEW_SESSION_TICKET_CONTENT(plain_application_data),
-		DEBUG_SENT_PLAIN(plain_application_data)
+		DEBUG_SENT_PLAIN(plain_application_data),
+		DEBUG_PRECOND()
 	]
+
+
+
+rule ReceiveCloseNotify [trigger=[<receive(), <data>>]]:
+	let
+		data = cat(byte('0x17'), byte('0x0303'), byte(application_data_length_and_content))
+		encrypted_application_data_by_network = slice(application_data_length_and_content, '2', '0')
+	in
+	[ 
+		!CAN_RECEIVE_APPLICATION_DATA()
+	] 
+	--[ ]-> 
+	[ ENCRYPTED_APPLICATION_DATA(encrypted_application_data_by_network) ]
+
 
 
 
@@ -808,7 +822,7 @@ rule enc_aead_ap_cont [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
 	in
 	[ ServerApplicationSequenceNumber(sqNr), !KDF_s_ap_traffic_key(key), !KDF_s_ap_traffic_iv(iv)]  
 	--[ Neq(sqNr, '0x00') ]-> 
-	[ ServerApplicationSequenceNumber(sqNr_inc), AEAD(invalue, outvalue, tag), AEAD_TAGGED(invalue, cat(byte(outvalue), byte(tag)))]
+	[ ServerApplicationSequenceNumber(sqNr_inc), AEAD_TAGGED(invalue, cat(byte(outvalue), byte(tag)))]
 
 
 

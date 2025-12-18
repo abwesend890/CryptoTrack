@@ -536,7 +536,6 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 	]
 
 
-// todo, as soon as we did the next send we may match this to a decryption function
 rule ReceivedFinishedAndContent [trigger=[<receive(), <data>>]]:
 	let
 		message_container = parse_TLS(data)
@@ -799,8 +798,7 @@ rule enc_aead_ap_init [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
 		!KDF_s_ap_traffic_iv(iv), 
 		ServerApplicationSequenceNumber(serverSequenceNr)]  --[]-> 
 	[ ServerApplicationSequenceNumber(sqNr_inc), 
-		AEAD_TAGGED(invalue, cat(byte(outvalue), byte(tag))), 
-		DEBUG_ENCRYPTION_INDATA3(invalue) ]
+		AEAD_TAGGED(invalue, cat(byte(outvalue), byte(tag))) ]
 
 
 rule enc_aead_ap_cont [trigger=[<enc_aead(description, nonce, key, tag, aad, invalue), outvalue>]]:
@@ -843,7 +841,7 @@ rule dec_aead_ap_init [trigger=[<dec_aead(description, nonce, key, tag, aad, inv
 		ENCRYPTED_APPLICATION_DATA(invalue_with_tag_network)
 	] --[ Eq(invalue_with_tag_computed, invalue_with_tag_network) ]-> 
 	[ ClientSequenceNr(clientSequenceNr_inc), 
-		DecryptedApplicationAAD(aad, invalue, outvalue) ]	
+		DEBUG_RECEIVED_PLAIN(outvalue) ]	
 
 
 rule dec_aead_ap_cont [trigger=[<dec_aead(description, nonce, key, tag, aad, invalue), outvalue>]]:
@@ -858,7 +856,7 @@ rule dec_aead_ap_cont [trigger=[<dec_aead(description, nonce, key, tag, aad, inv
 		ENCRYPTED_APPLICATION_DATA(invalue_with_tag_network)
 	] --[ Neq(sqNr, '0x00'), Eq(invalue_with_tag_computed, invalue_with_tag_network)  ]-> 
 	[ ClientSequenceNr(sqNr_inc), 
-		DecryptedApplicationAAD(aad, invalue, outvalue)]	
+		DEBUG_RECEIVED_PLAIN(outvalue)]	
 
 
 

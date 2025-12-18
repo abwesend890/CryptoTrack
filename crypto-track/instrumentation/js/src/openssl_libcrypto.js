@@ -47,6 +47,26 @@ const functionNameSuffix = {
   onEnter: "_onEnter",
   onLeave: "_onLeave",
 };
+// ============================================
+// Customize Attach Function to write timestamps to meta
+// ============================================
+Interceptor.custom_attach = function (target, callbacks) {
+  if (callbacks && callbacks.onEnter) {
+    const originalOnEnter = callbacks.onEnter;
+    callbacks.onEnter = function (args) {
+      if (this.meta == null) this.meta = {};
+      this.meta.enterTimestamp = _getNanoseconds();
+      return originalOnEnter.call(this, args);
+    };
+
+    const originalOnLeave = callbacks.onLeave;
+    callbacks.onLeave = function (retval) {
+      this.meta.exitTimestamp = _getNanoseconds();
+      return originalOnLeave.call(this, retval);
+    };
+  }
+  return Interceptor.attach.call(this, target, callbacks);
+};
 
 function _getNanoseconds() {
   try {
@@ -158,7 +178,7 @@ function _add_meta_information(obj, functionName) {
     logger.error(JSON.stringify(obj));
   }
 
-  obj.meta = {};
+  if (obj.meta == null) obj.meta = {};
   obj.meta.backtrace = _get_backtrace(obj.context);
   obj.meta.skip_internal_call = _skip_internal_call(obj.meta.backtrace);
   obj.meta.functionName = _get_function_name(
@@ -172,11 +192,14 @@ function _add_meta_information(obj, functionName) {
   obj.meta.functionNameOnLeave =
     obj.meta.functionName + functionNameSuffix.onLeave;
 
-  obj.meta.enterTimestamp = _getNanoseconds();
+  if (obj.meta.enterTimestamp == null)
+    obj.meta.enterTimestamp = _getNanoseconds();
+
   logger.trace("Function Context: " + JSON.stringify(obj));
 }
 function _add_exit_timestamp_to_meta_information(obj) {
-  obj.meta.exitTimestamp = _getNanoseconds();
+  if (obj.meta.exitTimestamp == null)
+    obj.meta.exitTimestamp = _getNanoseconds();
 }
 
 function _shouldSkip(fn) {
@@ -3036,10 +3059,13 @@ rpc.exports.hookSslFunctions = async function () {
     try {
       if (!intercept[fn.name]) {
         if (global.program_options.full_function_trace)
-          Interceptor.attach(fn.address, intercept["__default_intercept"]);
+          Interceptor.custom_attach(
+            fn.address,
+            intercept["__default_intercept"],
+          );
         continue;
       }
-      Interceptor.attach(fn.address, intercept[fn.name]);
+      Interceptor.custom_attach(fn.address, intercept[fn.name]);
       hooked_functions.push(fn.name);
     } catch (e) {
       console.error(

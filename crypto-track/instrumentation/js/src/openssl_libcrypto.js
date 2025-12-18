@@ -41,11 +41,24 @@ const logger = require("./logger");
 const libcrypto_constants = require("./libcrypto_constants");
 const libcrypto_functions = require("./libcrypto_functions");
 const libc_functions = require("./libc_functions");
+const cmodules = require("./cmodules");
 
 const functionNameSuffix = {
   onEnter: "_onEnter",
   onLeave: "_onLeave",
 };
+
+function _getNanoseconds() {
+  try {
+    const res = cmodules.getNanoseconds();
+    logger.trace(`Retrieved clock_gettime via cmodule: ${res}`);
+    return res;
+  } catch (e) {
+    const res = libc_functions.getNanoseconds();
+    logger.trace(`Retrieved clock_gettime via libc: ${res}`);
+    return res;
+  }
+}
 
 function _getModuleFunctions(library_file, by_address = true) {
   const module = Process.getModuleByName(library_file);
@@ -158,11 +171,12 @@ function _add_meta_information(obj, functionName) {
     obj.meta.functionName + functionNameSuffix.onEnter;
   obj.meta.functionNameOnLeave =
     obj.meta.functionName + functionNameSuffix.onLeave;
-  obj.meta.enterTimestamp = libc_functions.getNanoseconds();
+
+  obj.meta.enterTimestamp = _getNanoseconds();
   logger.trace("Function Context: " + JSON.stringify(obj));
 }
 function _add_exit_timestamp_to_meta_information(obj) {
-  obj.meta.exitTimestamp = libc_functions.getNanoseconds();
+  obj.meta.exitTimestamp = _getNanoseconds();
 }
 
 function _shouldSkip(fn) {

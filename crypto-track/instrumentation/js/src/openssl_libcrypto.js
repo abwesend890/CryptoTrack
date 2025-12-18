@@ -47,8 +47,10 @@ const functionNameSuffix = {
   onEnter: "_onEnter",
   onLeave: "_onLeave",
 };
+
 // ============================================
-// Customize Attach Function to write timestamps to meta
+// Customize Attach Function to write timestamps
+// to meta information
 // ============================================
 Interceptor.custom_attach = function (target, callbacks) {
   if (callbacks && callbacks.onEnter) {
@@ -67,6 +69,10 @@ Interceptor.custom_attach = function (target, callbacks) {
   }
   return Interceptor.attach.call(this, target, callbacks);
 };
+
+// ============================================
+// Helper functions ...
+// ============================================
 
 function _getNanoseconds() {
   try {
@@ -195,11 +201,7 @@ function _add_meta_information(obj, functionName) {
   if (obj.meta.enterTimestamp == null)
     obj.meta.enterTimestamp = _getNanoseconds();
 
-  logger.trace("Function Context: " + JSON.stringify(obj));
-}
-function _add_exit_timestamp_to_meta_information(obj) {
-  if (obj.meta.exitTimestamp == null)
-    obj.meta.exitTimestamp = _getNanoseconds();
+  logger.trace("Function Context (onEnter): " + JSON.stringify(obj));
 }
 
 function _shouldSkip(fn) {
@@ -745,7 +747,6 @@ const intercept_helpers = {
   },
   handleOnLeave_EVP_CipherInit: function (retval) {
     if (this.meta.skip_internal_call) return;
-    _add_exit_timestamp_to_meta_information(this);
 
     intercept_helpers.EVP_CipherInit_update_key_iv_enc(this);
 
@@ -807,7 +808,6 @@ const intercept_helpers = {
   },
   handleOnLeave_EVP_CipherUpdate: function (retval) {
     if (this.meta.skip_internal_call) return;
-    _add_exit_timestamp_to_meta_information(this);
 
     const outlen = this.outlen_ptr.readUInt();
     const function_output_hex = intercept_helpers.readMemoryAsHexStringFromPtr(
@@ -852,7 +852,6 @@ const intercept_helpers = {
   },
   handleOnLeave_EVP_CipherFinal: function (retval) {
     if (this.meta.skip_internal_call) return;
-    _add_exit_timestamp_to_meta_information(this);
 
     const outlen = this.outlen_ptr.readUInt();
     const out_hex = intercept_helpers.readMemoryAsHexStringFromPtr(
@@ -965,7 +964,6 @@ const intercept_helpers = {
   },
   handleOnLeave_EVP_RAND_bytes_all: function (retval) {
     if (this.meta.skip_internal_call) return;
-    _add_exit_timestamp_to_meta_information(this);
 
     const bufValue = intercept_helpers.readMemoryAsHexStringFromPtr(
       this.buf_ptr,
@@ -1024,7 +1022,6 @@ const intercept_helpers = {
   },
   handleOnLeave_EVP_DigestInit: function (retval) {
     if (this.meta.skip_internal_call) return;
-    _add_exit_timestamp_to_meta_information(this);
 
     const md_name_ptr = intercept_helpers.getMdNamePointer(this.evp_md_ptr);
     const md_name = md_name_ptr.readUtf8String();
@@ -1070,7 +1067,6 @@ const intercept_helpers = {
   },
   handleOnLeave_EVP_DigestUpdate: function (retval) {
     if (this.meta.skip_internal_call) return;
-    _add_exit_timestamp_to_meta_information(this);
 
     const result = {
       timestamp: this.meta.exitTimestamp,
@@ -1113,7 +1109,6 @@ const intercept_helpers = {
   },
   handleOnLeave_EVP_DigestFinal: function (retval) {
     if (this.meta.skip_internal_call) return;
-    _add_exit_timestamp_to_meta_information(this);
 
     this.svalue = this.s_ptr.isNull() ? null : this.s_ptr.readUInt();
 
@@ -1157,7 +1152,6 @@ const intercept_helpers = {
   },
   handleOnLeave_EVP_PKEY_keygen: function (retval) {
     if (this.meta.skip_internal_call) return;
-    _add_exit_timestamp_to_meta_information(this);
 
     this.evp_pkey_ptr = this.evp_pkey_ptr_ptr.readPointer();
 
@@ -1443,7 +1437,6 @@ const intercept_todo_but_no_test_case = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-      _add_exit_timestamp_to_meta_information(this);
 
       this.outlen = this.outlen_ptr.readUInt();
       this.outvalue = intercept_helpers.readMemoryAsHexStringFromPtr(
@@ -1489,7 +1482,6 @@ const intercept_todo_but_no_test_case = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-      _add_exit_timestamp_to_meta_information(this);
 
       this.keyvalue = intercept_helpers.readMemoryAsHexStringFromPtr(
         this.key_ptr,
@@ -1527,7 +1519,6 @@ const intercept_todo_but_no_test_case = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-      _add_exit_timestamp_to_meta_information(this);
 
       const result = {
         timestamp: this.meta.exitTimestamp,
@@ -1610,7 +1601,6 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-      _add_exit_timestamp_to_meta_information(this);
 
       const result = {
         timestamp: this.meta.exitTimestamp,
@@ -1641,7 +1631,6 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-      _add_exit_timestamp_to_meta_information(this);
 
       const result = {
         timestamp: this.meta.exitTimestamp,
@@ -1670,7 +1659,6 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-      _add_exit_timestamp_to_meta_information(this);
 
       const result = {
         timestamp: this.meta.exitTimestamp,
@@ -1721,7 +1709,6 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-      _add_exit_timestamp_to_meta_information(this);
 
       // if (this.cmd !== 0x10) {
       //   // for now we only try to see the TAG retrieved
@@ -1819,7 +1806,6 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-      _add_exit_timestamp_to_meta_information(this);
 
       const out_hex = intercept_helpers.readMemoryAsHexStringFromPtr(
         this.out_ptr,
@@ -1879,7 +1865,6 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-      _add_exit_timestamp_to_meta_information(this);
 
       const result = {
         timestamp: this.meta.exitTimestamp,
@@ -1906,7 +1891,6 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-      _add_exit_timestamp_to_meta_information(this);
 
       const result = {
         timestamp: this.meta.exitTimestamp,
@@ -1936,7 +1920,6 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-      _add_exit_timestamp_to_meta_information(this);
 
       if (this.evp_md_ctx_ptr.isNull()) return;
 
@@ -1969,7 +1952,6 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-      _add_exit_timestamp_to_meta_information(this);
 
       if (this.evp_md_ctx_ptr.isNull()) return;
 
@@ -2002,7 +1984,6 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-      _add_exit_timestamp_to_meta_information(this);
 
       const result = {
         timestamp: this.meta.exitTimestamp,
@@ -2099,7 +2080,6 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-      _add_exit_timestamp_to_meta_information(this);
 
       this.keyvalue = intercept_helpers.readMemoryAsHexStringFromPtr(
         this.key_ptr,
@@ -2150,7 +2130,6 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-      _add_exit_timestamp_to_meta_information(this);
 
       const result = {
         timestamp: this.meta.exitTimestamp,
@@ -2183,7 +2162,6 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-      _add_exit_timestamp_to_meta_information(this);
 
       const result = {
         timestamp: this.meta.exitTimestamp,
@@ -2232,7 +2210,6 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-      _add_exit_timestamp_to_meta_information(this);
 
       this.keyvalue = intercept_helpers.readMemoryAsHexStringFromPtr(
         this.key_ptr,
@@ -2271,7 +2248,6 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-      _add_exit_timestamp_to_meta_information(this);
 
       // retrieve public key type
       this.sn = intercept_helpers.getSnFromPKEY(this.evp_pkey_peer_ptr);
@@ -2334,7 +2310,6 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-      _add_exit_timestamp_to_meta_information(this);
 
       if (this.evp_pkey_ctx_ptr_ptr.isNull()) {
         return (this.meta.skip_internal_call = true);
@@ -2400,7 +2375,6 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-      _add_exit_timestamp_to_meta_information(this);
 
       if (this.evp_pkey_ctx_ptr_ptr.isNull()) {
         // The documentation states:
@@ -2471,7 +2445,6 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-      _add_exit_timestamp_to_meta_information(this);
 
       //
       // this.evp_pkey_ctx_ptr = libcrypto_functions.EVP_MD_CTX_get_pkey_ctx(
@@ -2542,7 +2515,6 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-      _add_exit_timestamp_to_meta_information(this);
 
       this.evp_pkey_ctx_ptr = libcrypto_functions.EVP_MD_CTX_get_pkey_ctx(
         this.evp_md_ctx_ptr,
@@ -2610,7 +2582,6 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-      _add_exit_timestamp_to_meta_information(this);
 
       this.evp_pkey_ctx_ptr = libcrypto_functions.EVP_MD_CTX_get_pkey_ctx(
         this.evp_md_ctx_ptr,
@@ -2673,7 +2644,6 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-      _add_exit_timestamp_to_meta_information(this);
 
       const signature = intercept_helpers.readMemoryAsHexStringFromPtr(
         this.sig_ptr,
@@ -2710,7 +2680,6 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-      _add_exit_timestamp_to_meta_information(this);
 
       const result = {
         timestamp: this.meta.exitTimestamp,
@@ -2740,7 +2709,6 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-      _add_exit_timestamp_to_meta_information(this);
 
       const return_value_mapping =
         libcrypto_constants.x509_error_codes[Number(retval)];
@@ -2791,7 +2759,6 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-      _add_exit_timestamp_to_meta_information(this);
 
       const alg_name = this.alg_name_ptr.readUtf8String();
 
@@ -2866,7 +2833,6 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-      _add_exit_timestamp_to_meta_information(this);
 
       const result = {
         timestamp: this.meta.exitTimestamp,
@@ -2907,7 +2873,6 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-      _add_exit_timestamp_to_meta_information(this);
 
       const result = {
         timestamp: this.meta.exitTimestamp,
@@ -2948,7 +2913,6 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-      _add_exit_timestamp_to_meta_information(this);
 
       const result = {
         timestamp: this.meta.exitTimestamp,
@@ -2981,7 +2945,6 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-      _add_exit_timestamp_to_meta_information(this);
       //
       this.md_len = this.md_len_ptr.readUInt();
 
@@ -3027,7 +2990,6 @@ const intercept = {
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-      _add_exit_timestamp_to_meta_information(this);
 
       if (this.hmac_ctx_ptr.isNull()) return;
 

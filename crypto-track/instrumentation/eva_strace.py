@@ -8,7 +8,7 @@ import subprocess
 import threading
 from argparse import Namespace
 from datetime import datetime
-from typing import Tuple, List
+from typing import Tuple, List, Dict
 
 import psutil
 
@@ -16,7 +16,7 @@ from utils.trace_builder import TraceBuilder
 from utils.helpers import PROGRAM_TITLE_NAME
 
 
-file_descriptors = dict()
+active_sockets: Dict[int, str] = dict()
 unfinished_storage = dict()
 
 
@@ -98,6 +98,17 @@ def __resume_unfinished(line):
         return None
     return _get_formatted_line_as_dict(res, False)
 
+def __parse_close(line):
+    # Match: close(14) = 0
+    match = re.match(r'^close\((\d+)\)\s*=\s*\d+$', line)
+    if match:
+        fd = int(match.group(1))
+        # Remove from global dict to stop recording junk data on reused FDs
+        if fd in active_sockets:
+            del active_sockets[fd]
+            logger.trace(f"Closed tracked FD {fd}")
+    return None
+
 def __parse_sendto(line):
     _sendto_fmt_s = r'^sendto\((\d+),.*\)\s*=\s*\d+$'
     match = re.match(_sendto_fmt_s, line)
@@ -105,7 +116,7 @@ def __parse_sendto(line):
         raise Exception(f"failed to parse sendto for {line}")
 
     file_descriptor_socket = int(match.group(1))
-    file_descriptors[file_descriptor_socket] = "sendto"
+    active_sockets[file_descriptor_socket] = "sendto"
 
 def __parse_accept4(line):
     _accept4_fmt_s = r'^accept4\(\d+,.*\)\s*=\s*(\d+)$'
@@ -116,7 +127,7 @@ def __parse_accept4(line):
         raise Exception(f"failed to parse accept4: {line}")
 
     file_descriptor_socket = int(match.group(1))
-    file_descriptors[file_descriptor_socket] = "accept4"
+    active_sockets[file_descriptor_socket] = "accept4"
     logger.debug(f"Found relevant file descriptor number for network communication: {file_descriptor_socket}", )
     return dict(functionName="accept4", src_fd=str(file_descriptor_socket))
 
@@ -130,7 +141,7 @@ def __parse_recvfrom(line):
         raise Exception(f"failed to parse recvfrom: {line}")
 
     file_descriptor_socket = int(match.group(1))
-    file_descriptors[file_descriptor_socket] = "recvfrom"
+    active_sockets[file_descriptor_socket] = "recvfrom"
     logger.debug(f"Found relevant file descriptor number for network communication: {file_descriptor_socket}", )
     return dict(functionName="recvfrom", src_fd=str(file_descriptor_socket))
 
@@ -149,7 +160,7 @@ def __parse_read(line):
         raise Exception(f"failed to parse read: {line}")
 
     file_descriptor_socket = int(match.group(2))
-    src = file_descriptors.get(file_descriptor_socket)
+    src = active_sockets.get(file_descriptor_socket)
     if src is None:
         # if there is no src, this IO write is not relevant for us
         return None
@@ -166,7 +177,7 @@ def __parse_write(line):
         raise Exception(f"failed to parse write: {line}")
     file_descriptor_socket = int(match.group(2))
     write_bytes = match.group(3)
-    src = file_descriptors.get(file_descriptor_socket)
+    src = active_sockets.get(file_descriptor_socket)
     if src is None:
         # if there is no src, this IO write is not relevant for us
         return None
@@ -181,7 +192,7 @@ def __parse_writev(line):
         raise Exception(f"failed to parse writev: {line}")
     file_descriptor_socket = int(match.group(2))
     write_bytes = match.group(3)
-    src = file_descriptors.get(file_descriptor_socket)
+    src = active_sockets.get(file_descriptor_socket)
     if src is None:
         # if there is no src, this IO write is not relevant for us
         return None
@@ -214,12 +225,14 @@ def __get_function_name_of_interest_with_fd_num(line) -> Tuple[str | None, int |
 def __test_is_relevant(line) -> bool:
     if "resumed" in line:
         return True
+    if "close(" in line: return True
+
     fn_name, fd = __get_function_name_of_interest_with_fd_num(line)
     if fn_name is None:
         return False
     if fn_name == "recvfrom" or fn_name == "accept4":
         return True
-    return not file_descriptors.get(fd) is None
+    return not active_sockets.get(fd) is None
 
 def _get_formatted_line_as_dict(line, do_relevance_rests=True) -> dict | None:
     if do_relevance_rests:
@@ -245,6 +258,8 @@ def _get_formatted_line_as_dict(line, do_relevance_rests=True) -> dict | None:
         return __parse_accept4(short_line)
     if short_line.startswith("read("):
         return __parse_read(short_line)
+    if short_line.startswith("close("):
+        return __parse_close(short_line)
     if short_line.startswith("write("):
         return __parse_write(short_line)
     if short_line.startswith("writev("):
@@ -292,7 +307,7 @@ async def _spawn_strace_process(process_name: psutil.Process, pid: str, builder:
     # -t: we need to add time in order to prevent logging of partial syscalls
     # -xx hex format
 
-    args = f"strace -p {pid} -s 65535 -f -t -e signal=none -e trace=writev,accept4,read,write,recvfrom,sendto,send -xx".split(
+    args = f"strace -p {pid} -s 65535 -f -t -e signal=none -e trace=close,writev,accept4,read,write,recvfrom,sendto,send -xx".split(
         " ")
     # args = f"strace -p {pid} -s 65535 -f -t -e signal=none -e trace=all -xx".split(
     #     " ")

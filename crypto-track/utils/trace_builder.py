@@ -17,13 +17,12 @@ class TraceBuilder:
         self._args: Namespace = args
         self._lock = threading.Lock()
         self._buffer = []
-        self._flush_delay_ns = 0.5 * 10 ** 9 # multiply to get nanoseconds
+        self._flush_delay_ns = 0.5 * 10**9  # multiply to get nanoseconds
         # as we delay writing to the output file to reorder trace elements if necessary,
         # we need to periodically ensure that the buffer is written to the file even if no event is triggered
         self._stop_event = threading.Event()
         self._flush_thread = threading.Thread(target=self._flush_worker, daemon=True)
         self._flush_thread.start()
-
 
     @cached_property
     def _trace_file_object(self) -> typing.TextIO:
@@ -37,7 +36,9 @@ class TraceBuilder:
         if self._args.outfile is not None:
             return self._args.outfile
 
-        process_reference = self._args.pid if self._args.pid is not None else self._args.process_name
+        process_reference = (
+            self._args.pid if self._args.pid is not None else self._args.process_name
+        )
         timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
 
         return f"out/{PROGRAM_TITLE_NAME}_{timestamp}_{process_reference}_trace.log"
@@ -75,7 +76,9 @@ class TraceBuilder:
     def _get_timestamp(self, payload):
         timestamp = payload.get("timestamp", None)
         if timestamp is None:
-            logger.trace(f"No timestamp found in payload {payload}. Using fallback timestamp.")
+            logger.trace(
+                f"No timestamp found in payload {payload}. Using fallback timestamp."
+            )
         timestamp = int(timestamp) if timestamp is not None else time.time_ns()
         return timestamp
 
@@ -87,8 +90,11 @@ class TraceBuilder:
         if not self._args.append_backtrace:
             skip_keys.append("backtrace")
 
-        function_args = [self._get_constant_argument(payload, arg_name) for arg_name in
-                         payload.keys() if arg_name not in skip_keys]
+        function_args = [
+            self._get_constant_argument(payload, arg_name)
+            for arg_name in payload.keys()
+            if arg_name not in skip_keys
+        ]
         function_args = list(filter(lambda x: x is not None, function_args))
 
         # format function return value
@@ -136,7 +142,7 @@ class TraceBuilder:
 
         # Identify how many items are old enough to be written
         for trace_line in self._buffer:
-            if trace_line['time'] > cutoff_time:
+            if trace_line["time"] > cutoff_time:
                 break
             split_index += 1
 
@@ -163,7 +169,7 @@ class TraceBuilder:
             self._stop_event.wait(sleep_seconds)
 
     def _sort_buffer(self):
-        self._buffer.sort(key=lambda x: x['time'])
+        self._buffer.sort(key=lambda x: x["time"])
 
     def write_trace(self, payload):
         trace_line = self._build_trace(payload)

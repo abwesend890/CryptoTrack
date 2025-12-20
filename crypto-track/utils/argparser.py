@@ -75,8 +75,8 @@ def do_parse_args():
         type=str,
         default="libcrypto.so.3",
         help="The name of the library to check. This must not be the path but only the library name. "
-             "Else, the current implementation runs into problems with internal call filtering. "
-             "Note that the instrumentation requires some of libcrypto.so.3 native functions.",
+        "Else, the current implementation runs into problems with internal call filtering. "
+        "Note that the instrumentation requires some of libcrypto.so.3 native functions.",
     )
 
     parser.add_argument(
@@ -106,17 +106,26 @@ def do_parse_args():
     parser.add_argument(
         "--skip-strace-logging",
         action="store_true",
-        help="do not log write, sendto, read and recvfrom which are retrieved via strace"
+        help="do not log write, sendto, read and recvfrom which are retrieved via strace",
     )
 
     parser.add_argument(
         "--use-frida-remote-device",
         action="store_true",
-        help="use the frida remote device even if the program is executed as root"
+        help="use the frida remote device even if the program is executed as root",
     )
 
-    parser.add_argument("--full-function-trace", action="store_true", help="Print the full trace of all called functions.")
-    parser.add_argument('--skip-function', nargs='+', help='do not instrument functions which are prefixed with given strings. For example, --full-function-trace is used, you may want to skip instrumentation of functions prefixed with "BN_".', default=[])
+    parser.add_argument(
+        "--full-function-trace",
+        action="store_true",
+        help="Print the full trace of all called functions.",
+    )
+    parser.add_argument(
+        "--skip-function",
+        nargs="+",
+        help='do not instrument functions which are prefixed with given strings. For example, --full-function-trace is used, you may want to skip instrumentation of functions prefixed with "BN_".',
+        default=[],
+    )
 
     # Parse arguments
     args = parser.parse_args()

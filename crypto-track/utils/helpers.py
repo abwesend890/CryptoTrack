@@ -10,14 +10,16 @@ import psutil
 
 PROGRAM_TITLE_NAME = "CryptoTrack"
 
-C_GREEN = '\033[92m'
-C_ORANGE = '\033[33m'
-C_WARNING = '\033[93m'
-C_FAIL = '\033[91m'
-C_END = '\033[0m'
+C_GREEN = "\033[92m"
+C_ORANGE = "\033[33m"
+C_WARNING = "\033[93m"
+C_FAIL = "\033[91m"
+C_END = "\033[0m"
 
 
-async def keep_script_running(processes: List[Tuple[frida.core.Device, psutil.Process, frida.core.Session]]):
+async def keep_script_running(
+    processes: List[Tuple[frida.core.Device, psutil.Process, frida.core.Session]]
+):
     for device, process, session in processes:
         try:
             while process.is_running():
@@ -34,7 +36,10 @@ def exit_error(reason):
 
 def check_for_root():
     if os.geteuid() != 0:
-        print(C_FAIL + "[-] This script must be executed as root." + C_END, file=sys.stderr)
+        print(
+            C_FAIL + "[-] This script must be executed as root." + C_END,
+            file=sys.stderr,
+        )
         exit(1)
     return True
 
@@ -49,11 +54,16 @@ def check_and_abort_if_running():
     current_pid = os.getpid()
 
     process_list = list(
-        filter(lambda x: x.name() == PROGRAM_TITLE_NAME and x.pid != current_pid, psutil.process_iter()))
+        filter(
+            lambda x: x.name() == PROGRAM_TITLE_NAME and x.pid != current_pid,
+            psutil.process_iter(),
+        )
+    )
     if len(process_list) > 0:
         print(
             f"{C_FAIL}[-] Process '{PROGRAM_TITLE_NAME}' is already running (PID: {current_pid}). Aborting.{C_END}",
-            file=sys.stderr)
+            file=sys.stderr,
+        )
         sys.exit(1)
 
 
@@ -61,7 +71,9 @@ def set_title():
     setproctitle.setproctitle(PROGRAM_TITLE_NAME)
 
 
-def exponential_backoff_timer(timeout: float, start_delay: float = 1.0, max_delay: float = 5.0) -> Iterator[float]:
+def exponential_backoff_timer(
+    timeout: float, start_delay: float = 1.0, max_delay: float = 5.0
+) -> Iterator[float]:
     """
     Generator that yields sleep durations.
     It handles the exponential math, the max cap, and the timeout boundaries.

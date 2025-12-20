@@ -50,22 +50,28 @@ def _on_message(message: dict | list, data) -> None:
                 return _on_message_logging(message)
             if message["payload"][0] == "EXCEPTION":
                 return _on_message_exception(message)
-            raise NotImplementedError(f"Received unexpected list payload {message['payload'][0]}")
+            raise NotImplementedError(
+                f"Received unexpected list payload {message['payload'][0]}"
+            )
         raise NotImplementedError(f"Unexpected message type {type(message['payload'])}")
     elif message["type"] == "error":
         logger.error(message["stack"])
+
 
 def __get_instrumentation_file():
     path = "instrumentation/js/bundled_instrumentation.js"
     if not os.path.exists(path):
         logger.error(f"File {os.getcwd()}/{path} not found.")
-        logger.error("Make sure create the instrumentation file using webpack. Try using 'make' for a fast setup.")
+        logger.error(
+            "Make sure create the instrumentation file using webpack. Try using 'make' for a fast setup."
+        )
         exit(1)
 
     with open(path, "r") as file:
         script_code = file.read()
 
     return script_code
+
 
 async def _attach_frida(processes):
     for device, process, session in processes:
@@ -81,11 +87,13 @@ async def _attach_frida(processes):
         await script.exports_async.script_loaded()
         available_methods = script.list_exports_sync()
 
-        logger.trace(f"Available RPC Methods: {available_methods}" )
+        logger.trace(f"Available RPC Methods: {available_methods}")
         script.exports_sync.set_program_options(args.__dict__)
 
         try:
-            number_hooked, module_name_hooked, functions = await script.exports_async.hook_ssl_functions()
+            number_hooked, module_name_hooked, functions = (
+                await script.exports_async.hook_ssl_functions()
+            )
 
             if args.print_function_names:
                 input("Press any key to continue...")
@@ -99,7 +107,8 @@ async def _attach_frida(processes):
                 process_name = args.exec
 
             logger.debug(
-                f"frida attached to {number_hooked} function calls ({module_name_hooked}) on '{process_name}' ({process.pid}) ...")
+                f"frida attached to {number_hooked} function calls ({module_name_hooked}) on '{process_name}' ({process.pid}) ..."
+            )
         except frida.core.RPCException as e:
             res = re.match(r"Error: unable to find module '(.*)'\n.*", str(e))
             module = res.groups(1)[0]
@@ -109,7 +118,9 @@ async def _attach_frida(processes):
             if module != args.lib:
                 # just a assertion that the retrieved module name matches the one provided in the arguments
                 raise e
-            logger.critical(f"The module << {module} >> could not be found in the target process.")
+            logger.critical(
+                f"The module << {module} >> could not be found in the target process."
+            )
             exit(1)
         # if args.exec:
         #     stdout, stderr = process.communicate()
@@ -117,6 +128,7 @@ async def _attach_frida(processes):
         #     logger.debug(f"stderr: {stderr}")
 
     logger.info(helpers.PROGRAM_TITLE_NAME + " frida instrumentation ready.")
+
 
 async def run():
     processes = process_utils.get_frida_session(args)
@@ -128,7 +140,9 @@ async def run():
     cancel_context = CancellationContext()
 
     try:
-        await asyncio.create_task(attach_strace(args, processes, trace_builder, cancel_context))
+        await asyncio.create_task(
+            attach_strace(args, processes, trace_builder, cancel_context)
+        )
         await asyncio.create_task(_attach_frida(processes))
         #
         # if args.exec:

@@ -1,14 +1,12 @@
-import subprocess
-import sys
-from typing import List, Union
-from loguru import logger
-
-import time
-import psutil
-import frida
-import pty
 import os
+import sys
+import time
+from typing import List, Union
+
+import frida
+import psutil
 import utils.helpers as helpers
+from loguru import logger
 
 
 def get_pid_by_name(process_name):
@@ -28,20 +26,6 @@ def get_pid_by_name(process_name):
 
     return matching_pids
 
-
-# def retrieve_process_id(process_name_or_id) -> List[int]:
-#     if type(process_name_or_id) == str:
-#         pids = get_pid_by_name(process_name_or_id)
-#         if len(pids) < 1:
-#             helpers.exit_error(
-#                 f"Process name \033[033m{process_name_or_id}\033[0m not found."
-#             )
-#         return pids
-#
-#     if type(process_name_or_id) == int:
-#         pid = process_name_or_id
-#
-#     return [pid]
 
 def retrieve_process_id(process_name_or_id: Union[str, int]) -> List[int]:
     # PID by int
@@ -64,7 +48,9 @@ def _wait_for_process_by_name(process_name: str) -> List[int]:
     # If not found, enter the backoff loop
     # The generator provides the exact seconds to sleep for each step
     for sleep_seconds in helpers.exponential_backoff_timer(timeout=60):
-        logger.error(f"Process {process_name} not found, waiting for {sleep_seconds} seconds.")
+        logger.error(
+            f"Process {process_name} not found, waiting for {sleep_seconds} seconds."
+        )
         time.sleep(sleep_seconds)
 
         pids = get_pid_by_name(process_name)
@@ -80,9 +66,6 @@ def _attach_process(device, pid):
     try:
         session = device.attach(pid)
         process = psutil.Process(pid)
-        # print(
-        #     f"[+] Attached to process \033[33m{process.name()}\033[0m with PID \033[33m{pid}\033[0m"
-        # )
         return device, process, session
     except frida.ProcessNotFoundError as e:
         helpers.exit_error(e)
@@ -91,9 +74,12 @@ def _attach_process(device, pid):
 def _get_frida_session_by_name_or_pid(device, args):
     process_identifier = args.process_name if args.pid is None else args.pid
     pid_list = retrieve_process_id(process_identifier)
+    pid_str_list = ", ".join([str(pid) for pid in pid_list])
+
     logger.info(f"Target library name: '{args.lib}'")
     logger.info(f"Target process name: '{args.process_name}'")
-    logger.info(f"Target process IDs ({len(pid_list)}): {", ".join([str(pid) for pid in pid_list])}")
+    logger.info(f"Target process IDs ({len(pid_list)}): {pid_str_list}")
+
     return [_attach_process(device, pid) for pid in pid_list]
 
 
@@ -108,9 +94,7 @@ def _get_frida_session_by_spawning_process(device, args):
     # pid = device.spawn(args.exec.split(" "))
     # session = device.attach(pid)
     # process = psutil.Process(pid)
-    # print(
-    #     f"Attached to process \033[33m{process.name()}\033[0m with PID \033[33m{pid}\033[0m"
-    # )
+    # print(f"Attached to process \033[33m{process.name()}\033[0m with PID \033[33m{pid}\033[0m")
     # return session
 
     # Use `subprocess` to spawn the process and redirect stdout/stderr
@@ -176,7 +160,5 @@ def get_frida_session(args):
 
     if args.exec is not None:
         return _get_frida_session_by_spawning_process(device, args)
-
-
 
     raise AssertionError("Unexpected branch in get_frida_session")

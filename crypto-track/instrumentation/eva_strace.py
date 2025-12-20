@@ -34,7 +34,7 @@ class CancellationContext:
 def __test_prelude(line):
     # prelude example: 'strace: Process 2221620 attached with 7 threads'
     # in such a case we just skip parsing
-    match = re.match(r'strace: Process \d+ attached', line)
+    match = re.match(r"strace: Process \d+ attached", line)
     return match is not None
 
 
@@ -57,7 +57,9 @@ def __test_resumed(line):
 
 
 def __get_function_name_and_rest_from_unfinished(line):
-    match = re.match(r"^\[pid\s*\d+\]\s*\d+:\d+:\d+.?\d*\s*(\w+)(.*)<unfinished\s*\.\.\.>$", line)
+    match = re.match(
+        r"^\[pid\s*\d+\]\s*\d+:\d+:\d+.?\d*\s*(\w+)(.*)<unfinished\s*\.\.\.>$", line
+    )
     if match is None:
         raise Exception(f"no match found, unexpected {line}")
     # function_name, rest
@@ -65,7 +67,9 @@ def __get_function_name_and_rest_from_unfinished(line):
 
 
 def __get_function_name_and_rest_from_resumed(line):
-    match = re.match(r"^\[pid\s*\d+\]\s*\d+:\d+:\d+.?\d*\s*<\.\.\.\s*(\w+)\s*resumed>(.*)$", line)
+    match = re.match(
+        r"^\[pid\s*\d+\]\s*\d+:\d+:\d+.?\d*\s*<\.\.\.\s*(\w+)\s*resumed>(.*)$", line
+    )
     if match is None:
         raise Exception(f"no match found, unexpected {line}")
     # function_name, rest
@@ -104,10 +108,12 @@ def __resume_unfinished(line):
         return None
     return _get_formatted_line_as_dict(res, False)
 
+
 def __parse_sendto(line):
-    match = re.match(r'^sendto\((\d+),\s*\"([0-9A-Fa-f]*)\",\s*\d+.*\)\s*=\s*\d+', line)
+    match = re.match(r"^sendto\((\d+),\s*\"([0-9A-Fa-f]*)\",\s*\d+.*\)\s*=\s*\d+", line)
     if match is None:
-        if __test_error_match(line): return None
+        if __test_error_match(line):
+            return None
         raise Exception(f"failed to parse sendto for {line}")
         # return None
 
@@ -125,13 +131,15 @@ def __parse_sendto(line):
 
     return None
 
+
 def __parse_accept4(line):
     if "AF_INET" not in line:
         return None
 
-    match = re.match(r'^accept4\(\d+[<>:\[\]\w]+,.*\)\s*=\s*(\d+[\[\]<>:\w]+)', line)
+    match = re.match(r"^accept4\(\d+[<>:\[\]\w]+,.*\)\s*=\s*(\d+[\[\]<>:\w]+)", line)
     if match is None:
-        if __test_error_match(line): return None
+        if __test_error_match(line):
+            return None
         raise Exception(f"failed to parse accept4: {line}")
 
     fd = match.group(1)
@@ -140,13 +148,11 @@ def __parse_accept4(line):
     return dict(functionName="accept4", src_fd=str(fd))
 
 
-
-
-
 def __parse_recvfrom(line):
-    match = re.match(r'^recvfrom\((\d+[\[\]<>:\w]+),.*\)\s*=\s*\d+', line)
+    match = re.match(r"^recvfrom\((\d+[\[\]<>:\w]+),.*\)\s*=\s*\d+", line)
     if match is None:
-        if __test_error_match(line): return None
+        if __test_error_match(line):
+            return None
         raise Exception(f"failed to parse recvfrom: {line}")
 
     fd = match.group(1)
@@ -168,48 +174,59 @@ def __test_error_match(line):
 
 
 def __parse_read(line):
-    match = re.match(r'(read)\((\d+[\[\]<>:\w]+),\s*\"([0-9A-Fa-f]*)\",\s*(\d+)\)', line)
+    match = re.match(
+        r"(read)\((\d+[\[\]<>:\w]+),\s*\"([0-9A-Fa-f]*)\",\s*(\d+)\)", line
+    )
     if match is None:
-        if __test_error_match(line): return None
+        if __test_error_match(line):
+            return None
         raise Exception(f"failed to parse read: {line}")
 
     fd = match.group(2)
     src = active_sockets.get(fd)
 
     # If no src exists, this I/O write is irrelevant.
-    if src is None: return None
+    if src is None:
+        return None
 
     read_bytes = match.group(3)
     return dict(functionName="read", src_fd=src, data="0x" + read_bytes)
 
 
 def __parse_write(line):
-    match = re.match(r'(write)\((\d+[\[\]<>:\w]+),\s?\"([0-9A-Fa-f]*)\"', line)
+    match = re.match(r"(write)\((\d+[\[\]<>:\w]+),\s?\"([0-9A-Fa-f]*)\"", line)
     if match is None:
-        if __test_error_match(line): return None
+        if __test_error_match(line):
+            return None
         raise Exception(f"failed to parse write: {line}")
 
     fd = match.group(2)
     src = active_sockets.get(fd)
 
     # If no src exists, this I/O write is irrelevant.
-    if src is None: return None
+    if src is None:
+        return None
 
     write_bytes = match.group(3)
     return dict(functionName="write", src_fd=src, data="0x" + write_bytes)
 
 
 def __parse_writev(line):
-    match = re.match(r'^(writev)\((\d+[\[\]<>:\w]+),\s?\[\{iov_base=\"([0-9A-Fa-f]*)\",\siov_len=\d+\}\],\s+\d+', line)
+    match = re.match(
+        r"^(writev)\((\d+[\[\]<>:\w]+),\s?\[\{iov_base=\"([0-9A-Fa-f]*)\",\siov_len=\d+\}\],\s+\d+",
+        line,
+    )
     if match is None:
-        if __test_error_match(line): return None
+        if __test_error_match(line):
+            return None
         raise Exception(f"failed to parse writev: {line}")
 
     fd = match.group(2)
     src = active_sockets.get(fd)
 
     # If no src exists, this I/O write is irrelevant.
-    if src is None: return None
+    if src is None:
+        return None
 
     write_bytes = match.group(3)
     return dict(functionName="writev", src_fd=src, data="0x" + write_bytes)
@@ -229,11 +246,13 @@ def __get_function_name_of_interest_with_fd_num(line) -> Tuple[str | None, int |
     # returns None if the function is not of interest
     # else, it returns the function name
 
-    match = re.match(r"^.*(read|write|writev|recvfrom|accept4)\s?[(](\d+[\[\]<>:\w]+).*$", line)
+    match = re.match(
+        r"^.*(read|write|writev|recvfrom|accept4)\s?[(](\d+[\[\]<>:\w]+).*$", line
+    )
 
     # future work might need connect, send, sendto; my test environment did not make use of these syscalls
     # match = re.match(r"^.*(read|write|writev|recvfrom|accept4|connect|send|sendto)\s?[(](\d+[\[\]<>:\w]+).*$", line)
-    
+
     if match is None:
         return None, None
     fn_name = match.group(1)
@@ -242,11 +261,14 @@ def __get_function_name_of_interest_with_fd_num(line) -> Tuple[str | None, int |
 
 
 def __test_is_relevant(line) -> bool:
-    if "resumed" in line: return True
-    if "close(" in line: return True
+    if "resumed" in line:
+        return True
+    if "close(" in line:
+        return True
 
     fn_name, fd = __get_function_name_of_interest_with_fd_num(line)
-    if fn_name is None: return False
+    if fn_name is None:
+        return False
 
     # Discovery functions
     if fn_name in ["recvfrom", "accept4", "connect"]:
@@ -254,14 +276,15 @@ def __test_is_relevant(line) -> bool:
 
     # Sendto validation
     if fn_name == "sendto" or fn_name == "send":
-        if "AF_INET" in line: return True
+        if "AF_INET" in line:
+            return True
         return active_sockets.get(fd) is not None
 
     return not active_sockets.get(fd) is None
 
 
 def __parse_close(line):
-    match = re.match(r'^close\((\d+[\[\]<>:\w]+)\)\s*=\s*\d+', line)
+    match = re.match(r"^close\((\d+[\[\]<>:\w]+)\)\s*=\s*\d+", line)
     if match:
         fd = match.group(1)
         if fd in active_sockets:
@@ -271,38 +294,54 @@ def __parse_close(line):
 
 
 def _get_formatted_line_as_dict(line, do_relevance_rests=True) -> dict | None:
-    if __test_prelude(line): return None
+    if __test_prelude(line):
+        return None
 
     if do_relevance_rests:
-        if not __test_is_relevant(line): return None
-        if __test_unfinished(line): return __store_unfinished(line)
-        if __test_resumed(line): return __resume_unfinished(line)
+        if not __test_is_relevant(line):
+            return None
+        if __test_unfinished(line):
+            return __store_unfinished(line)
+        if __test_resumed(line):
+            return __resume_unfinished(line)
 
     short_line = __remove_pid_and_time_prefix(line)
 
     # if short_line.startswith("connect("):  return __parse_connect(short_line)
-    if short_line.startswith("recvfrom("): return __parse_recvfrom(short_line)
-    if short_line.startswith("accept4("):  return __parse_accept4(short_line)
-    if short_line.startswith("read("):     return __parse_read(short_line)
-    if short_line.startswith("close("):    return __parse_close(short_line)
-    if short_line.startswith("write("):    return __parse_write(short_line)
-    if short_line.startswith("writev("):   return __parse_writev(short_line)
-    if short_line.startswith("sendto("):   return __parse_sendto(short_line)
+    if short_line.startswith("recvfrom("):
+        return __parse_recvfrom(short_line)
+    if short_line.startswith("accept4("):
+        return __parse_accept4(short_line)
+    if short_line.startswith("read("):
+        return __parse_read(short_line)
+    if short_line.startswith("close("):
+        return __parse_close(short_line)
+    if short_line.startswith("write("):
+        return __parse_write(short_line)
+    if short_line.startswith("writev("):
+        return __parse_writev(short_line)
+    if short_line.startswith("sendto("):
+        return __parse_sendto(short_line)
     # if short_line.startswith("send("):     return __parse_sendto(short_line)
 
     return None
 
 
-def _receive_stream(stream, label, cancel_context: CancellationContext, builder: TraceBuilder):
+def _receive_stream(
+    stream, label, cancel_context: CancellationContext, builder: TraceBuilder
+):
     while not cancel_context.is_canceled():
         try:
-            rlist, _, _ = select.select([stream], [], [], 1) # Check if there is data to read
-            if len(rlist) == 0: continue
+            # Check if there is data to read
+            rlist, _, _ = select.select([stream], [], [], 1)
+            if len(rlist) == 0:
+                continue
             if stream.closed:
                 cancel_context.set()
                 continue
             line = stream.readline()
-            if not line: break # End of stream
+            if not line:
+                break  # End of stream
 
             cleaned_line = line.replace("\\x", "").strip()
             data = _get_formatted_line_as_dict(cleaned_line)
@@ -311,12 +350,17 @@ def _receive_stream(stream, label, cancel_context: CancellationContext, builder:
                 builder.write_trace(data)
 
         except ValueError as e:
-            if cancel_context.is_canceled(): break
+            if cancel_context.is_canceled():
+                break
             logger.error(f"Unexpected branch during strace receive stream: {e} ")
 
 
-async def _spawn_strace_process(process_name: psutil.Process, pid: str, builder: TraceBuilder,
-                                cancel_context: CancellationContext):
+async def _spawn_strace_process(
+    process_name: psutil.Process,
+    pid: str,
+    builder: TraceBuilder,
+    cancel_context: CancellationContext,
+):
     # -s: print all data and do not abbreviate the data
     # -f: also follow subprocesses
     # -t: we need to add time in order to prevent logging of partial syscalls
@@ -324,7 +368,8 @@ async def _spawn_strace_process(process_name: psutil.Process, pid: str, builder:
     # -yy decode fds / print all available information associated with file
     # TRACE COMMAND: Includes connect, close, send, etc.
     args = f"strace -p {pid} -yy -s 65535 -f -t -e signal=none -e trace=connect,close,writev,accept4,read,write,recvfrom,sendto,send -xx".split(
-        " ")
+        " "
+    )
 
     process = None
     try:
@@ -334,14 +379,18 @@ async def _spawn_strace_process(process_name: psutil.Process, pid: str, builder:
             stdout=subprocess.PIPE,
             text=True,
             bufsize=1,
-            universal_newlines=True
+            universal_newlines=True,
         )
 
         # create threads
-        stderr_thread = threading.Thread(target=_receive_stream,
-                                         args=(process.stderr, "STDERR", cancel_context, builder))
-        stdout_thread = threading.Thread(target=_receive_stream,
-                                         args=(process.stdout, "STDOUT", cancel_context, builder))
+        stderr_thread = threading.Thread(
+            target=_receive_stream,
+            args=(process.stderr, "STDERR", cancel_context, builder),
+        )
+        stdout_thread = threading.Thread(
+            target=_receive_stream,
+            args=(process.stdout, "STDOUT", cancel_context, builder),
+        )
 
         # start threads
         stderr_thread.start()
@@ -351,8 +400,7 @@ async def _spawn_strace_process(process_name: psutil.Process, pid: str, builder:
 
         # wait for threads
         await asyncio.gather(
-            asyncio.to_thread(stderr_thread.join),
-            asyncio.to_thread(stdout_thread.join)
+            asyncio.to_thread(stderr_thread.join), asyncio.to_thread(stdout_thread.join)
         )
     finally:
         if process is not None:
@@ -361,11 +409,15 @@ async def _spawn_strace_process(process_name: psutil.Process, pid: str, builder:
             process.stderr.close()
             process.stdout.close()
 
-
             logger.debug(f"Exited strace for {pid} with exitcode {process.returncode}")
-async def attach_strace(args: Namespace, processes: List[Tuple[frida.core.Device, psutil.Process, frida.core.Session]],
-                        trace_builder: TraceBuilder,
-                        cancel_context: CancellationContext):
+
+
+async def attach_strace(
+    args: Namespace,
+    processes: List[Tuple[frida.core.Device, psutil.Process, frida.core.Session]],
+    trace_builder: TraceBuilder,
+    cancel_context: CancellationContext,
+):
     if args.skip_strace_logging:
         return
 
@@ -375,8 +427,13 @@ async def attach_strace(args: Namespace, processes: List[Tuple[frida.core.Device
         process_name = args.exec if args.exec else process.name()
 
         tasks.append(
-            loop.create_task(_spawn_strace_process(process_name, str(process.pid), trace_builder, cancel_context),
-                             name=f"strace_pid_{process.pid}"))
+            loop.create_task(
+                _spawn_strace_process(
+                    process_name, str(process.pid), trace_builder, cancel_context
+                ),
+                name=f"strace_pid_{process.pid}",
+            )
+        )
 
     logger.info(PROGRAM_TITLE_NAME + " strace started.")
 

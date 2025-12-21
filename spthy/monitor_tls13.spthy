@@ -281,7 +281,7 @@ rule ReceiveClientHello [trigger=[<receive(), <data>>]]:
 	let
 		// WHY these many unwraps?
 		// this is a bit convoluted to make the schema work in the .proto file
-		// pro: .proto file is structured clearly
+		// pro: .proto file is well structured
 		// con: we need to unwrap some times
 		parsed_message = parse_TLS(data)
 		messages_list = getFromPairByIndex(parsed_message, '1')
@@ -321,14 +321,13 @@ rule ReceiveClientHello [trigger=[<receive(), <data>>]]:
 		Eq(client_key_share_entry_string, 'key_share_entry')
 		]-> 
 	[ 	
-			// DEBUG_RECEIVED(first_message_container), 
+			// DEBUG_MESSAGES_LIST(messages_list), 
 			// DEBUG_CLIENT_HELLO(client_hello_content), 
 			// DEBUG_KEY_SHARE_NAME(client_key_share_entry_string),
 			CLIENT_KEY_EXCHANGE(client_key_exchange_value),
 			CAN_SEND_SERVER_HELLO_OR_HELLO_RETRY_REQUEST(),
 			RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions_list), 
 			CLIENT_HELLO_RECORD_BY_NETWORK_1(data)
-			
   ]	
 
 
@@ -590,8 +589,7 @@ rule SendApplicationData [trigger=[<send(), <data>>]]:
 	]-> 
 	[ 
 		// DEBUG_PLAIN_NEW_SESSION_TICKET_CONTENT(plain_application_data),
-		DEBUG_SENT_PLAIN(plain_application_data),
-		DEBUG_PRECOND()
+		DEBUG_SENT_PLAIN(plain_application_data)
 	]
 
 

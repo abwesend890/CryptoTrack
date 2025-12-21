@@ -11,7 +11,7 @@ from loguru import logger
 
 import utils.argparser as argparse
 import utils.helpers as helpers
-import utils.logging_config  # noqa: F401
+import utils.logging_config
 import utils.process as process_utils
 from instrumentation.eva_strace import CancellationContext, attach_strace
 from utils.trace_builder import TraceBuilder
@@ -116,16 +116,12 @@ async def _attach_frida(processes):
                 # if we could not match then it is another error
                 raise e
             if module != args.lib:
-                # just a assertion that the retrieved module name matches the one provided in the arguments
+                # assert that the retrieved module name matches the name provided in the arguments
                 raise e
             logger.critical(
                 f"The module << {module} >> could not be found in the target process."
             )
             exit(1)
-        # if args.exec:
-        #     stdout, stderr = process.communicate()
-        #     logger.debug(f"stdout: {stdout}")
-        #     logger.debug(f"stderr: {stderr}")
 
     logger.info(helpers.PROGRAM_TITLE_NAME + " frida instrumentation ready.")
 
@@ -162,7 +158,6 @@ async def run():
     except asyncio.CancelledError:
         cancel_context.set()
         logger.info(f"Stopping CryptoTrack.")
-        # print(f"{C_GREEN}[+] Stopping event aggregator...{C_END}")
 
 
 if __name__ == "__main__":

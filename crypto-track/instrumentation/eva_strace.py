@@ -20,6 +20,10 @@ active_sockets: Dict[int, str] = dict()
 unfinished_storage = dict()
 
 
+class StraceParsingError(Exception):
+    pass
+
+
 class CancellationContext:
     def __init__(self):
         self._event = threading.Event()
@@ -41,7 +45,7 @@ def __test_prelude(line):
 def __get_pid(line):
     match = re.match(r"^\[pid\s+(\d+)\](.*)$", line)
     if match is None:
-        raise Exception(f"error while parsing pid for line {line}")
+        raise StraceParsingError(f"error while parsing pid for line {line}")
     return int(match.group(1))
 
 
@@ -61,7 +65,7 @@ def __get_function_name_and_rest_from_unfinished(line):
         r"^\[pid\s*\d+\]\s*\d+:\d+:\d+.?\d*\s*(\w+)(.*)<unfinished\s*\.\.\.>$", line
     )
     if match is None:
-        raise Exception(f"no match found, unexpected {line}")
+        raise StraceParsingError(f"no match found, unexpected {line}")
     # function_name, rest
     return match.group(1), match.group(2)
 
@@ -71,7 +75,7 @@ def __get_function_name_and_rest_from_resumed(line):
         r"^\[pid\s*\d+\]\s*\d+:\d+:\d+.?\d*\s*<\.\.\.\s*(\w+)\s*resumed>(.*)$", line
     )
     if match is None:
-        raise Exception(f"no match found, unexpected {line}")
+        raise StraceParsingError(f"no match found, unexpected {line}")
     # function_name, rest
     return match.group(1), match.group(2)
 
@@ -79,7 +83,7 @@ def __get_function_name_and_rest_from_resumed(line):
 def __store_unfinished(line):
     pid = __get_pid(line)
     if pid is None:
-        raise Exception("unexpected store unfinished: line witout PID")
+        raise StraceParsingError("unexpected store unfinished: line witout PID")
 
     if unfinished_storage.get(pid) is None:
         unfinished_storage[pid] = dict()
@@ -92,7 +96,7 @@ def __store_unfinished(line):
 def __resume_unfinished(line):
     pid = __get_pid(line)
     if pid is None:
-        raise Exception("unexpected resume unfinished: line witout PID")
+        raise StraceParsingError("unexpected resume unfinished: line witout PID")
 
     function_name, rest = __get_function_name_and_rest_from_resumed(line)
     try:
@@ -114,7 +118,7 @@ def __parse_sendto(line):
     if match is None:
         if __test_error_match(line):
             return None
-        raise Exception(f"failed to parse sendto for {line}")
+        raise StraceParsingError(f"failed to parse sendto for {line}")
         # return None
 
     fd = match.group(1)
@@ -140,7 +144,7 @@ def __parse_accept4(line):
     if match is None:
         if __test_error_match(line):
             return None
-        raise Exception(f"failed to parse accept4: {line}")
+        raise StraceParsingError(f"failed to parse accept4: {line}")
 
     fd = match.group(1)
     active_sockets[fd] = "accept4"
@@ -153,7 +157,7 @@ def __parse_recvfrom(line):
     if match is None:
         if __test_error_match(line):
             return None
-        raise Exception(f"failed to parse recvfrom: {line}")
+        raise StraceParsingError(f"failed to parse recvfrom: {line}")
 
     fd = match.group(1)
 
@@ -180,7 +184,7 @@ def __parse_read(line):
     if match is None:
         if __test_error_match(line):
             return None
-        raise Exception(f"failed to parse read: {line}")
+        raise StraceParsingError(f"failed to parse read: {line}")
 
     fd = match.group(2)
     src = active_sockets.get(fd)
@@ -202,7 +206,7 @@ def __parse_write(line):
     if match is None:
         if __test_error_match(line):
             return None
-        raise Exception(f"failed to parse write: {line}")
+        raise StraceParsingError(f"failed to parse write: {line}")
 
     fd = match.group(2)
     src = active_sockets.get(fd)
@@ -223,7 +227,7 @@ def __parse_writev(line):
     if match is None:
         if __test_error_match(line):
             return None
-        raise Exception(f"failed to parse writev: {line}")
+        raise StraceParsingError(f"failed to parse writev: {line}")
 
     fd = match.group(2)
     src = active_sockets.get(fd)

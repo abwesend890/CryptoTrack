@@ -190,6 +190,10 @@ def __parse_read(line):
         return None
 
     read_bytes = match.group(3)
+
+    # Do not write trace line if there is no data to trace
+    if len(read_bytes) == 0:
+        return None
     return dict(functionName="read", src_fd=src, data="0x" + read_bytes)
 
 

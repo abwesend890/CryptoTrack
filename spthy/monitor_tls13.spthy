@@ -540,15 +540,30 @@ rule ReceivedFinishedAndContent [trigger=[<receive(), <data>>]]:
 		message_container = parse_TLS(data)
 		finished_container = getFromPairByIndex(getFromPairByIndex(message_container, '1'), '0')
 		finished_transcript = getFromPairByIndex(getFromPairByIndex(finished_container, '1'), '1')
-		application_data_container = getFromPairByIndex(getFromPairByIndex(message_container, '1'), '1')
-		application_data_transcript = getFromPairByIndex(getFromPairByIndex(application_data_container, '1'), '1')
 
+		application_data_container_1 = getFromPairByIndex(getFromPairByIndex(message_container, '1'), '1')
+		application_data_transcript_1 = getFromPairByIndex(getFromPairByIndex(application_data_container_1, '1'), '1')
+		
+		application_data_container_2 = getFromPairByIndex(getFromPairByIndex(message_container, '1'), '2')
+		application_data_transcript_2 = getFromPairByIndex(getFromPairByIndex(application_data_container_2, '1'), '1')
+
+		application_data_container_3 = getFromPairByIndex(getFromPairByIndex(message_container, '1'), '3')
+		application_data_transcript_3 = getFromPairByIndex(getFromPairByIndex(application_data_container_3, '1'), '1')
+
+		application_data_container_4 = getFromPairByIndex(getFromPairByIndex(message_container, '1'), '4')
+		application_data_transcript_4 = getFromPairByIndex(getFromPairByIndex(application_data_container_4, '1'), '1')
 	in
 	[ CAN_RECEIVE_FINISHED() ] 
 	--[ ]-> 
-	[ CLIENT_FINISHED_TRANSCRIPT_BY_NETWORK(finished_transcript),
-		ENCRYPTED_APPLICATION_DATA(application_data_transcript),
-		!CAN_SEND_APPLICATION_DATA(), !CAN_RECEIVE_APPLICATION_DATA() ]
+	[ 
+		DEBUG_MESSAGE_CONTAINER_NOW(application_data_container_2),
+		CLIENT_FINISHED_TRANSCRIPT_BY_NETWORK(finished_transcript),
+		ENCRYPTED_APPLICATION_DATA(application_data_transcript_1),
+		ENCRYPTED_APPLICATION_DATA(application_data_transcript_2),
+		ENCRYPTED_APPLICATION_DATA(application_data_transcript_3),
+		ENCRYPTED_APPLICATION_DATA(application_data_transcript_4),
+		!CAN_SEND_APPLICATION_DATA(), !CAN_RECEIVE_APPLICATION_DATA() 
+	]
 
 
 

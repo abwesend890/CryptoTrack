@@ -21,6 +21,9 @@ from instrumentation.eva_strace import CancellationContext, attach_strace
 from utils.process import get_frida_device
 from utils.trace_builder import TraceBuilder
 
+global known_pids
+known_pids: Dict[int, Tuple[frida.core.Device, psutil.Process, frida.core.Session]] = {}
+
 
 def _on_message_logging(message):
     custom_message_type = message["payload"][0]
@@ -79,10 +82,17 @@ def __get_instrumentation_file():
     return script_code
 
 
-async def _attach_frida(processes):
+async def _attach_frida_instrumentation_script(processes):
     for device, process, session in processes:
         script = session.create_script(__get_instrumentation_file())
         script.on("message", _on_message)
+
+        # this errors on the first call with OS not supported, but not on the second...
+        # unfortunately it does not seem to have effect
+        # device.enable_spawn_gating()
+        # device.on("spawn-added", on_spawn)
+        # device.on("child-added", child_added)
+
         script.load()
 
         logger.debug("Waiting until program options can be passed to frida script...")
@@ -134,23 +144,27 @@ async def _attach_frida(processes):
 
 async def run():
     processes = process_utils.get_frida_session(args)
-
     processes: List[Tuple[frida.core.Device, psutil.Process, frida.core.Session]]
     session: frida.core.Session
     device: frida.core.Device
 
-    cancel_context = CancellationContext()
+    for dev, proc, sess in processes:
+        known_pids[proc.pid] = (dev, proc, sess)
+
+    cancel_context_strace = CancellationContext()
+    # cancel_context_monitor = CancellationContext()
 
     try:
         await asyncio.create_task(
-            attach_strace(args, processes, trace_builder, cancel_context)
+            attach_strace(args, processes, trace_builder, cancel_context_strace)
         )
-        await asyncio.create_task(_attach_frida(processes))
-        #
-        # if args.exec:
-        #     stdout, stderr = processes[0][1].communicate()
-        #     logger.debug(f"stdout: {stdout}")
-        #     logger.debug(f"stderr: {stderr}")
+        await asyncio.create_task(_attach_frida_instrumentation_script(processes))
+
+        # await asyncio.create_task(monitor_processes(args, cancel_context_monitor))
+
+        raise NotImplementedError(
+            "This work has been started, but needs further development."
+        )
         if args.exec:
             # time.sleep(1)
             device, process, session = processes[0]
@@ -171,10 +185,54 @@ if __name__ == "__main__":
     helpers.check_and_abort_if_running()
     args = argparse.do_parse_args()
     trace_builder: TraceBuilder = TraceBuilder(args)
-    logger.debug("Created trace builder.")
     if not args.skip_strace_logging:
         helpers.check_for_root()
     try:
         asyncio.run(run())
     except KeyboardInterrupt:
         logger.info(f"Received CTRL-C, exiting CryptoTrack.")
+
+
+# ----------------------------------------
+# RUNTIME PID MONITOR
+# ----------------------------------------
+# The apache server spawns new children. Child
+# Gating is not supported by frida on linux for processes it attached to.
+# This logic attempts to detect new PIDs with the proess name passed to crypto track.
+# Unfortunately, even if a new PID is detected, frida fails to create a Session(?) for that process.
+# def on_spawn(pid):
+#     logger.info(f"New spawn: {pid}")
+#     device = process_utils.get_frida_device(None)
+#     logger.info(f"Device: {device}")
+#     device, process, session = process_utils.attach_process(device, pid)
+#     logger.info(f"Session: {session}")
+#     _attach_frida_instrumentation_script([(device, process, session)])
+#     session.resume(pid)
+#
+#
+# def child_added(pid):
+#     logger.info("CHHILD ADDED EVENT")
+#     logger.info(pid)
+#
+# async def monitor_processes(args, cancel_context):
+#     logger.info(f"Starting background monitor for: {args.process_name}")
+#
+#     while not cancel_context.is_canceled():
+#         try:
+#             logger.debug("Checking if there is a new PID")
+#             current_pids = await asyncio.to_thread(
+#                 process_utils.wait_for_process_by_name, args.process_name
+#             )
+#
+#             for pid in current_pids:
+#                 if pid not in known_pids:
+#                     asyncio.create_task(on_spawn(pid))
+#
+#             for pid in list(known_pids.keys()):
+#                 if not known_pids[pid][1].is_running():
+#                     del known_pids[pid]
+#
+#         except Exception as e:
+#             logger.error(f"Monitor error: {e}")
+#
+#         await asyncio.sleep(0.5)

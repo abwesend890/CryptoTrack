@@ -58,6 +58,7 @@ def _on_message(message: dict | list, data) -> None:
         logger.error(message["stack"])
 
 
+@lru_cache
 def __get_instrumentation_file():
     path = "instrumentation/js/bundled_instrumentation.js"
     if not os.path.exists(path):

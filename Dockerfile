@@ -19,6 +19,8 @@ RUN pip install pipenv
 # --deploy: fails if the lockfile is out of date
 RUN pipenv install --system --deploy
 
+COPY ./crypto-track/frida-server-17.5.2-linux-x86_64 /usr/local/bin/
+
 RUN rm out/outpipe; exit 0
 RUN mkdir -p out
 

@@ -23,6 +23,7 @@ class TraceBuilder:
         self._stop_event = threading.Event()
         self._flush_thread = threading.Thread(target=self._flush_worker, daemon=True)
         self._flush_thread.start()
+        logger.debug("Trace builder initialized.")
 
     @cached_property
     def _trace_file_object(self) -> typing.TextIO:

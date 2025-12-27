@@ -3,4 +3,5 @@ services:
     command: >
       -n httpd
       -l libcrypto.so.3
-      --outfile /out/apache_openssl.log
+      --outfile /out/outpipe
+#      --outfile /out/apache_openssl.log

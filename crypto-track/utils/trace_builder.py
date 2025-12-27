@@ -163,8 +163,6 @@ class TraceBuilder:
             with self._lock:
                 self._flush_buffer()
 
-            # Sleep for a fraction of the delay to remain responsive
-            # converting ns to seconds for sleep()
             sleep_seconds = (self._flush_delay_ns / 1_000_000_000) / 4
             self._stop_event.wait(sleep_seconds)
 
@@ -175,7 +173,4 @@ class TraceBuilder:
         trace_line = self._build_trace(payload)
         with self._lock:
             self._buffer.append(trace_line)
-            # Re-sort to handle out-of-order arrivals
             self._sort_buffer()
-            # Attempt to flush immediately if data is ready
-            # self._flush_buffer_logic()

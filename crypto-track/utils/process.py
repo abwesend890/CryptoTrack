@@ -8,6 +8,9 @@ import psutil
 import utils.helpers as helpers
 from loguru import logger
 
+global FRIDA_DEVICE
+FRIDA_DEVICE = None
+
 
 def get_pid_by_name(process_name):
     """
@@ -40,7 +43,6 @@ def retrieve_process_id(process_name_or_id: Union[str, int]) -> List[int]:
 
 
 def _wait_for_process_by_name(process_name: str) -> List[int]:
-    # Try immediately (fast path)
     pids = get_pid_by_name(process_name)
     if pids:
         return pids
@@ -140,8 +142,14 @@ def _get_frida_session_by_spawning_process(device, args):
     return [(device, psutil_process, session)]
 
 
-def get_frida_session(args):
-    # return _get_frida_session_by_name_or_pid(frida.get_local_device(), args)
+def get_frida_device(args):
+    global FRIDA_DEVICE
+
+    if FRIDA_DEVICE is not None:
+        return FRIDA_DEVICE
+
+    if args is None:
+        raise Exception("Frida device not initialized, require args")
 
     uid = os.geteuid()
 
@@ -153,6 +161,14 @@ def get_frida_session(args):
     else:
         logger.warning("Not running as root. Assure frida server is running as root.")
         device = frida.get_remote_device()
+    FRIDA_DEVICE = device
+    return FRIDA_DEVICE
+
+
+def get_frida_session(args):
+    # return _get_frida_session_by_name_or_pid(frida.get_local_device(), args)
+
+    device = get_frida_device(args)
 
     # get frida session with process
     if args.exec is None:

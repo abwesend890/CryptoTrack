@@ -166,6 +166,7 @@ def __parse_recvfrom(line):
 
     if "AF_INET" in line:
         active_sockets[fd] = "recvfrom"
+        logger.debug(f"Whitelisted INET socket via recvfrom: {fd}")
         return dict(functionName="recvfrom", src_fd=str(fd))
 
     return None
@@ -371,11 +372,12 @@ async def _spawn_strace_process(
 ):
     # -s: print all data and do not abbreviate the data
     # -f: also follow subprocesses
-    # -t: we need to add time in order to prevent logging of partial syscalls
+    # -t: may be changed to nanosecond timestamp for usage in trace builder at some point
     # -xx hex format
     # -yy decode fds / print all available information associated with file
+    #                    / this is important to prevent some garbage data reads/writes
     # TRACE COMMAND: Includes connect, close, send, etc.
-    args = f"strace -p {pid} -yy -s 65535 -f -t -e signal=none -e trace=connect,close,writev,accept4,read,write,recvfrom,sendto,send -xx".split(
+    args = f"strace -p {pid} -yy -s 65535 -f -t -e signal=none -e trace=close,writev,accept4,read,write -xx".split(
         " "
     )
 

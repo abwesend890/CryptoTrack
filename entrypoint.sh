@@ -16,4 +16,10 @@ if [ ! -p "$PIPE_PATH" ]; then
 fi
 chmod 644 /out/outpipe
 
+echo 0 | sudo tee /proc/sys/kernel/yama/ptrace_scope
+
+echo "Starting Frida Server..."
+/usr/local/bin/frida-server-17.5.2-linux-x86_64 &
+
+echo "Starting Crypto Track..."
 exec python -u /crypto-track/crypto-track.py "$@"

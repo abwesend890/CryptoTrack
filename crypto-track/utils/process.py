@@ -37,12 +37,12 @@ def retrieve_process_id(process_name_or_id: Union[str, int]) -> List[int]:
 
     # Process Name (with retry)
     if isinstance(process_name_or_id, str):
-        return _wait_for_process_by_name(process_name_or_id)
+        return wait_for_process_by_name(process_name_or_id)
 
     raise AssertionError("process_name_or_id must be either a string or an integer")
 
 
-def _wait_for_process_by_name(process_name: str) -> List[int]:
+def wait_for_process_by_name(process_name: str) -> List[int]:
     pids = get_pid_by_name(process_name)
     if pids:
         return pids
@@ -64,10 +64,12 @@ def _wait_for_process_by_name(process_name: str) -> List[int]:
     sys.exit(1)
 
 
-def _attach_process(device, pid):
+def attach_process(device, pid):
     try:
-        session = device.attach(pid)
+        logger.info("retrieving psutil process")
         process = psutil.Process(pid)
+        logger.info("retrieving frida session")
+        session = device.attach(process.pid)
         return device, process, session
     except frida.ProcessNotFoundError as e:
         helpers.exit_error(e)
@@ -82,7 +84,7 @@ def _get_frida_session_by_name_or_pid(device, args):
     logger.info(f"Target process name: '{args.process_name}'")
     logger.info(f"Target process IDs ({len(pid_list)}): {pid_str_list}")
 
-    return [_attach_process(device, pid) for pid in pid_list]
+    return [attach_process(device, pid) for pid in pid_list]
 
 
 def _get_frida_session_by_spawning_process(device, args):

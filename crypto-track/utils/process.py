@@ -151,7 +151,7 @@ def get_frida_session(args):
     elif uid == 0 and not args.use_frida_remote_device:
         device = frida.get_local_device()
     else:
-        print("Warning: Not running as root. Assure frida server is running as root.")
+        logger.warning("Not running as root. Assure frida server is running as root.")
         device = frida.get_remote_device()
 
     # get frida session with process

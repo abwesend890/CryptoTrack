@@ -3,17 +3,22 @@
 import asyncio
 import os.path
 import re
-from typing import List, Tuple
+from functools import lru_cache
+from typing import List, Tuple, Dict
 
 import frida.core
 import psutil
 from loguru import logger
 
+# this needs to be loaded even if not detected by the IDE
+# noinspect UnusedStatement
+import utils.logging_config
+
 import utils.argparser as argparse
 import utils.helpers as helpers
-import utils.logging_config
 import utils.process as process_utils
 from instrumentation.eva_strace import CancellationContext, attach_strace
+from utils.process import get_frida_device
 from utils.trace_builder import TraceBuilder
 
 

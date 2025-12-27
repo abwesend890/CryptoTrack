@@ -5,6 +5,7 @@ PIPE_PATH="/out/outpipe"
 mkdir -p $(dirname "$PIPE_PATH")
 
 chmod -R ga+w /out/
+chown 1000 /out/
 
 if [ ! -p "$PIPE_PATH" ]; then
     # If it exists as a regular file, delete it

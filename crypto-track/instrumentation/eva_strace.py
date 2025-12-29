@@ -377,7 +377,7 @@ async def _spawn_strace_process(
     # -yy decode fds / print all available information associated with file
     #                    / this is important to prevent some garbage data reads/writes
     # TRACE COMMAND: Includes connect, close, send, etc.
-    args = f"strace -p {pid} -yy -s 65535 -f -t -e signal=none -e trace=close,writev,accept4,read,write -xx".split(
+    args = f"strace -p {pid} -yy -s 536870912 -f -t -e signal=none -e trace=close,writev,accept4,read,write -xx".split(
         " "
     )
 

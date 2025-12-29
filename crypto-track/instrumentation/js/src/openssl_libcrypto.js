@@ -77,11 +77,9 @@ Interceptor.custom_attach = function (target, callbacks) {
 function _getNanoseconds() {
   try {
     const res = cmodules.getNanoseconds();
-    logger.trace(`Retrieved clock_gettime via cmodule: ${res}`);
     return res;
   } catch (e) {
     const res = libc_functions.getNanoseconds();
-    logger.trace(`Retrieved clock_gettime via libc: ${res}`);
     return res;
   }
 }

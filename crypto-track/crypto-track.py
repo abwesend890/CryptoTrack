@@ -151,21 +151,21 @@ async def run():
     for dev, proc, sess in processes:
         known_pids[proc.pid] = (dev, proc, sess)
 
-    cancel_context_strace = CancellationContext()
+    cancel_context = CancellationContext()
     # cancel_context_monitor = CancellationContext()
 
     try:
         await asyncio.create_task(
-            attach_strace(args, processes, trace_builder, cancel_context_strace)
+            attach_strace(args, processes, trace_builder, cancel_context)
         )
         await asyncio.create_task(_attach_frida_instrumentation_script(processes))
 
         # await asyncio.create_task(monitor_processes(args, cancel_context_monitor))
 
-        raise NotImplementedError(
-            "This work has been started, but needs further development."
-        )
         if args.exec:
+            raise NotImplementedError(
+                "This work has been started, but needs further development."
+            )
             # time.sleep(1)
             device, process, session = processes[0]
             # session.resume()

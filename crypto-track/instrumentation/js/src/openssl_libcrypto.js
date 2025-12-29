@@ -62,10 +62,12 @@ Interceptor.custom_attach = function (target, callbacks) {
     };
 
     const originalOnLeave = callbacks.onLeave;
-    callbacks.onLeave = function (retval) {
-      this.meta.exitTimestamp = _getNanoseconds();
-      return originalOnLeave.call(this, retval);
-    };
+    if (originalOnLeave != null) {
+      callbacks.onLeave = function (retval) {
+        this.meta.exitTimestamp = _getNanoseconds();
+        return originalOnLeave.call(this, retval);
+      };
+    }
   }
   return Interceptor.attach.call(this, target, callbacks);
 };

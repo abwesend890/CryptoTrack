@@ -384,13 +384,11 @@ rule EVP_CIPHER_CTX_new [no-decomp, trigger=[
 	<EVP_CIPHER_CTX_new_onLeave(), <retval>>]]:
 	[] --[ ]-> [ EVP_CIPHER_CTX_new(retval) ]		
 
-// there is no rule present which allows for direct initialization of both variables, 
-// we provide this rule for completeness; but it is untested
-// we leave it commented out for this work
-// rule EVP_CipherInit_ex_NoIV [no-decomp, trigger=[
-// 	<EVP_CipherInit_ex(cipher_ctx_ptr), <>>, 
-// 	<EVP_CipherInit_ex(cipher_ctx_ptr, iv, key, enc_readable), <retval>>]]:
-// 	[ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ] --[ Neq(key, '0x00'), Neq(iv, '0x00') ]-> [ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv) ]	
+// this rule is used by python http server
+rule EVP_CipherInit_ex_NoIV [no-decomp, trigger=[
+	<EVP_CipherInit_ex_onEnter(cipher_ctx_ptr), <>>, 
+	<EVP_CipherInit_ex_onLeave(cipher_ctx_ptr, iv, key, enc_readable), <retval>>]]:
+	[ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ] --[ Neq(key, '0x00'), Neq(iv, '0x00') ]-> [ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv) ]	
 
 // either the first call initializes the key
 rule EVP_CipherInit_ex_NoIV [no-decomp, trigger=[

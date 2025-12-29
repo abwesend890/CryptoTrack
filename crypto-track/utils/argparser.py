@@ -33,6 +33,7 @@ def do_parse_args():
     parser = argparse.ArgumentParser(
         description="A script to analyze processes and their library usage.",
         epilog="Note: Either --process-name or --pid must be specified, but not both.",
+        fromfile_prefix_chars="@",
     )
 
     # Process name argument

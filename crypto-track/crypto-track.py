@@ -47,7 +47,6 @@ def _on_message_exception(message):
 # Entry point for messages received by the javascript api
 def _on_message(message: dict | list, data) -> None:
     if message["type"] == "send":
-        logger.trace(f"received message of type {type(message['payload'])}")
         if type(message["payload"]) is dict:
             trace_builder.write_trace(message["payload"])
             return None

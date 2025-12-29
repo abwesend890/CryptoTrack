@@ -81,7 +81,8 @@ def _get_frida_session_by_name_or_pid(device, args):
     pid_str_list = ", ".join([str(pid) for pid in pid_list])
 
     logger.info(f"Target library name: '{args.lib}'")
-    logger.info(f"Target process name: '{args.process_name}'")
+    if args.process_name is not None:
+        logger.info(f"Target process name: '{args.process_name}'")
     logger.info(f"Target process IDs ({len(pid_list)}): {pid_str_list}")
 
     return [attach_process(device, pid) for pid in pid_list]

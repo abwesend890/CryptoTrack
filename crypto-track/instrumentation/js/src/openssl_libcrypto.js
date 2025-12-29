@@ -57,6 +57,9 @@ Interceptor.custom_attach = function (target, callbacks) {
     const originalOnEnter = callbacks.onEnter;
     callbacks.onEnter = function (args) {
       if (this.meta == null) this.meta = {};
+      // print the function name on hook enter
+      // commented out for performance, may be used for debugging with full-function-trace
+      // logger.debug(DebugSymbol.fromAddress(this.context.pc).name);
       this.meta.enterTimestamp = _getNanoseconds();
       return originalOnEnter.call(this, args);
     };

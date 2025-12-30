@@ -140,7 +140,9 @@ def __parse_accept4(line):
     if "AF_INET" not in line:
         return None
 
-    match = re.match(r"^accept4\(\d+[<>:\[\]\w]+,.*\)\s*=\s*(\d+[\[\]<>:\w]+)", line)
+    match = re.match(
+        r"^accept4\(\d+[<>:\[\]\w\.]+,.*\)\s*=\s*(\d+[\[\]<>:\w\.\-]+)", line
+    )
     if match is None:
         if __test_error_match(line):
             return None

@@ -39,4 +39,6 @@ COPY ./entrypoint.sh /
 COPY ./crypto-track/crypto-track.py /crypto-track/
 COPY ./crypto-track/utils /crypto-track/utils
 
+COPY ./crypto-track/skip-functions.txt /crypto-track
+
 ENTRYPOINT ["/entrypoint.sh"]

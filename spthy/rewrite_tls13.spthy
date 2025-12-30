@@ -156,15 +156,26 @@ rule EVP_PKEY_free[no-decomp, trigger=[
 // EVP_KDF:  general secrets derivation
 // -----------------------------------------------
 
+rule EVP_KDF_CTX_new[no-decomp, trigger=[
+	<EVP_KDF_CTX_new_onEnter(), <>>, 
+	<EVP_KDF_CTX_new_onLeave(), <retval>>]]:
+	[ ] --[ ]-> [ EVP_KDF_CTX_new(retval) ]	
+
 rule EVP_KDF_derive_TLS_12[no-decomp, trigger=[
 	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
 	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, ossl_param_salt, ossl_param_secret, ossl_param_seed, ossl_param_seed_1, ossl_param_seed_2, ossl_param_seed_3, ossl_param_seed_4), retval>]]:
-	[ ] --[PPEvent(<EVP_KDF_derive_TLS12(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, ossl_param_salt, ossl_param_secret, ossl_param_seed, ossl_param_seed_1, ossl_param_seed_2, ossl_param_seed_3, ossl_param_seed_4), <outkey>>)]-> [ ]	
+	[ EVP_KDF_CTX_new(kdf_ctx_ptr) ] --[PPEvent(<EVP_KDF_derive_TLS12(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, ossl_param_salt, ossl_param_secret, ossl_param_seed, ossl_param_seed_1, ossl_param_seed_2, ossl_param_seed_3, ossl_param_seed_4), <outkey>>)]-> [ EVP_KDF_CTX_new(kdf_ctx_ptr) ]	
 
 rule EVP_KDF_derive_TLS_13[no-decomp, trigger=[
 	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
 	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, ossl_param_label, ossl_param_mode, ossl_param_prefix, ossl_param_salt), retval>]]:
-	[ ] --[PPEvent(<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, ossl_param_label, ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>)]-> [ ]	
+	[ EVP_KDF_CTX_new(kdf_ctx_ptr) ] --[PPEvent(<EVP_KDF_derive_TLS_13(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, ossl_param_label, ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>)]-> [ EVP_KDF_CTX_new(kdf_ctx_ptr) ]	
+
+rule EVP_KDF_CTX_free[no-decomp, trigger=[
+	<EVP_KDF_CTX_free_onEnter(kdf_ctx_ptr), <>>, 
+	<EVP_KDF_CTX_free_onLeave(kdf_ctx_ptr), <retval>>]]:
+	[ EVP_KDF_CTX_new(kdf_ctx_ptr) ] --[ ]-> [ ]	
+
 
 
 

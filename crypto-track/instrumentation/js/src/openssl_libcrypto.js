@@ -1708,6 +1708,62 @@ const intercept = {
     },
     onLeave: intercept_helpers.handleOnLeave_EVP_DigestFinal,
   },
+  EVP_KDF_CTX_new: {
+    onEnter: function (args) {
+      _add_meta_information(this, "EVP_KDF_CTX_new");
+      if (this.meta.skip_internal_call) return;
+
+      const result = {
+        timestamp: this.meta.enterTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+      };
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      const result = {
+        timestamp: this.meta.exitTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+      };
+      result.retval = retval;
+      send(result);
+    },
+  },
+  EVP_KDF_CTX_free: {
+    // void EVP_KDF_CTX_free(EVP_KDF_CTX *ctx);
+    onEnter: function (args) {
+      _add_meta_information(this, "EVP_KDF_CTX_free");
+      if (this.meta.skip_internal_call) return;
+
+      this.evp_kdf_ctx_ptr = args[0];
+
+      if (this.evp_kdf_ctx_ptr.isNull()) return;
+      const result = {
+        timestamp: this.meta.enterTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        evp_kdf_ctx_ptr: this.evp_kdf_ctx_ptr,
+      };
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      if (this.evp_kdf_ctx_ptr.isNull()) return;
+
+      const result = {
+        timestamp: this.meta.exitTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        evp_kdf_ctx_ptr: this.evp_kdf_ctx_ptr,
+      };
+      result.retval = retval;
+      send(result);
+    },
+  },
   EVP_KDF_derive: {
     // int EVP_KDF_derive(EVP_KDF_CTX *ctx, unsigned char *key, size_t keylen, const OSSL_PARAM params[]);
     onEnter: function (args) {

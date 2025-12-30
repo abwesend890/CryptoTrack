@@ -94,43 +94,56 @@ rule HMAC_CTX_free[no-decomp, trigger=[
 rule EVP_PKEY_keygen[no-decomp, trigger=[
 	<EVP_PKEY_keygen_onEnter(pkey_ctx_ptr, pkey_ptr_ptr), <>>, 
 	<EVP_PKEY_keygen_onLeave(pkey_ctx_ptr, pkey_ptr_ptr, pkey_ptr, pkey_sn_id, private_key, public_key, seed, generator), retval>]]:
-	[ ] --[
+	[ EVP_PKEY_CTX(pkey_ctx_ptr) ] --[
 		// the public key contains the ECDH key share in the TLS 1.3 protocol
 		PPEvent(<EVP_PKEY_keygen(pkey_ctx_ptr, pkey_ptr_ptr, pkey_ptr, pkey_sn_id), <seed, generator, private_key, public_key>>)
 		]-> 
 	// [ EVP_PKEY_keygen(pkey_ctx_ptr, pkey_ptr_ptr, pkey_ptr, pkey_sn_id, private_key, public_key, seed, generator) ]	
-	[ EVP_PKEY_keygen(pkey_sn_id, private_key, public_key, seed, generator) ]	
+	[ EVP_PKEY_CTX(pkey_ctx_ptr),
+	  EVP_PKEY_keygen(pkey_sn_id, private_key, public_key, seed, generator) ]	
 
 
 
 rule EVP_PKEY_derive_set_peer [no-decomp, trigger=[
 	<EVP_PKEY_derive_set_peer_onEnter(pkey_ctx_ptr, pkey_peer_ptr), <>>, 
 	<EVP_PKEY_derive_set_peer_onLeave(pkey_ctx_ptr, pkey_peer_ptr, peer_public_key, peer_seed, peer_generator), retval>]]:
-	[ EVP_PKEY_keygen(pkey_sn_id, private_key, public_key, seed, generator) ] 
+	[ EVP_PKEY_CTX(pkey_ctx_ptr), 
+	  EVP_PKEY_keygen(pkey_sn_id, private_key, public_key, seed, generator) ] 
 	--[
 		Eq(peer_generator, generator), Eq(seed, peer_seed)
 		// PPEvent(EVP_PKEY_derive_set_peer(pkey_ctx_ptr, pkey_ptr_ptr, pkey_ptr, pkey_sn_id, private_key, public_key, peer_public_key, seed, generator))
 	]-> 
 	// [  EVP_PKEY_keygen_with_peer(pkey_ctx_ptr, pkey_ptr_ptr, pkey_ptr, pkey_sn_id, private_key, public_key, peer_public_key, seed, generator) ]	
-	[  EVP_PKEY_keygen_with_peer(pkey_ctx_ptr, pkey_sn_id, private_key, public_key, peer_public_key, seed, generator) ]	
+	[ EVP_PKEY_CTX(pkey_ctx_ptr), 
+	  EVP_PKEY_keygen_with_peer(pkey_ctx_ptr, pkey_sn_id, private_key, public_key, peer_public_key, seed, generator) ]	
 
 
-rule EVP_PKEY_derive_onEnter[no-decomp, trigger=[
+rule EVP_PKEY_derive[no-decomp, trigger=[
 	<EVP_PKEY_derive_onEnter(pkey_ctx_ptr), <>>, 
 	<EVP_PKEY_derive_onLeave(pkey_ctx_ptr, outkey), retval>]]:
-	[ EVP_PKEY_keygen_with_peer(pkey_ctx_ptr, pkey_sn_id, private_key, public_key, peer_public_key, seed, generator) ] 
+	[ EVP_PKEY_CTX(pkey_ctx_ptr), EVP_PKEY_keygen_with_peer(pkey_ctx_ptr, pkey_sn_id, private_key, public_key, peer_public_key, seed, generator) ] 
 	--[
 		// PPEvent(<ephemeral_secret(seed, generator, private_key, public_key), <outkey>>), // this contains the ephemeral secret in the TLS 1.3 protocol
 		PPEvent(<EVP_PKEY_derive(seed, generator, private_key, public_key, peer_public_key), <outkey>>)
 		]-> 
 	// [ Ephemeral_secret(outkey) ]	
-	[ ]	
+	[ EVP_PKEY_CTX(pkey_ctx_ptr) ]	
 
+
+rule EVP_PKEY_CTX_new_from_name[no-decomp, trigger=[
+	<EVP_PKEY_CTX_new_from_name_onEnter(), <>>, 
+	<EVP_PKEY_CTX_new_from_name_onLeave(), <retval>>]]:
+	[ ] --[ ]-> [ EVP_PKEY_CTX(retval) ]	
+
+rule EVP_PKEY_CTX_new_from_pkey[no-decomp, trigger=[
+	<EVP_PKEY_CTX_new_from_pkey_onEnter(pkey_ptr), <>>, 
+	<EVP_PKEY_CTX_new_from_pkey_onLeave(pkey_ptr), <retval>>]]:
+	[ ] --[ ]-> [ EVP_PKEY_CTX(retval) ]	
 
 rule EVP_PKEY_CTX_free[no-decomp, trigger=[
 	<EVP_PKEY_CTX_free_onEnter(pkey_ctx_ptr), <>>, 
 	<EVP_PKEY_CTX_free_onLeave(pkey_ctx_ptr), retval>]]:
-	[ ] --[]-> [ ]	
+	[ EVP_PKEY_CTX(pkey_ctx_ptr) ] --[]-> [ ]	
 
 rule EVP_PKEY_free[no-decomp, trigger=[
 	<EVP_PKEY_free_onEnter(pkey_ctx_ptr), <>>, 
@@ -283,6 +296,15 @@ rule DigestContextCopyAfterFinal [no-decomp, trigger=[
 	<EVP_MD_CTX_copy_ex_onEnter(md_ctx_ptr_out, md_ctx_ptr_in), <>>, 
 	<EVP_MD_CTX_copy_ex_onLeave(md_ctx_ptr_out, md_ctx_ptr_in), retval>]]:
 	[ DigestContextNew(md_ctx_ptr_out), DigestInitFinalized(md_ctx_ptr_in, evp_md_name, data, mdvalueOut) ] --[ ]-> [ DigestInitFinalized(md_ctx_ptr_in, evp_md_name, data, mdvalueOut), DigestInitFinalized(md_ctx_ptr_out, evp_md_name, data, mdvalueOut) ]	
+
+
+// used if client verification is enabled
+// EVP_DigestVerifyInit_ex_onEnter
+// EVP_DigestVerifyInit_ex_onLeave
+// EVP_DigestVerify_onEnter
+// EVP_DigestVerifyFinal_onEnter
+// EVP_DigestVerifyFinal_onLeave
+// EVP_DigestVerify_onLeave
 
 
 // BEGIN FOR OPENSSL
@@ -604,14 +626,12 @@ rule EVP_CIPHER_CTX_free_FINISHED [no-decomp, trigger=[
 
 
 
+// X509 which is used for client certificate verification
+rule X509_STORE_CTX_get_error [no-decomp, trigger=[
+	<X509_STORE_CTX_get_error_onEnter(x509_store_ctx_ptr), <>>, 
+	<X509_STORE_CTX_get_error_onLeave(x509_store_ctx_ptr, return_value_mapping), retval>]]:
+	[ ] --[ ]-> [ ]			
 
-
-
-
-// rule CRYPTO_free [no-decomp, trigger=[
-// 	<CRYPTO_free_onEnter(ptr), <>>, 
-// 	<CRYPTO_free_onLeave(ptr), retval>]]:
-// 	[ ] --[ ]-> [ CRYPTO_free(ptr) ]	
 
 
 

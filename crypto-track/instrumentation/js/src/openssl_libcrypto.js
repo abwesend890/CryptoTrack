@@ -2115,6 +2115,60 @@ const intercept = {
       send(result);
     },
   },
+  EVP_PKEY_CTX_new_from_name: {
+    onEnter: function (args) {
+      _add_meta_information(this, "EVP_PKEY_CTX_new_from_name");
+      if (this.meta.skip_internal_call) return;
+
+      const result = {
+        timestamp: this.meta.enterTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+      };
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      const result = {
+        timestamp: this.meta.exitTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+      };
+      result.retval = retval;
+      send(result);
+    },
+  },
+  EVP_PKEY_CTX_new_from_pkey: {
+    onEnter: function (args) {
+      _add_meta_information(this, "EVP_PKEY_CTX_new_from_pkey");
+      if (this.meta.skip_internal_call) return;
+      // EVP_PKEY_CTX *EVP_PKEY_CTX_new_from_pkey(OSSL_LIB_CTX *libctx,
+      //                                          EVP_PKEY *pkey,
+      //                                          const char *propquery);
+      this.pkey_ptr = args[1];
+
+      const result = {
+        timestamp: this.meta.enterTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        evp_pkey_ptr: this.pkey_ptr,
+      };
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      const result = {
+        timestamp: this.meta.exitTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        evp_pkey_ptr: this.pkey_ptr,
+      };
+      result.retval = retval;
+      send(result);
+    },
+  },
   EVP_PKEY_CTX_free: {
     onEnter: function (args) {
       _add_meta_information(this, "EVP_PKEY_CTX_free");

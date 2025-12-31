@@ -60,6 +60,10 @@ Interceptor.custom_attach = function (target, callbacks) {
       // print the function name on hook enter
       // commented out for performance, may be used for debugging with full-function-trace
       // logger.debug(DebugSymbol.fromAddress(this.context.pc).name);
+      this.meta.backtrace = _get_backtrace(this.context);
+      this.meta.skip_internal_call = _skip_internal_call(this.meta.backtrace);
+      if (this.meta.skip_internal_call) return;
+
       this.meta.enterTimestamp = _getNanoseconds();
       return originalOnEnter.call(this, args);
     };
@@ -67,6 +71,7 @@ Interceptor.custom_attach = function (target, callbacks) {
     const originalOnLeave = callbacks.onLeave;
     if (originalOnLeave != null) {
       callbacks.onLeave = function (retval) {
+        if (this.meta.skip_internal_call) return;
         this.meta.exitTimestamp = _getNanoseconds();
         return originalOnLeave.call(this, retval);
       };
@@ -188,8 +193,6 @@ function _add_meta_information(obj, functionName) {
   }
 
   if (obj.meta == null) obj.meta = {};
-  obj.meta.backtrace = _get_backtrace(obj.context);
-  obj.meta.skip_internal_call = _skip_internal_call(obj.meta.backtrace);
   obj.meta.functionName = _get_function_name(
     obj.context,
     null,

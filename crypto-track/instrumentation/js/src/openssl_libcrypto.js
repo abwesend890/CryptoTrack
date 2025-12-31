@@ -614,6 +614,8 @@ const intercept_helpers = {
       .join("");
   },
   readMemoryAsHexStringFromPtr: function (ptr, length) {
+    if (ptr.isNull()) return "NULL";
+    if (length === 0) return "";
     const bytes = new Uint8Array(ptr.readByteArray(length));
     const hex_stream = Array.from(bytes, (byte) =>
       byte.toString(16).padStart(2, "0"),
@@ -984,7 +986,7 @@ const intercept_helpers = {
       this.meta.functionName === "RAND_bytes_ex" ||
       this.meta.functionName === "RAND_priv_bytes_ex"
     ) {
-      result.ossl_lib_ctx_ptr = this.ossl_lib_ctx_ptr.isNull()
+      result.ossl_lib_ctx_ptr = this.ossl_lib_ctx_ptr?.isNull()
         ? "0x00"
         : this.ossl_lib_ctx_ptr;
     }
@@ -2545,7 +2547,7 @@ const intercept = {
         this.datalen,
       );
 
-      const outlen = this.outlen_ptr.readUInt();
+      const outlen = this.outlen_ptr.isNull() ? 0 : this.outlen_ptr.readUInt();
 
       // read the output, should be equal anyway
       if (this.out_ptr.toString() !== retval.toString()) {
@@ -2711,7 +2713,7 @@ const intercept = {
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
       //
-      this.md_len = this.md_len_ptr.readUInt();
+      this.md_len = this.md_len_ptr.isNull() ? 0 : this.md_len_ptr.readUInt();
 
       this.data = intercept_helpers.readMemoryAsHexStringFromPtr(
         this.char_md_ptr,

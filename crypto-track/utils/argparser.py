@@ -117,14 +117,15 @@ def do_parse_args():
     )
 
     parser.add_argument(
-        "--full-function-trace",
+        "--exploratory-trace",
         action="store_true",
-        help="Print the full trace of all called functions.",
+        help="Attach generic hooks to all exported symbols for API discovery.",
     )
+
     parser.add_argument(
-        "--skip-function",
+        "--exclude-prefixes",
         nargs="+",
-        help='do not instrument functions which are prefixed with given strings. For example, --full-function-trace is used, you may want to skip instrumentation of functions prefixed with "BN_".',
+        help="A list of function prefixes to exclude from instrumentation (e.g., 'BN_').",
         default=[],
     )
 

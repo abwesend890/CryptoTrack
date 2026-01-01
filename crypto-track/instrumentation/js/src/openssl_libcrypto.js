@@ -212,7 +212,7 @@ function _add_meta_information(obj, functionName) {
 
 function _shouldSkip(fn) {
   if (
-    global.program_options?.skip_function?.some((prefix) =>
+    global.program_options?.exclude_prefixes?.some((prefix) =>
       fn.name.startsWith(prefix),
     )
   ) {
@@ -2787,7 +2787,7 @@ rpc.exports.hookSslFunctions = async function () {
     // hooked_counter++;
     try {
       if (!intercept[fn.name]) {
-        if (global.program_options.full_function_trace)
+        if (global.program_options.exploratory_trace)
           Interceptor.custom_attach(
             fn.address,
             intercept["__default_intercept"],

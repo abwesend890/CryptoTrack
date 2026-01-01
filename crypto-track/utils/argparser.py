@@ -98,22 +98,10 @@ def do_parse_args():
         help="do not skip, but log events which are triggered from within the provided library file",
     )
 
-    # parser.add_argument(
-    #     "--add-argument-description",
-    #     action="store_true",
-    #     help="This additional value may confuse the SPECMON parser, thus it needs to be manually enabled"
-    # )
-
     parser.add_argument(
         "--skip-strace-logging",
         action="store_true",
-        help="do not log write, sendto, read and recvfrom which are retrieved via strace",
-    )
-
-    parser.add_argument(
-        "--use-frida-remote-device",
-        action="store_true",
-        help="use the frida remote device even if the program is executed as root",
+        help="do not log network I/O retrieved via strace",
     )
 
     parser.add_argument(
@@ -127,6 +115,12 @@ def do_parse_args():
         nargs="+",
         help="A list of function prefixes to exclude from instrumentation (e.g., 'BN_').",
         default=[],
+    )
+
+    parser.add_argument(
+        "--use-frida-remote-device",
+        action="store_true",
+        help="Use the frida remote device instead of the local frida device.",
     )
 
     # Parse arguments

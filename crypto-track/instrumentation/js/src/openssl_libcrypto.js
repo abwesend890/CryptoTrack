@@ -1192,141 +1192,6 @@ const intercept_helpers = {
 // intercept object, keys hold a dict with an onEnter and onLeave function;
 // these are automatically attempted to be hooked
 const intercept = {
-  __default_intercept: {
-    onEnter: function (args) {
-      _add_meta_information(this, "__default_intercept_function__");
-      if (this.meta.skip_internal_call) return;
-
-      const result = {
-        timestamp: this.meta.enterTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionName,
-      };
-      send(result);
-    },
-  },
-  EVP_CipherInit: {
-    // int EVP_CipherInit(EVP_CIPHER_CTX *ctx, const EVP_CIPHER *type, const unsigned char *key, const unsigned char *iv, int enc);
-    onEnter: intercept_helpers.handleOnEnter_EVP_CipherInit,
-    onLeave: intercept_helpers.handleOnLeave_EVP_CipherInit,
-  },
-  EVP_CipherInit_ex: {
-    // int EVP_CipherInit_ex(EVP_CIPHER_CTX *ctx, const EVP_CIPHER *type, ENGINE *impl, const unsigned char *key, const unsigned char *iv, int enc);
-    onEnter: intercept_helpers.handleOnEnter_EVP_CipherInit_ex,
-    onLeave: intercept_helpers.handleOnLeave_EVP_CipherInit,
-  },
-  EVP_CipherInit_ex2: {
-    // int EVP_CipherInit_ex2(EVP_CIPHER_CTX *ctx, const EVP_CIPHER *type, const unsigned char *key, const unsigned char *iv, int enc, const OSSL_PARAM params[]);
-    onEnter: intercept_helpers.handleOnEnter_EVP_CipherInit_ex2,
-    onLeave: intercept_helpers.handleOnLeave_EVP_CipherInit,
-  },
-  EVP_CipherUpdate: {
-    onEnter: intercept_helpers.handleOnEnter_EVP_CipherUpdate,
-    onLeave: intercept_helpers.handleOnLeave_EVP_CipherUpdate,
-  },
-  EVP_CipherFinal: {
-    onEnter: function (args) {
-      intercept_helpers.handleOnEnter_EVP_CipherFinal(
-        args,
-        this,
-        "EVP_CipherFinal",
-      );
-    },
-    onLeave: intercept_helpers.handleOnLeave_EVP_CipherFinal,
-  },
-  EVP_CipherFinal_ex: {
-    onEnter: function (args) {
-      intercept_helpers.handleOnEnter_EVP_CipherFinal(
-        args,
-        this,
-        "EVP_CipherFinal_ex",
-      );
-    },
-    onLeave: intercept_helpers.handleOnLeave_EVP_CipherFinal,
-  },
-  EVP_CIPHER_CTX_new: {
-    onEnter: function (args) {
-      _add_meta_information(this, "EVP_CIPHER_CTX_new");
-      if (this.meta.skip_internal_call) return;
-
-      const result = {
-        timestamp: this.meta.enterTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnEnter,
-      };
-      send(result);
-    },
-    onLeave: function (retval) {
-      if (this.meta.skip_internal_call) return;
-
-      const result = {
-        timestamp: this.meta.exitTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnLeave,
-      };
-      result.retval = retval;
-      send(result);
-    },
-  },
-  EVP_CIPHER_CTX_free: {
-    onEnter: function (args) {
-      _add_meta_information(this, "EVP_CIPHER_CTX_free");
-      if (this.meta.skip_internal_call) return;
-
-      this.evp_cipher_ctx_ptr = args[0];
-
-      if (this.evp_cipher_ctx_ptr.isNull())
-        return (this.meta.skip_internal_call = true);
-
-      const result = {
-        timestamp: this.meta.enterTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnEnter,
-        cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
-      };
-      send(result);
-    },
-    onLeave: function (retval) {
-      if (this.meta.skip_internal_call) return;
-
-      const result = {
-        timestamp: this.meta.exitTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnLeave,
-        cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
-      };
-      result.retval = retval;
-      send(result);
-    },
-  },
-  EVP_CIPHER_CTX_reset: {
-    onEnter: function (args) {
-      _add_meta_information(this, "EVP_CIPHER_CTX_reset");
-      if (this.meta.skip_internal_call) return;
-
-      this.evp_cipher_ctx_ptr = args[0];
-
-      const result = {
-        timestamp: this.meta.enterTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnEnter,
-        cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
-      };
-      send(result);
-    },
-    onLeave: function (retval) {
-      if (this.meta.skip_internal_call) return;
-
-      const result = {
-        timestamp: this.meta.exitTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnLeave,
-        cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
-      };
-      result.retval = retval;
-      send(result);
-    },
-  },
   EVP_CIPHER_CTX_ctrl: {
     // int EVP_CIPHER_CTX_ctrl(EVP_CIPHER_CTX *ctx, int cmd, int p1, void *p2);
     // Example: EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_AEAD_GET_TAG, taglen, tag)
@@ -1390,6 +1255,89 @@ const intercept = {
       send(result);
     },
   },
+  EVP_CIPHER_CTX_free: {
+    onEnter: function (args) {
+      _add_meta_information(this, "EVP_CIPHER_CTX_free");
+      if (this.meta.skip_internal_call) return;
+
+      this.evp_cipher_ctx_ptr = args[0];
+
+      if (this.evp_cipher_ctx_ptr.isNull())
+        return (this.meta.skip_internal_call = true);
+
+      const result = {
+        timestamp: this.meta.enterTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
+      };
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      const result = {
+        timestamp: this.meta.exitTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
+      };
+      result.retval = retval;
+      send(result);
+    },
+  },
+  EVP_CIPHER_CTX_new: {
+    onEnter: function (args) {
+      _add_meta_information(this, "EVP_CIPHER_CTX_new");
+      if (this.meta.skip_internal_call) return;
+
+      const result = {
+        timestamp: this.meta.enterTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+      };
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      const result = {
+        timestamp: this.meta.exitTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+      };
+      result.retval = retval;
+      send(result);
+    },
+  },
+  EVP_CIPHER_CTX_reset: {
+    onEnter: function (args) {
+      _add_meta_information(this, "EVP_CIPHER_CTX_reset");
+      if (this.meta.skip_internal_call) return;
+
+      this.evp_cipher_ctx_ptr = args[0];
+
+      const result = {
+        timestamp: this.meta.enterTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
+      };
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      const result = {
+        timestamp: this.meta.exitTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        cipher_ctx_ptr: this.evp_cipher_ctx_ptr,
+      };
+      result.retval = retval;
+      send(result);
+    },
+  },
   EVP_CIPHER_CTX_set_params: {
     // int EVP_CIPHER_CTX_set_params(EVP_CIPHER_CTX *ctx, const OSSL_PARAM params[]);
     onEnter: function (args) {
@@ -1427,231 +1375,66 @@ const intercept = {
       send(result);
     },
   },
-  EVP_RAND_generate: {
-    // int EVP_RAND_generate(EVP_RAND_CTX *ctx, unsigned char *out, size_t outlen,
-    //                unsigned int strength, int prediction_resistance,
-    //                const unsigned char *addin, size_t addin_len);
+  EVP_CipherFinal: {
     onEnter: function (args) {
-      _add_meta_information(this, "EVP_RAND_generate");
-      if (this.meta.skip_internal_call) return;
-
-      this.evp_rand_ctx_ptr = args[0];
-      this.out_ptr = args[1];
-
-      // todo: size_t needs to be retrieved differently?
-      this.outlen = args[2].toUInt32();
-      this.strength = args[3].toUInt32();
-      this.prediction_resistance = args[4].toUInt32();
-      this.addin_ptr = args[5];
-      this.addin_len = args[6].toUInt32();
-
-      this.invalue = intercept_helpers.readMemoryAsHexStringFromPtr(
-        this.addin_ptr,
-        this.addin_len,
+      intercept_helpers.handleOnEnter_EVP_CipherFinal(
+        args,
+        this,
+        "EVP_CipherFinal",
       );
-
-      const result = {
-        timestamp: this.meta.enterTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnEnter,
-        evp_rand_ctx_ptr: this.evp_cipher_ctx_ptr,
-        addinvalue: this.invalue,
-        strength: this.strength,
-        prediction_resistance: this.prediction_resistance,
-      };
-      send(result);
     },
-    onLeave: function (retval) {
-      if (this.meta.skip_internal_call) return;
-
-      const out_hex = intercept_helpers.readMemoryAsHexStringFromPtr(
-        this.out_ptr,
-        this.outlen,
+    onLeave: intercept_helpers.handleOnLeave_EVP_CipherFinal,
+  },
+  EVP_CipherFinal_ex: {
+    onEnter: function (args) {
+      intercept_helpers.handleOnEnter_EVP_CipherFinal(
+        args,
+        this,
+        "EVP_CipherFinal_ex",
       );
-
-      const result = {
-        timestamp: this.meta.exitTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnLeave,
-        evp_rand_ctx_ptr: this.evp_cipher_ctx_ptr,
-        addinvalue: this.invalue,
-        outvalue: out_hex,
-        strength: this.strength,
-        prediction_resistance: this.prediction_resistance,
-      };
-
-      result.retval = retval;
-      send(result);
     },
+    onLeave: intercept_helpers.handleOnLeave_EVP_CipherFinal,
   },
-  RAND_bytes: {
-    // int RAND_bytes(unsigned char *buf, int num);
-    onEnter: intercept_helpers.handleOnEnter_RAND_bytes,
-    onLeave: intercept_helpers.handleOnLeave_EVP_RAND_bytes_all,
+  EVP_CipherInit: {
+    // int EVP_CipherInit(EVP_CIPHER_CTX *ctx, const EVP_CIPHER *type, const unsigned char *key, const unsigned char *iv, int enc);
+    onEnter: intercept_helpers.handleOnEnter_EVP_CipherInit,
+    onLeave: intercept_helpers.handleOnLeave_EVP_CipherInit,
   },
-  RAND_bytes_ex: {
-    // int RAND_bytes_ex(OSSL_LIB_CTX *ctx, unsigned char *buf, size_t num, unsigned int strength);
-    onEnter: intercept_helpers.handleOnEnter_RAND_bytes_ex,
-    onLeave: intercept_helpers.handleOnLeave_EVP_RAND_bytes_all,
+  EVP_CipherInit_ex: {
+    // int EVP_CipherInit_ex(EVP_CIPHER_CTX *ctx, const EVP_CIPHER *type, ENGINE *impl, const unsigned char *key, const unsigned char *iv, int enc);
+    onEnter: intercept_helpers.handleOnEnter_EVP_CipherInit_ex,
+    onLeave: intercept_helpers.handleOnLeave_EVP_CipherInit,
   },
-  RAND_priv_bytes: {
-    // int RAND_priv_bytes(unsigned char *buf, int num);
-    onEnter: intercept_helpers.handleOnEnter_RAND_priv_bytes,
-    onLeave: intercept_helpers.handleOnLeave_EVP_RAND_bytes_all,
+  EVP_CipherInit_ex2: {
+    // int EVP_CipherInit_ex2(EVP_CIPHER_CTX *ctx, const EVP_CIPHER *type, const unsigned char *key, const unsigned char *iv, int enc, const OSSL_PARAM params[]);
+    onEnter: intercept_helpers.handleOnEnter_EVP_CipherInit_ex2,
+    onLeave: intercept_helpers.handleOnLeave_EVP_CipherInit,
   },
-  RAND_priv_bytes_ex: {
-    // int RAND_priv_bytes_ex(OSSL_LIB_CTX *ctx, unsigned char *buf, size_t num, unsigned int strength);
-    onEnter: intercept_helpers.handleOnEnter_RAND_priv_bytes_ex,
-    onLeave: intercept_helpers.handleOnLeave_EVP_RAND_bytes_all,
+  EVP_CipherUpdate: {
+    onEnter: intercept_helpers.handleOnEnter_EVP_CipherUpdate,
+    onLeave: intercept_helpers.handleOnLeave_EVP_CipherUpdate,
   },
-  EVP_MD_CTX_init: {
-    // this is used instead of EVP_MD_CTX_new in BoringSSL's libcrypto
+  EVP_DigestFinal: {
+    // int EVP_DigestFinal(EVP_MD_CTX *ctx, unsigned char *md, unsigned int *s);
     onEnter: function (args) {
-      _add_meta_information(this, "EVP_MD_CTX_init");
-      if (this.meta.skip_internal_call) return;
-
-      this.evp_md_ctx_ptr = args[0];
-
-      const result = {
-        timestamp: this.meta.enterTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnEnter,
-        evp_md_ctx_ptr: this.evp_md_ctx_ptr,
-      };
-      send(result);
+      intercept_helpers.handleOnEnter_EVP_DigestFinal(
+        args,
+        this,
+        "EVP_DigestFinal",
+      );
     },
-    onLeave: function (retval) {
-      if (this.meta.skip_internal_call) return;
-
-      const result = {
-        timestamp: this.meta.exitTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnLeave,
-        evp_md_ctx_ptr: this.evp_md_ctx_ptr,
-      };
-      result.retval = retval;
-      send(result);
-    },
+    onLeave: intercept_helpers.handleOnLeave_EVP_DigestFinal,
   },
-  EVP_MD_CTX_new: {
-    // this is used in OpenSSL's libcrypto
+  EVP_DigestFinal_ex: {
+    // int EVP_DigestFinal_ex(EVP_MD_CTX *ctx, unsigned char *md, unsigned int *s);
     onEnter: function (args) {
-      _add_meta_information(this, "EVP_MD_CTX_new");
-      if (this.meta.skip_internal_call) return;
-
-      const result = {
-        timestamp: this.meta.enterTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnEnter,
-      };
-      send(result);
+      intercept_helpers.handleOnEnter_EVP_DigestFinal(
+        args,
+        this,
+        "EVP_DigestFinal_ex",
+      );
     },
-    onLeave: function (retval) {
-      if (this.meta.skip_internal_call) return;
-
-      const result = {
-        timestamp: this.meta.exitTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnLeave,
-      };
-      result.retval = retval;
-      send(result);
-    },
-  },
-  EVP_MD_CTX_cleanup: {
-    // void EVP_MD_CTX_free(EVP_MD_CTX *ctx);
-    onEnter: function (args) {
-      _add_meta_information(this, "EVP_MD_CTX_cleanup");
-      if (this.meta.skip_internal_call) return;
-
-      this.evp_md_ctx_ptr = args[0];
-
-      if (this.evp_md_ctx_ptr.isNull()) return;
-      const result = {
-        timestamp: this.meta.enterTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnEnter,
-        evp_md_ctx_ptr: this.evp_md_ctx_ptr,
-      };
-      send(result);
-    },
-    onLeave: function (retval) {
-      if (this.meta.skip_internal_call) return;
-
-      if (this.evp_md_ctx_ptr.isNull()) return;
-
-      const result = {
-        timestamp: this.meta.exitTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnLeave,
-        evp_md_ctx_ptr: this.evp_md_ctx_ptr,
-      };
-      result.retval = retval;
-      send(result);
-    },
-  },
-  EVP_MD_CTX_free: {
-    // void EVP_MD_CTX_free(EVP_MD_CTX *ctx);
-    onEnter: function (args) {
-      _add_meta_information(this, "EVP_MD_CTX_free");
-      if (this.meta.skip_internal_call) return;
-
-      this.evp_md_ctx_ptr = args[0];
-
-      if (this.evp_md_ctx_ptr.isNull()) return;
-      const result = {
-        timestamp: this.meta.enterTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnEnter,
-        evp_md_ctx_ptr: this.evp_md_ctx_ptr,
-      };
-      send(result);
-    },
-    onLeave: function (retval) {
-      if (this.meta.skip_internal_call) return;
-
-      if (this.evp_md_ctx_ptr.isNull()) return;
-
-      const result = {
-        timestamp: this.meta.exitTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnLeave,
-        evp_md_ctx_ptr: this.evp_md_ctx_ptr,
-      };
-      result.retval = retval;
-      send(result);
-    },
-  },
-  EVP_MD_CTX_copy_ex: {
-    // int EVP_MD_CTX_copy_ex(EVP_MD_CTX *out, const EVP_MD_CTX *in);
-    onEnter: function (args) {
-      _add_meta_information(this, "EVP_MD_CTX_copy_ex");
-      if (this.meta.skip_internal_call) return;
-      this.evp_md_ctx_ptr_out = args[0];
-      this.evp_md_ctx_ptr_in = args[1];
-      const result = {
-        timestamp: this.meta.enterTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnEnter,
-        md_ctx_ptr_out: this.evp_md_ctx_ptr_out,
-        md_ctx_ptr_in: this.evp_md_ctx_ptr_in,
-      };
-
-      send(result);
-    },
-    onLeave: function (retval) {
-      if (this.meta.skip_internal_call) return;
-
-      const result = {
-        timestamp: this.meta.exitTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnLeave,
-        md_ctx_ptr_out: this.evp_md_ctx_ptr_out,
-        md_ctx_ptr_in: this.evp_md_ctx_ptr_in,
-      };
-      result.retval = retval;
-      send(result);
-    },
+    onLeave: intercept_helpers.handleOnLeave_EVP_DigestFinal,
   },
   EVP_DigestInit: {
     // int EVP_DigestInit(EVP_MD_CTX *ctx, const EVP_MD *type);
@@ -1686,367 +1469,78 @@ const intercept = {
     },
     onLeave: intercept_helpers.handleOnLeave_EVP_DigestInit,
   },
-  EVP_DigestUpdate: {
-    // int EVP_DigestUpdate(EVP_MD_CTX *ctx, const void *d, size_t cnt);
-    onEnter: intercept_helpers.handleOnEnter_EVP_DigestUpdate,
-    onLeave: intercept_helpers.handleOnLeave_EVP_DigestUpdate,
-  },
-  EVP_DigestFinal_ex: {
-    // int EVP_DigestFinal_ex(EVP_MD_CTX *ctx, unsigned char *md, unsigned int *s);
+  EVP_DigestSign: {
+    // int EVP_DigestSign(EVP_MD_CTX *ctx, unsigned char *sig,
+    //                    size_t *siglen, const unsigned char *tbs,
+    //                    size_t tbslen);
     onEnter: function (args) {
-      intercept_helpers.handleOnEnter_EVP_DigestFinal(
-        args,
-        this,
-        "EVP_DigestFinal_ex",
-      );
-    },
-    onLeave: intercept_helpers.handleOnLeave_EVP_DigestFinal,
-  },
-  EVP_DigestFinal: {
-    // int EVP_DigestFinal(EVP_MD_CTX *ctx, unsigned char *md, unsigned int *s);
-    onEnter: function (args) {
-      intercept_helpers.handleOnEnter_EVP_DigestFinal(
-        args,
-        this,
-        "EVP_DigestFinal",
-      );
-    },
-    onLeave: intercept_helpers.handleOnLeave_EVP_DigestFinal,
-  },
-  EVP_KDF_CTX_new: {
-    onEnter: function (args) {
-      _add_meta_information(this, "EVP_KDF_CTX_new");
+      _add_meta_information(this, "EVP_DigestSign");
       if (this.meta.skip_internal_call) return;
+
+      this.evp_md_ctx_ptr = args[0];
+      this.sig_ptr = args[1];
+      this.siglen_ptr = args[2];
+      this.tbs_ptr = args[3];
+      this.tbslen = args[4];
+
+      if (this.sig_ptr.isNull()) return (this.meta.skip_internal_call = true);
 
       const result = {
         timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
+        md_ctx_ptr: this.evp_md_ctx_ptr,
+        sig_ptr: this.sig_ptr.isNull() ? "0x00" : this.sig_ptr,
+        tbs_ptr: this.tbs_ptr,
       };
       send(result);
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
 
-      const result = {
-        timestamp: this.meta.exitTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnLeave,
-      };
-      result.retval = retval;
-      send(result);
-    },
-  },
-  EVP_KDF_CTX_free: {
-    // void EVP_KDF_CTX_free(EVP_KDF_CTX *ctx);
-    onEnter: function (args) {
-      _add_meta_information(this, "EVP_KDF_CTX_free");
-      if (this.meta.skip_internal_call) return;
+      //
+      // this.evp_pkey_ctx_ptr = libcrypto_functions.EVP_MD_CTX_get_pkey_ctx(
+      //   this.evp_md_ctx_ptr,
+      // );
+      // this.evp_pkey_ptr = libcrypto_functions.EVP_PKEY_CTX_get0_pkey(
+      //   this.evp_pkey_ctx_ptr,
+      // );
+      // this.sn = intercept_helpers.getSnFromPKEY(this.evp_pkey_ptr);
+      // const private_key = intercept_helpers.getPrivateKeyFromPKEY(
+      //   this.evp_pkey_ptr,
+      //   this.sn,
+      // );
+      // const public_key = intercept_helpers.getPublicKeyFromPKEY(
+      //   this.evp_pkey_ptr,
+      //   this.sn,
+      // );
 
-      this.evp_kdf_ctx_ptr = args[0];
-
-      if (this.evp_kdf_ctx_ptr.isNull()) return;
-      const result = {
-        timestamp: this.meta.enterTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnEnter,
-        evp_kdf_ctx_ptr: this.evp_kdf_ctx_ptr,
-      };
-      send(result);
-    },
-    onLeave: function (retval) {
-      if (this.meta.skip_internal_call) return;
-
-      if (this.evp_kdf_ctx_ptr.isNull()) return;
-
-      const result = {
-        timestamp: this.meta.exitTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnLeave,
-        evp_kdf_ctx_ptr: this.evp_kdf_ctx_ptr,
-      };
-      result.retval = retval;
-      send(result);
-    },
-  },
-  EVP_KDF_derive: {
-    // int EVP_KDF_derive(EVP_KDF_CTX *ctx, unsigned char *key, size_t keylen, const OSSL_PARAM params[]);
-    onEnter: function (args) {
-      _add_meta_information(this, "EVP_KDF_derive");
-      if (this.meta.skip_internal_call) return;
-
-      this.evp_kdf_ctx_ptr = args[0];
-      this.key_ptr = args[1];
-      this.keylen = args[2].toUInt32();
-      this.ossl_params_ptr = args[3];
-
-      const result = {
-        timestamp: this.meta.enterTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnEnter,
-        kdf_ctx_ptr: this.evp_kdf_ctx_ptr,
-      };
-
-      utils.flatMerge(result, this.ossl_params);
-
-      send(result);
-    },
-    onLeave: function (retval) {
-      if (this.meta.skip_internal_call) return;
-
-      this.keyvalue = intercept_helpers.readMemoryAsHexStringFromPtr(
-        this.key_ptr,
-        this.keylen,
+      const tbs_data = intercept_helpers.readMemoryAsHexStringFromPtr(
+        this.tbs_ptr,
+        Number(this.tbslen),
       );
 
-      this.ossl_params = intercept_helpers.readOSSL_param_struct(
-        this.ossl_params_ptr,
-      );
-
-      const mode_mapping = {
-        0: "EVP_KDF_HKDF_MODE_EXTRACT_AND_EXPAND",
-        1: "EVP_KDF_HKDF_MODE_EXTRACT_ONLY",
-        2: "EVP_KDF_HKDF_MODE_EXPAND_ONLY",
-      };
-      if (this.ossl_params?.mode > 2) {
-        logger.error(`Unexpected mode ${this.ossl_params.mode}`);
-      }
-      this.ossl_params.mode = mode_mapping[this.ossl_params.mode];
-
-      const result = {
-        timestamp: this.meta.exitTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnLeave,
-        kdf_ctx_ptr: this.evp_kdf_ctx_ptr,
-        keyvalue: this.keyvalue,
-      };
-      utils.flatMerge(result, this.ossl_params);
-      result.retval = retval;
-      send(result);
-    },
-  },
-  EVP_PKEY_CTX_new_from_name: {
-    onEnter: function (args) {
-      _add_meta_information(this, "EVP_PKEY_CTX_new_from_name");
-      if (this.meta.skip_internal_call) return;
-
-      const result = {
-        timestamp: this.meta.enterTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnEnter,
-      };
-      send(result);
-    },
-    onLeave: function (retval) {
-      if (this.meta.skip_internal_call) return;
-
-      const result = {
-        timestamp: this.meta.exitTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnLeave,
-      };
-      result.retval = retval;
-      send(result);
-    },
-  },
-  EVP_PKEY_CTX_new_from_pkey: {
-    onEnter: function (args) {
-      _add_meta_information(this, "EVP_PKEY_CTX_new_from_pkey");
-      if (this.meta.skip_internal_call) return;
-      // EVP_PKEY_CTX *EVP_PKEY_CTX_new_from_pkey(OSSL_LIB_CTX *libctx,
-      //                                          EVP_PKEY *pkey,
-      //                                          const char *propquery);
-      this.pkey_ptr = args[1];
-
-      const result = {
-        timestamp: this.meta.enterTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnEnter,
-        evp_pkey_ptr: this.pkey_ptr,
-      };
-      send(result);
-    },
-    onLeave: function (retval) {
-      if (this.meta.skip_internal_call) return;
-
-      const result = {
-        timestamp: this.meta.exitTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnLeave,
-        evp_pkey_ptr: this.pkey_ptr,
-      };
-      result.retval = retval;
-      send(result);
-    },
-  },
-  EVP_PKEY_CTX_free: {
-    onEnter: function (args) {
-      _add_meta_information(this, "EVP_PKEY_CTX_free");
-      if (this.meta.skip_internal_call) return;
-
-      this.evp_pkey_ctx_ptr = args[0];
-
-      const result = {
-        timestamp: this.meta.enterTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnEnter,
-        pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
-      };
-
-      send(result);
-    },
-    onLeave: function (retval) {
-      if (this.meta.skip_internal_call) return;
-
-      const result = {
-        timestamp: this.meta.exitTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnLeave,
-        pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
-      };
-      result.retval = retval;
-      send(result);
-    },
-  },
-  EVP_PKEY_free: {
-    // void EVP_PKEY_free(EVP_PKEY *key);
-    onEnter: function (args) {
-      _add_meta_information(this, "EVP_PKEY_free");
-      if (this.meta.skip_internal_call) return;
-
-      this.evp_pkey_ptr = args[0];
-
-      if (this.evp_pkey_ptr.isNull())
-        return (this.meta.skip_internal_call = true);
-
-      const result = {
-        timestamp: this.meta.enterTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnEnter,
-        pkey_ptr: this.evp_pkey_ptr,
-      };
-      send(result);
-    },
-    onLeave: function (retval) {
-      if (this.meta.skip_internal_call) return;
-
-      const result = {
-        timestamp: this.meta.exitTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnLeave,
-        pkey_ptr: this.evp_pkey_ptr,
-      };
-      result.retval = retval;
-      send(result);
-    },
-  },
-  EVP_PKEY_derive: {
-    // int EVP_PKEY_derive(EVP_PKEY_CTX *ctx, unsigned char *key, size_t *keylen);
-    onEnter: function (args) {
-      _add_meta_information(this, "EVP_PKEY_derive");
-      if (this.meta.skip_internal_call) return;
-
-      this.evp_pkey_ctx_ptr = args[0];
-      this.key_ptr = args[1];
-      this.keylen_ptr = args[2];
-      this.keylen = this.keylen_ptr.readUInt();
-
-      if (this.keylen === 0) return (this.meta.skip_internal_call = true);
-
-      //      according to the doc
-      // EVP_PKEY_derive() derives a shared secret using ctx.  If key is NULL then the maximum
-      // size of the output buffer is written to the keylen parameter. If key is not NULL then
-      // before the call the keylen parameter should contain the length of the key buffer, if
-      // the call is successful the shared secret is written to key and the amount of data
-      // written to keylen.
-      //      thus we skip if there is a null pointer in the key buffer as this only writes the keylen value
-
-      // if (this.key_ptr.isNull()) {
-      //     send(["LOG", "DEBUG", `key ptr is 0 ${this.key_ptr} ${this.meta.functionNameOnEnter}`])
-      //     return
-      // }
-
-      const result = {
-        timestamp: this.meta.enterTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnEnter,
-        pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
-      };
-
-      send(result);
-    },
-    onLeave: function (retval) {
-      if (this.meta.skip_internal_call) return;
-
-      this.keyvalue = intercept_helpers.readMemoryAsHexStringFromPtr(
-        this.key_ptr,
-        this.keylen,
+      const sig_len = this.siglen_ptr.readUInt();
+      const sig_data = intercept_helpers.readMemoryAsHexStringFromPtr(
+        this.sig_ptr,
+        sig_len,
       );
 
       const result = {
         timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
-        pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
-        keyvalue: this.keyvalue,
+        md_ctx_ptr: this.evp_md_ctx_ptr,
+        sig_ptr: this.sig_ptr.isNull() ? "0x00" : this.sig_ptr,
+        tbs_ptr: this.tbs_ptr,
+        tbs_data,
+        sig_data,
       };
+      // utils.flatMerge(result, public_key);
+      // utils.flatMerge(result, private_key);
       result.retval = retval;
       send(result);
     },
-  },
-  EVP_PKEY_derive_set_peer: {
-    // int EVP_PKEY_derive_set_peer(EVP_PKEY_CTX *ctx, EVP_PKEY *peer);
-    onEnter: function (args) {
-      _add_meta_information(this, "EVP_PKEY_derive_set_peer");
-      if (this.meta.skip_internal_call) return;
-
-      this.evp_pkey_ctx_ptr = args[0];
-      this.evp_pkey_peer_ptr = args[1];
-
-      const result = {
-        timestamp: this.meta.enterTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnEnter,
-        pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
-        pkey_peer_ptr: this.evp_pkey_peer_ptr,
-      };
-
-      send(result);
-    },
-    onLeave: function (retval) {
-      if (this.meta.skip_internal_call) return;
-
-      // retrieve public key type
-      this.sn = intercept_helpers.getSnFromPKEY(this.evp_pkey_peer_ptr);
-
-      // retrieve public key
-      const public_key = intercept_helpers.getPublicKeyFromPKEY(
-        this.evp_pkey_peer_ptr,
-        this.sn,
-      );
-
-      // rename public key names
-      const print_dict = {};
-      for (let [k, v] of Object.entries(public_key)) {
-        print_dict["peer_" + k] = v;
-      }
-
-      const result = {
-        timestamp: this.meta.exitTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnLeave,
-        pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
-        pkey_peer_ptr: this.evp_pkey_peer_ptr,
-      };
-
-      utils.flatMerge(result, print_dict);
-      result.retval = retval;
-      send(result);
-    },
-  },
-  EVP_PKEY_keygen: {
-    onEnter: intercept_helpers.handleOnEnter_EVP_PKEY_keygen,
-    onLeave: intercept_helpers.handleOnLeave_EVP_PKEY_keygen,
   },
   EVP_DigestSignInit: {
     //   this function is used by BoringSSL's libcrypto
@@ -2184,78 +1678,10 @@ const intercept = {
       send(result);
     },
   },
-  EVP_DigestSign: {
-    // int EVP_DigestSign(EVP_MD_CTX *ctx, unsigned char *sig,
-    //                    size_t *siglen, const unsigned char *tbs,
-    //                    size_t tbslen);
-    onEnter: function (args) {
-      _add_meta_information(this, "EVP_DigestSign");
-      if (this.meta.skip_internal_call) return;
-
-      this.evp_md_ctx_ptr = args[0];
-      this.sig_ptr = args[1];
-      this.siglen_ptr = args[2];
-      this.tbs_ptr = args[3];
-      this.tbslen = args[4];
-
-      if (this.sig_ptr.isNull()) return (this.meta.skip_internal_call = true);
-
-      const result = {
-        timestamp: this.meta.enterTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnEnter,
-        md_ctx_ptr: this.evp_md_ctx_ptr,
-        sig_ptr: this.sig_ptr.isNull() ? "0x00" : this.sig_ptr,
-        tbs_ptr: this.tbs_ptr,
-      };
-      send(result);
-    },
-    onLeave: function (retval) {
-      if (this.meta.skip_internal_call) return;
-
-      //
-      // this.evp_pkey_ctx_ptr = libcrypto_functions.EVP_MD_CTX_get_pkey_ctx(
-      //   this.evp_md_ctx_ptr,
-      // );
-      // this.evp_pkey_ptr = libcrypto_functions.EVP_PKEY_CTX_get0_pkey(
-      //   this.evp_pkey_ctx_ptr,
-      // );
-      // this.sn = intercept_helpers.getSnFromPKEY(this.evp_pkey_ptr);
-      // const private_key = intercept_helpers.getPrivateKeyFromPKEY(
-      //   this.evp_pkey_ptr,
-      //   this.sn,
-      // );
-      // const public_key = intercept_helpers.getPublicKeyFromPKEY(
-      //   this.evp_pkey_ptr,
-      //   this.sn,
-      // );
-
-      const tbs_data = intercept_helpers.readMemoryAsHexStringFromPtr(
-        this.tbs_ptr,
-        Number(this.tbslen),
-      );
-
-      const sig_len = this.siglen_ptr.readUInt();
-      const sig_data = intercept_helpers.readMemoryAsHexStringFromPtr(
-        this.sig_ptr,
-        sig_len,
-      );
-
-      const result = {
-        timestamp: this.meta.exitTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnLeave,
-        md_ctx_ptr: this.evp_md_ctx_ptr,
-        sig_ptr: this.sig_ptr.isNull() ? "0x00" : this.sig_ptr,
-        tbs_ptr: this.tbs_ptr,
-        tbs_data,
-        sig_data,
-      };
-      // utils.flatMerge(result, public_key);
-      // utils.flatMerge(result, private_key);
-      result.retval = retval;
-      send(result);
-    },
+  EVP_DigestUpdate: {
+    // int EVP_DigestUpdate(EVP_MD_CTX *ctx, const void *d, size_t cnt);
+    onEnter: intercept_helpers.handleOnEnter_EVP_DigestUpdate,
+    onLeave: intercept_helpers.handleOnLeave_EVP_DigestUpdate,
   },
   EVP_DigestVerify: {
     // int EVP_DigestVerify(EVP_MD_CTX *ctx, const unsigned char *sig,
@@ -2316,6 +1742,46 @@ const intercept = {
       };
 
       utils.flatMerge(result, public_key);
+
+      result.retval = retval;
+      send(result);
+    },
+  },
+  EVP_DigestVerifyFinal: {
+    // int EVP_DigestVerifyFinal(EVP_MD_CTX *ctx, const unsigned char *sig,
+    //                           size_t siglen);
+    onEnter: function (args) {
+      _add_meta_information(this, "EVP_DigestVerifyFinal");
+      if (this.meta.skip_internal_call) return;
+
+      this.evp_md_ctx_ptr = args[0];
+      this.sig_ptr = args[1];
+      this.siglen = args[2].toInt32();
+
+      const result = {
+        timestamp: this.meta.enterTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        evp_md_ctx_ptr: this.evp_md_ctx_ptr,
+      };
+
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      const signature = intercept_helpers.readMemoryAsHexStringFromPtr(
+        this.sig_ptr,
+        this.siglen,
+      );
+
+      const result = {
+        timestamp: this.meta.exitTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        evp_md_ctx_ptr: this.evp_md_ctx_ptr,
+        signature,
+      };
 
       result.retval = retval;
       send(result);
@@ -2389,22 +1855,163 @@ const intercept = {
       send(result);
     },
   },
-  EVP_DigestVerifyFinal: {
-    // int EVP_DigestVerifyFinal(EVP_MD_CTX *ctx, const unsigned char *sig,
-    //                           size_t siglen);
+  EVP_KDF_CTX_free: {
+    // void EVP_KDF_CTX_free(EVP_KDF_CTX *ctx);
     onEnter: function (args) {
-      _add_meta_information(this, "EVP_DigestVerifyFinal");
+      _add_meta_information(this, "EVP_KDF_CTX_free");
       if (this.meta.skip_internal_call) return;
 
-      this.evp_md_ctx_ptr = args[0];
-      this.sig_ptr = args[1];
-      this.siglen = args[2].toInt32();
+      this.evp_kdf_ctx_ptr = args[0];
+
+      if (this.evp_kdf_ctx_ptr.isNull()) return;
+      const result = {
+        timestamp: this.meta.enterTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        evp_kdf_ctx_ptr: this.evp_kdf_ctx_ptr,
+      };
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      if (this.evp_kdf_ctx_ptr.isNull()) return;
+
+      const result = {
+        timestamp: this.meta.exitTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        evp_kdf_ctx_ptr: this.evp_kdf_ctx_ptr,
+      };
+      result.retval = retval;
+      send(result);
+    },
+  },
+  EVP_KDF_CTX_new: {
+    onEnter: function (args) {
+      _add_meta_information(this, "EVP_KDF_CTX_new");
+      if (this.meta.skip_internal_call) return;
 
       const result = {
         timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
+      };
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      const result = {
+        timestamp: this.meta.exitTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+      };
+      result.retval = retval;
+      send(result);
+    },
+  },
+  EVP_KDF_derive: {
+    // int EVP_KDF_derive(EVP_KDF_CTX *ctx, unsigned char *key, size_t keylen, const OSSL_PARAM params[]);
+    onEnter: function (args) {
+      _add_meta_information(this, "EVP_KDF_derive");
+      if (this.meta.skip_internal_call) return;
+
+      this.evp_kdf_ctx_ptr = args[0];
+      this.key_ptr = args[1];
+      this.keylen = args[2].toUInt32();
+      this.ossl_params_ptr = args[3];
+
+      const result = {
+        timestamp: this.meta.enterTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        kdf_ctx_ptr: this.evp_kdf_ctx_ptr,
+      };
+
+      utils.flatMerge(result, this.ossl_params);
+
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      this.keyvalue = intercept_helpers.readMemoryAsHexStringFromPtr(
+        this.key_ptr,
+        this.keylen,
+      );
+
+      this.ossl_params = intercept_helpers.readOSSL_param_struct(
+        this.ossl_params_ptr,
+      );
+
+      const mode_mapping = {
+        0: "EVP_KDF_HKDF_MODE_EXTRACT_AND_EXPAND",
+        1: "EVP_KDF_HKDF_MODE_EXTRACT_ONLY",
+        2: "EVP_KDF_HKDF_MODE_EXPAND_ONLY",
+      };
+      if (this.ossl_params?.mode > 2) {
+        logger.error(`Unexpected mode ${this.ossl_params.mode}`);
+      }
+      this.ossl_params.mode = mode_mapping[this.ossl_params.mode];
+
+      const result = {
+        timestamp: this.meta.exitTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        kdf_ctx_ptr: this.evp_kdf_ctx_ptr,
+        keyvalue: this.keyvalue,
+      };
+      utils.flatMerge(result, this.ossl_params);
+      result.retval = retval;
+      send(result);
+    },
+  },
+  EVP_MD_CTX_cleanup: {
+    // void EVP_MD_CTX_free(EVP_MD_CTX *ctx);
+    onEnter: function (args) {
+      _add_meta_information(this, "EVP_MD_CTX_cleanup");
+      if (this.meta.skip_internal_call) return;
+
+      this.evp_md_ctx_ptr = args[0];
+
+      if (this.evp_md_ctx_ptr.isNull()) return;
+      const result = {
+        timestamp: this.meta.enterTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
         evp_md_ctx_ptr: this.evp_md_ctx_ptr,
+      };
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      if (this.evp_md_ctx_ptr.isNull()) return;
+
+      const result = {
+        timestamp: this.meta.exitTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        evp_md_ctx_ptr: this.evp_md_ctx_ptr,
+      };
+      result.retval = retval;
+      send(result);
+    },
+  },
+  EVP_MD_CTX_copy_ex: {
+    // int EVP_MD_CTX_copy_ex(EVP_MD_CTX *out, const EVP_MD_CTX *in);
+    onEnter: function (args) {
+      _add_meta_information(this, "EVP_MD_CTX_copy_ex");
+      if (this.meta.skip_internal_call) return;
+      this.evp_md_ctx_ptr_out = args[0];
+      this.evp_md_ctx_ptr_in = args[1];
+      const result = {
+        timestamp: this.meta.enterTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        md_ctx_ptr_out: this.evp_md_ctx_ptr_out,
+        md_ctx_ptr_in: this.evp_md_ctx_ptr_in,
       };
 
       send(result);
@@ -2412,36 +2019,306 @@ const intercept = {
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
 
-      const signature = intercept_helpers.readMemoryAsHexStringFromPtr(
-        this.sig_ptr,
-        this.siglen,
+      const result = {
+        timestamp: this.meta.exitTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        md_ctx_ptr_out: this.evp_md_ctx_ptr_out,
+        md_ctx_ptr_in: this.evp_md_ctx_ptr_in,
+      };
+      result.retval = retval;
+      send(result);
+    },
+  },
+  EVP_MD_CTX_free: {
+    // void EVP_MD_CTX_free(EVP_MD_CTX *ctx);
+    onEnter: function (args) {
+      _add_meta_information(this, "EVP_MD_CTX_free");
+      if (this.meta.skip_internal_call) return;
+
+      this.evp_md_ctx_ptr = args[0];
+
+      if (this.evp_md_ctx_ptr.isNull()) return;
+      const result = {
+        timestamp: this.meta.enterTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        evp_md_ctx_ptr: this.evp_md_ctx_ptr,
+      };
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      if (this.evp_md_ctx_ptr.isNull()) return;
+
+      const result = {
+        timestamp: this.meta.exitTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        evp_md_ctx_ptr: this.evp_md_ctx_ptr,
+      };
+      result.retval = retval;
+      send(result);
+    },
+  },
+  EVP_MD_CTX_init: {
+    // this is used instead of EVP_MD_CTX_new in BoringSSL's libcrypto
+    onEnter: function (args) {
+      _add_meta_information(this, "EVP_MD_CTX_init");
+      if (this.meta.skip_internal_call) return;
+
+      this.evp_md_ctx_ptr = args[0];
+
+      const result = {
+        timestamp: this.meta.enterTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        evp_md_ctx_ptr: this.evp_md_ctx_ptr,
+      };
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      const result = {
+        timestamp: this.meta.exitTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        evp_md_ctx_ptr: this.evp_md_ctx_ptr,
+      };
+      result.retval = retval;
+      send(result);
+    },
+  },
+  EVP_MD_CTX_new: {
+    // this is used in OpenSSL's libcrypto
+    onEnter: function (args) {
+      _add_meta_information(this, "EVP_MD_CTX_new");
+      if (this.meta.skip_internal_call) return;
+
+      const result = {
+        timestamp: this.meta.enterTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+      };
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      const result = {
+        timestamp: this.meta.exitTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+      };
+      result.retval = retval;
+      send(result);
+    },
+  },
+  EVP_PKEY_CTX_free: {
+    onEnter: function (args) {
+      _add_meta_information(this, "EVP_PKEY_CTX_free");
+      if (this.meta.skip_internal_call) return;
+
+      this.evp_pkey_ctx_ptr = args[0];
+
+      const result = {
+        timestamp: this.meta.enterTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
+      };
+
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      const result = {
+        timestamp: this.meta.exitTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
+      };
+      result.retval = retval;
+      send(result);
+    },
+  },
+  EVP_PKEY_CTX_new_from_name: {
+    onEnter: function (args) {
+      _add_meta_information(this, "EVP_PKEY_CTX_new_from_name");
+      if (this.meta.skip_internal_call) return;
+
+      const result = {
+        timestamp: this.meta.enterTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+      };
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      const result = {
+        timestamp: this.meta.exitTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+      };
+      result.retval = retval;
+      send(result);
+    },
+  },
+  EVP_PKEY_CTX_new_from_pkey: {
+    onEnter: function (args) {
+      _add_meta_information(this, "EVP_PKEY_CTX_new_from_pkey");
+      if (this.meta.skip_internal_call) return;
+      // EVP_PKEY_CTX *EVP_PKEY_CTX_new_from_pkey(OSSL_LIB_CTX *libctx,
+      //                                          EVP_PKEY *pkey,
+      //                                          const char *propquery);
+      this.pkey_ptr = args[1];
+
+      const result = {
+        timestamp: this.meta.enterTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        evp_pkey_ptr: this.pkey_ptr,
+      };
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      const result = {
+        timestamp: this.meta.exitTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        evp_pkey_ptr: this.pkey_ptr,
+      };
+      result.retval = retval;
+      send(result);
+    },
+  },
+  EVP_PKEY_derive: {
+    // int EVP_PKEY_derive(EVP_PKEY_CTX *ctx, unsigned char *key, size_t *keylen);
+    onEnter: function (args) {
+      _add_meta_information(this, "EVP_PKEY_derive");
+      if (this.meta.skip_internal_call) return;
+
+      this.evp_pkey_ctx_ptr = args[0];
+      this.key_ptr = args[1];
+      this.keylen_ptr = args[2];
+      this.keylen = this.keylen_ptr.readUInt();
+
+      if (this.keylen === 0) return (this.meta.skip_internal_call = true);
+
+      //      according to the doc
+      // EVP_PKEY_derive() derives a shared secret using ctx.  If key is NULL then the maximum
+      // size of the output buffer is written to the keylen parameter. If key is not NULL then
+      // before the call the keylen parameter should contain the length of the key buffer, if
+      // the call is successful the shared secret is written to key and the amount of data
+      // written to keylen.
+      //      thus we skip if there is a null pointer in the key buffer as this only writes the keylen value
+
+      // if (this.key_ptr.isNull()) {
+      //     send(["LOG", "DEBUG", `key ptr is 0 ${this.key_ptr} ${this.meta.functionNameOnEnter}`])
+      //     return
+      // }
+
+      const result = {
+        timestamp: this.meta.enterTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
+      };
+
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      this.keyvalue = intercept_helpers.readMemoryAsHexStringFromPtr(
+        this.key_ptr,
+        this.keylen,
       );
 
       const result = {
         timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
-        evp_md_ctx_ptr: this.evp_md_ctx_ptr,
-        signature,
+        pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
+        keyvalue: this.keyvalue,
       };
-
       result.retval = retval;
       send(result);
     },
   },
-  X509_verify_cert: {
-    // int X509_verify_cert(X509_STORE_CTX *ctx);
+  EVP_PKEY_derive_set_peer: {
+    // int EVP_PKEY_derive_set_peer(EVP_PKEY_CTX *ctx, EVP_PKEY *peer);
     onEnter: function (args) {
-      _add_meta_information(this, "X509_verify_cert");
+      _add_meta_information(this, "EVP_PKEY_derive_set_peer");
       if (this.meta.skip_internal_call) return;
 
-      this.x509_store_ctx_ptr = args[0];
+      this.evp_pkey_ctx_ptr = args[0];
+      this.evp_pkey_peer_ptr = args[1];
 
       const result = {
         timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
-        x509_store_ctx_ptr: this.x509_store_ctx_ptr,
+        pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
+        pkey_peer_ptr: this.evp_pkey_peer_ptr,
+      };
+
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      // retrieve public key type
+      this.sn = intercept_helpers.getSnFromPKEY(this.evp_pkey_peer_ptr);
+
+      // retrieve public key
+      const public_key = intercept_helpers.getPublicKeyFromPKEY(
+        this.evp_pkey_peer_ptr,
+        this.sn,
+      );
+
+      // rename public key names
+      const print_dict = {};
+      for (let [k, v] of Object.entries(public_key)) {
+        print_dict["peer_" + k] = v;
+      }
+
+      const result = {
+        timestamp: this.meta.exitTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        pkey_ctx_ptr: this.evp_pkey_ctx_ptr,
+        pkey_peer_ptr: this.evp_pkey_peer_ptr,
+      };
+
+      utils.flatMerge(result, print_dict);
+      result.retval = retval;
+      send(result);
+    },
+  },
+  EVP_PKEY_free: {
+    // void EVP_PKEY_free(EVP_PKEY *key);
+    onEnter: function (args) {
+      _add_meta_information(this, "EVP_PKEY_free");
+      if (this.meta.skip_internal_call) return;
+
+      this.evp_pkey_ptr = args[0];
+
+      if (this.evp_pkey_ptr.isNull())
+        return (this.meta.skip_internal_call = true);
+
+      const result = {
+        timestamp: this.meta.enterTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        pkey_ptr: this.evp_pkey_ptr,
       };
       send(result);
     },
@@ -2452,45 +2329,15 @@ const intercept = {
         timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
-        x509_store_ctx_ptr: this.x509_store_ctx_ptr,
+        pkey_ptr: this.evp_pkey_ptr,
       };
       result.retval = retval;
       send(result);
     },
   },
-  X509_STORE_CTX_get_error: {
-    // int   X509_STORE_CTX_get_error(const X509_STORE_CTX *ctx);
-    onEnter: function (args) {
-      _add_meta_information(this, "X509_STORE_CTX_get_error");
-      if (this.meta.skip_internal_call) return;
-
-      this.x509_store_ctx_ptr = args[0];
-
-      const result = {
-        timestamp: this.meta.enterTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnEnter,
-        x509_store_ctx_ptr: this.x509_store_ctx_ptr,
-      };
-      send(result);
-    },
-    onLeave: function (retval) {
-      if (this.meta.skip_internal_call) return;
-
-      const return_value_mapping =
-        libcrypto_constants.x509_error_codes[Number(retval)];
-
-      const result = {
-        timestamp: this.meta.exitTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnLeave,
-        x509_store_ctx_ptr: this.x509_store_ctx_ptr,
-        return_value_mapping,
-      };
-
-      result.retval = retval;
-      send(result);
-    },
+  EVP_PKEY_keygen: {
+    onEnter: intercept_helpers.handleOnEnter_EVP_PKEY_keygen,
+    onLeave: intercept_helpers.handleOnLeave_EVP_PKEY_keygen,
   },
   EVP_Q_mac: {
     // unsigned char *EVP_Q_mac(OSSL_LIB_CTX *libctx, const char *name, const char *propq,
@@ -2584,6 +2431,95 @@ const intercept = {
       send(result);
     },
   },
+  EVP_RAND_generate: {
+    // int EVP_RAND_generate(EVP_RAND_CTX *ctx, unsigned char *out, size_t outlen,
+    //                unsigned int strength, int prediction_resistance,
+    //                const unsigned char *addin, size_t addin_len);
+    onEnter: function (args) {
+      _add_meta_information(this, "EVP_RAND_generate");
+      if (this.meta.skip_internal_call) return;
+
+      this.evp_rand_ctx_ptr = args[0];
+      this.out_ptr = args[1];
+
+      // todo: size_t needs to be retrieved differently?
+      this.outlen = args[2].toUInt32();
+      this.strength = args[3].toUInt32();
+      this.prediction_resistance = args[4].toUInt32();
+      this.addin_ptr = args[5];
+      this.addin_len = args[6].toUInt32();
+
+      this.invalue = intercept_helpers.readMemoryAsHexStringFromPtr(
+        this.addin_ptr,
+        this.addin_len,
+      );
+
+      const result = {
+        timestamp: this.meta.enterTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        evp_rand_ctx_ptr: this.evp_cipher_ctx_ptr,
+        addinvalue: this.invalue,
+        strength: this.strength,
+        prediction_resistance: this.prediction_resistance,
+      };
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      const out_hex = intercept_helpers.readMemoryAsHexStringFromPtr(
+        this.out_ptr,
+        this.outlen,
+      );
+
+      const result = {
+        timestamp: this.meta.exitTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        evp_rand_ctx_ptr: this.evp_cipher_ctx_ptr,
+        addinvalue: this.invalue,
+        outvalue: out_hex,
+        strength: this.strength,
+        prediction_resistance: this.prediction_resistance,
+      };
+
+      result.retval = retval;
+      send(result);
+    },
+  },
+  HMAC_CTX_free: {
+    // void HMAC_CTX_free(HMAC_CTX *ctx);
+    onEnter: function (args) {
+      _add_meta_information(this, "HMAC_CTX_free");
+      if (this.meta.skip_internal_call) return;
+
+      this.hmac_ctx_ptr = args[0];
+
+      if (this.hmac_ctx_ptr.isNull()) return;
+      const result = {
+        timestamp: this.meta.enterTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        hmac_ctx_ptr: this.hmac_ctx_ptr,
+      };
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      if (this.hmac_ctx_ptr.isNull()) return;
+
+      const result = {
+        timestamp: this.meta.exitTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        hmac_ctx_ptr: this.hmac_ctx_ptr,
+      };
+      result.retval = retval;
+      send(result);
+    },
+  },
   HMAC_CTX_new: {
     // this is used by libssl/libcrypto.so.53
     // HMAC_CTX *HMAC_CTX_new(void);
@@ -2605,6 +2541,52 @@ const intercept = {
         timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
+      };
+      result.retval = retval;
+      send(result);
+    },
+  },
+  HMAC_Final: {
+    // int HMAC_Final(HMAC_CTX *ctx, unsigned char *md, unsigned int *len);
+    onEnter: function (args) {
+      _add_meta_information(this, "HMAC_Final");
+      if (this.meta.skip_internal_call) return;
+
+      this.evp_hmac_ctx_ptr = args[0];
+      this.char_md_ptr = args[1];
+      this.md_len_ptr = args[2];
+
+      const result = {
+        timestamp: this.meta.enterTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        evp_hmac_ctx_ptr: this.evp_hmac_ctx_ptr,
+      };
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+      //
+      this.md_len = this.md_len_ptr.isNull() ? 0 : this.md_len_ptr.readUInt();
+
+      this.data = intercept_helpers.readMemoryAsHexStringFromPtr(
+        this.char_md_ptr,
+        this.md_len,
+      );
+
+      this.subalg = intercept_helpers
+        .getMdNamePointer(
+          libcrypto_functions.HMAC_CTX_get_md(this.evp_hmac_ctx_ptr),
+        )
+        .readUtf8String();
+
+      const result = {
+        timestamp: this.meta.exitTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        evp_hmac_ctx_ptr: this.evp_hmac_ctx_ptr,
+        subalg: this.subalg,
+        out: this.data,
       };
       result.retval = retval;
       send(result);
@@ -2692,81 +2674,99 @@ const intercept = {
       send(result);
     },
   },
-  HMAC_Final: {
-    // int HMAC_Final(HMAC_CTX *ctx, unsigned char *md, unsigned int *len);
+  RAND_bytes: {
+    // int RAND_bytes(unsigned char *buf, int num);
+    onEnter: intercept_helpers.handleOnEnter_RAND_bytes,
+    onLeave: intercept_helpers.handleOnLeave_EVP_RAND_bytes_all,
+  },
+  RAND_bytes_ex: {
+    // int RAND_bytes_ex(OSSL_LIB_CTX *ctx, unsigned char *buf, size_t num, unsigned int strength);
+    onEnter: intercept_helpers.handleOnEnter_RAND_bytes_ex,
+    onLeave: intercept_helpers.handleOnLeave_EVP_RAND_bytes_all,
+  },
+  RAND_priv_bytes: {
+    // int RAND_priv_bytes(unsigned char *buf, int num);
+    onEnter: intercept_helpers.handleOnEnter_RAND_priv_bytes,
+    onLeave: intercept_helpers.handleOnLeave_EVP_RAND_bytes_all,
+  },
+  RAND_priv_bytes_ex: {
+    // int RAND_priv_bytes_ex(OSSL_LIB_CTX *ctx, unsigned char *buf, size_t num, unsigned int strength);
+    onEnter: intercept_helpers.handleOnEnter_RAND_priv_bytes_ex,
+    onLeave: intercept_helpers.handleOnLeave_EVP_RAND_bytes_all,
+  },
+  X509_STORE_CTX_get_error: {
+    // int   X509_STORE_CTX_get_error(const X509_STORE_CTX *ctx);
     onEnter: function (args) {
-      _add_meta_information(this, "HMAC_Final");
+      _add_meta_information(this, "X509_STORE_CTX_get_error");
       if (this.meta.skip_internal_call) return;
 
-      this.evp_hmac_ctx_ptr = args[0];
-      this.char_md_ptr = args[1];
-      this.md_len_ptr = args[2];
+      this.x509_store_ctx_ptr = args[0];
 
       const result = {
         timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnEnter,
-        evp_hmac_ctx_ptr: this.evp_hmac_ctx_ptr,
+        x509_store_ctx_ptr: this.x509_store_ctx_ptr,
       };
       send(result);
     },
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
-      //
-      this.md_len = this.md_len_ptr.isNull() ? 0 : this.md_len_ptr.readUInt();
 
-      this.data = intercept_helpers.readMemoryAsHexStringFromPtr(
-        this.char_md_ptr,
-        this.md_len,
-      );
-
-      this.subalg = intercept_helpers
-        .getMdNamePointer(
-          libcrypto_functions.HMAC_CTX_get_md(this.evp_hmac_ctx_ptr),
-        )
-        .readUtf8String();
+      const return_value_mapping =
+        libcrypto_constants.x509_error_codes[Number(retval)];
 
       const result = {
         timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
-        evp_hmac_ctx_ptr: this.evp_hmac_ctx_ptr,
-        subalg: this.subalg,
-        out: this.data,
+        x509_store_ctx_ptr: this.x509_store_ctx_ptr,
+        return_value_mapping,
+      };
+
+      result.retval = retval;
+      send(result);
+    },
+  },
+  X509_verify_cert: {
+    // int X509_verify_cert(X509_STORE_CTX *ctx);
+    onEnter: function (args) {
+      _add_meta_information(this, "X509_verify_cert");
+      if (this.meta.skip_internal_call) return;
+
+      this.x509_store_ctx_ptr = args[0];
+
+      const result = {
+        timestamp: this.meta.enterTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnEnter,
+        x509_store_ctx_ptr: this.x509_store_ctx_ptr,
+      };
+      send(result);
+    },
+    onLeave: function (retval) {
+      if (this.meta.skip_internal_call) return;
+
+      const result = {
+        timestamp: this.meta.exitTimestamp,
+        backtrace: this.meta.backtrace,
+        functionName: this.meta.functionNameOnLeave,
+        x509_store_ctx_ptr: this.x509_store_ctx_ptr,
       };
       result.retval = retval;
       send(result);
     },
   },
-  HMAC_CTX_free: {
-    // void HMAC_CTX_free(HMAC_CTX *ctx);
+  __default_intercept: {
     onEnter: function (args) {
-      _add_meta_information(this, "HMAC_CTX_free");
+      _add_meta_information(this, "__default_intercept_function__");
       if (this.meta.skip_internal_call) return;
 
-      this.hmac_ctx_ptr = args[0];
-
-      if (this.hmac_ctx_ptr.isNull()) return;
       const result = {
         timestamp: this.meta.enterTimestamp,
         backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnEnter,
-        hmac_ctx_ptr: this.hmac_ctx_ptr,
+        functionName: this.meta.functionName,
       };
-      send(result);
-    },
-    onLeave: function (retval) {
-      if (this.meta.skip_internal_call) return;
-
-      if (this.hmac_ctx_ptr.isNull()) return;
-
-      const result = {
-        timestamp: this.meta.exitTimestamp,
-        backtrace: this.meta.backtrace,
-        functionName: this.meta.functionNameOnLeave,
-        hmac_ctx_ptr: this.hmac_ctx_ptr,
-      };
-      result.retval = retval;
       send(result);
     },
   },

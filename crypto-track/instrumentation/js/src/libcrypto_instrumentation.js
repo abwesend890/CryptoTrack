@@ -27,18 +27,8 @@ function _get_function_name(context, suffix, functionName, backtrace) {
     logger.warning(
       `Failed to retrieve function name via debug symbol ${utils.getCodeLocation()}.`,
     );
-
-    // if (backtrace.length > 0) {
-    //   functionName = backtrace[0].name.split("+")[0];
-    // }
   }
 
-  // if (functionName == null)
-  //   logger.error(
-  //     `Failed to retrieve function via backtrace ${utils.getCodeLocation()}`,
-  //   );
-
-  // logger.debug(`Determined function name: ${functionName}`);
   if (suffix == null) return functionName;
   return functionName + suffix;
 }
@@ -546,16 +536,6 @@ const intercept_helpers = {
   },
   EVP_CipherInit_update_key_iv_enc: function (obj) {
     // for more efficient rewriting, we split the events printed here also by function name
-    // if (!obj.key_ptr.isNull() && !obj.iv_ptr.isNull()) {
-    //   obj.meta.functionNameOnEnter =
-    //     obj.meta.functionName +
-    //     "_IV_AND_KEY_PRESENT" +
-    //     functionNameSuffix.onEnter;
-    //   obj.meta.functionNameOnLeave =
-    //     obj.meta.functionName +
-    //     "_IV_AND_KEY_PRESENT" +
-    //     functionNameSuffix.onLeave;
-    // }
     if (obj.key_ptr.isNull() && obj.iv_ptr.isNull()) {
       obj.meta.functionNameOnEnter =
         obj.meta.functionName + "_NO_KEY_NO_IV" + functionNameSuffix.onEnter;

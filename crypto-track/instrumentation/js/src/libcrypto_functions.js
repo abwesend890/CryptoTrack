@@ -193,35 +193,6 @@ module.exports = {
       ["pointer"],
     );
   },
-  get PEM_write_PUBKEY() {
-    return lazyNative(
-      // int PEM_write_PUBKEY(FILE *fp, EVP_PKEY *x);
-      "PEM_write_PUBKEY",
-      "int", // return type
-      ["pointer", "pointer"], // argument types
-    );
-  },
-  get PEM_write_PrivateKey_ex() {
-    return lazyNative(
-      // int PEM_write_PrivateKey_ex(FILE *fp, EVP_PKEY *x, const EVP_CIPHER *enc,
-      //                             unsigned char *kstr, int klen,
-      //                             pem_password_cb *cb, void *u,
-      //                             OSSL_LIB_CTX *libctx, const char *propq);
-      "PEM_write_PrivateKey_ex",
-      "int", // return type
-      [
-        "pointer",
-        "pointer",
-        "pointer",
-        "pointer",
-        "int",
-        "pointer",
-        "pointer",
-        "pointer",
-        "pointer",
-      ], // argument types
-    );
-  },
   get EVP_MD_CTX_get_pkey_ctx() {
     return lazyNative(
       // EVP_PKEY_CTX *EVP_MD_CTX_get_pkey_ctx(const EVP_MD_CTX *ctx);

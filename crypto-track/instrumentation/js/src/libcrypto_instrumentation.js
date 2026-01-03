@@ -1332,23 +1332,6 @@ const intercept = {
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
 
-      //
-      // this.evp_pkey_ctx_ptr = libcrypto_functions.EVP_MD_CTX_get_pkey_ctx(
-      //   this.evp_md_ctx_ptr,
-      // );
-      // this.evp_pkey_ptr = libcrypto_functions.EVP_PKEY_CTX_get0_pkey(
-      //   this.evp_pkey_ctx_ptr,
-      // );
-      // this.sn = intercept_helpers.getSnFromPKEY(this.evp_pkey_ptr);
-      // const private_key = intercept_helpers.getPrivateKeyFromPKEY(
-      //   this.evp_pkey_ptr,
-      //   this.sn,
-      // );
-      // const public_key = intercept_helpers.getPublicKeyFromPKEY(
-      //   this.evp_pkey_ptr,
-      //   this.sn,
-      // );
-
       const tbs_data = intercept_helpers.readMemoryAsHexStringFromPtr(
         this.tbs_ptr,
         Number(this.tbslen),

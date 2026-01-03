@@ -25,9 +25,6 @@ EVP_CIPHER_is_a
 EVP_CIPHER_up_ref
 EVP_Decrypt
 EVP_Encrypt
-EVP_KDF_
-EVP_KDF_CTX_free
-EVP_KDF_CTX_new
 EVP_KDF_fetch
 EVP_KDF_free
 EVP_KEYEXCH_

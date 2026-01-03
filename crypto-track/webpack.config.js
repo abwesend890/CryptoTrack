@@ -6,7 +6,7 @@ const bridgePath = path.resolve(__dirname, "instrumentation/bridges/java.js");
 const bridgeContent = fs.readFileSync(bridgePath, "utf-8");
 
 module.exports = {
-  entry: "./instrumentation/js/src/openssl_libcrypto.js",
+  entry: "./instrumentation/js/src/main.js",
   output: {
     filename: "./bundled_instrumentation.js",
     path: path.resolve(__dirname, "instrumentation/js/"),

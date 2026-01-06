@@ -305,8 +305,11 @@ rule ReceiveClientHello [trigger=[<receive(), <data>>]]:
 		client_key_share_entry_extension = parse_TLSGetKeyShareExtension(data)
 		client_key_share_entry_string = getFromPairByIndex(client_key_share_entry_extension, '0')
 		client_key_share_entry_list = getFromPairByIndex(client_key_share_entry_extension, '1')
-		client_key_exchange_container = getFromPairByIndex(getFromPairByIndex(client_key_share_entry_list, '0'), '1')
-		client_key_exchange_value = getFromPairByIndex(client_key_exchange_container, '1')
+		client_key_exchange_container_1 = getFromPairByIndex(getFromPairByIndex(client_key_share_entry_list, '0'), '1')
+		client_key_exchange_value_1 = getFromPairByIndex(client_key_exchange_container_1, '1')
+		// in most test cases there way only one key share in the extensions, but with the latest curl version two key shares were offered
+		client_key_exchange_container_2 = getFromPairByIndex(getFromPairByIndex(client_key_share_entry_list, '1'), '1')
+		client_key_exchange_value_2 = getFromPairByIndex(client_key_exchange_container_2, '1')
 
 		
 		
@@ -324,7 +327,8 @@ rule ReceiveClientHello [trigger=[<receive(), <data>>]]:
 			// DEBUG_MESSAGES_LIST(messages_list), 
 			// DEBUG_CLIENT_HELLO(client_hello_content), 
 			// DEBUG_KEY_SHARE_NAME(client_key_share_entry_string),
-			CLIENT_KEY_EXCHANGE(client_key_exchange_value),
+			CLIENT_KEY_EXCHANGE(client_key_exchange_value_1),
+			CLIENT_KEY_EXCHANGE(client_key_exchange_value_2),
 			CAN_SEND_SERVER_HELLO_OR_HELLO_RETRY_REQUEST(),
 			RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions_list), 
 			CLIENT_HELLO_RECORD_BY_NETWORK_1(data)
@@ -388,8 +392,13 @@ rule ReceiveChangeCipherSpecAndClientHello [trigger=[<receive(), <data>>]]:
 		client_key_share_entry_extension = parse_TLSGetKeyShareExtension(data)
 		client_key_share_entry_string = getFromPairByIndex(client_key_share_entry_extension, '0')
 		client_key_share_entry_list = getFromPairByIndex(client_key_share_entry_extension, '1')
-		client_key_exchange_container = getFromPairByIndex(getFromPairByIndex(client_key_share_entry_list, '0'), '1')
-		client_key_exchange_value = getFromPairByIndex(client_key_exchange_container, '1')
+		client_key_exchange_container_1 = getFromPairByIndex(getFromPairByIndex(client_key_share_entry_list, '0'), '1')
+		client_key_exchange_value_1 = getFromPairByIndex(client_key_exchange_container_1, '1')
+		// in most test cases there way only one key share in the extensions, but with the latest curl version two key shares were offered
+		client_key_exchange_container_2 = getFromPairByIndex(getFromPairByIndex(client_key_share_entry_list, '1'), '1')
+		client_key_exchange_value_2 = getFromPairByIndex(client_key_exchange_container_2, '1')
+
+		
 
 		
 	in		
@@ -398,7 +407,9 @@ rule ReceiveChangeCipherSpecAndClientHello [trigger=[<receive(), <data>>]]:
 	[		CAN_SEND_SERVER_HELLO_OR_HELLO_RETRY_REQUEST(),
 			CLIENT_HELLO_2_BY_NETWORK(client_hello_transcript),
 			RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions_list),
-			CLIENT_KEY_EXCHANGE(client_key_exchange_value) ]	
+			CLIENT_KEY_EXCHANGE(client_key_exchange_value_1),
+			CLIENT_KEY_EXCHANGE(client_key_exchange_value_2)
+	]	
 
 
 rule SendServerHello [trigger=[<send(), <data>>]]:

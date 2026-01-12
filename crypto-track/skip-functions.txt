@@ -5,6 +5,8 @@ BN_
 BUF_
 COMP_CTX_
 CRYPTO_
+CBS_
+CBB_
 EC_GROUP_
 EC_KEY_
 EC_POINT_
@@ -23,8 +25,6 @@ EVP_CIPHER_get_key_length
 EVP_CIPHER_get_mode
 EVP_CIPHER_is_a
 EVP_CIPHER_up_ref
-EVP_Decrypt
-EVP_Encrypt
 EVP_KDF_fetch
 EVP_KDF_free
 EVP_KEYEXCH_

@@ -1753,6 +1753,12 @@ const intercept = {
     onLeave: function (retval) {
       if (this.meta.skip_internal_call) return;
 
+      this.alg_name = libcrypto_functions
+        .EVP_KDF_get0_name(
+          libcrypto_functions.EVP_KDF_CTX_kdf(this.evp_kdf_ctx_ptr),
+        )
+        .readUtf8String();
+
       this.keyvalue = intercept_helpers.readMemoryAsHexStringFromPtr(
         this.key_ptr,
         this.keylen,
@@ -1777,6 +1783,7 @@ const intercept = {
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         kdf_ctx_ptr: this.evp_kdf_ctx_ptr,
+        alg_name: this.alg_name,
         keyvalue: this.keyvalue,
       };
       utils.flatMerge(result, this.ossl_params);

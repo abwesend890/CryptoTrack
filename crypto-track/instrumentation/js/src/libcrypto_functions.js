@@ -128,6 +128,20 @@ module.exports = {
       ["pointer"], // Argument type: pointer (const EVP_CIPHER*)
     );
   },
+
+  get EVP_KDF_CTX_kdf() {
+    // const EVP_KDF *EVP_KDF_CTX_kdf(EVP_KDF_CTX *ctx);
+    return lazyNative(
+      "EVP_KDF_CTX_kdf",
+      "pointer", // Return type
+      ["pointer"], // Argument type: pointer
+    );
+  },
+
+  get EVP_KDF_get0_name() {
+    // const char *EVP_KDF_get0_name(const EVP_KDF *kdf);
+    return lazyNative("EVP_KDF_get0_name", "pointer", ["pointer"]);
+  },
   get EVP_MD_CTX_get0_md() {
     return lazyNative(
       "EVP_MD_CTX_get0_md",

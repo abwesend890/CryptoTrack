@@ -1785,7 +1785,7 @@ const intercept = {
     },
   },
   EVP_MD_CTX_cleanup: {
-    // void EVP_MD_CTX_free(EVP_MD_CTX *ctx);
+    // for boringssl
     onEnter: function (args) {
       _add_meta_information(this, "EVP_MD_CTX_cleanup");
       if (this.meta.skip_internal_call) return;

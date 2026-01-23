@@ -695,13 +695,13 @@ rule EVP_DigestSign[no-decomp, trigger=[<DigestSign(md_name, rsa_private_key_par
 // 	mode 1 is HKDF extract
 //  mode 2 is HKDF expand
 
-// relevant information of this event is already retrieved through EVP_PKEY_derive_emphemeral_secret
-rule EVP_PKEY_keygen [trigger=[<keygen(pkey_sn_id), <seed, generator, private_key, public_key>>]]:
-	[ ] --[ ]-> [ Keygen(seed, generator, private_key, public_key) ]
+// // relevant information of this event is already retrieved through EVP_PKEY_derive_emphemeral_secret
+// rule EVP_PKEY_keygen [trigger=[<keygen(pkey_sn_id), <seed, generator, private_key, public_key>>]]:
+// 	[ ] --[ ]-> [ Keygen(seed, generator, private_key, public_key) ]
 
 // the EphemeralSecret is the shared key used for derivations, the seed is, in this showcase a fixed constant for secp521r1 (d09e8800291cb85396cc6717393284aaa0da64ba)
-rule EVP_PKEY_derive_emphemeral_secret [trigger=[<EVP_PKEY_derive(seed, generator, private_key, public_key, peer_public_key), <outkey>>]]:
-	[ Keygen(seed, generator, private_key, public_key), CLIENT_KEY_EXCHANGE(peer_public_key) ] --[ ]-> [ PeerPublicKey(peer_public_key), PublicKey(public_key), EphemeralSecret(outkey) ]	
+rule EVP_PKEY_derive_emphemeral_secret [trigger=[<derive_shared_secret(pkey_sn_id, seed, generator, private_key, public_key, peer_public_key), <outkey>>]]:
+	[ CLIENT_KEY_EXCHANGE(peer_public_key) ] --[ ]-> [ PeerPublicKey(peer_public_key), PublicKey(public_key), EphemeralSecret(outkey) ]	
 
 rule EVP_KDF_derive_early_secret_TLS_13[no-decomp, trigger=[<EVP_KDF_derive_TLS_13('TLS13-KDF', ossl_param_data, ossl_param_digest, '0x00', 'derived', 1, 'tls13 ', '0x00'), <outkey>>]]:
 	[ ] --[]-> [ EarlySecret(outkey) ]	

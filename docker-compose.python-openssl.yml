@@ -1,0 +1,7 @@
+services:
+  crypto-track:
+    command: >
+      -n python-https-instance
+      -l libcrypto.so.3
+      --outfile /out/python_openssl.log
+#      --outfile /out/outpipe

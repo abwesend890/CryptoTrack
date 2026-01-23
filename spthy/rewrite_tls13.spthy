@@ -15,7 +15,7 @@ rule accept4 [no-decomp, trigger=[<accept4(src_fd), <>>]]:
 
 
 // -----------------------------------------------
-// read / write syscall with recvfrom
+// read / write syscall
 // -----------------------------------------------
 
 rule read[no-decomp, trigger=[
@@ -98,7 +98,6 @@ rule EVP_PKEY_keygen[no-decomp, trigger=[
 		// the public key contains the ECDH key share in the TLS 1.3 protocol
 		PPEvent(<EVP_PKEY_keygen(pkey_sn_id), <seed, generator, private_key, public_key>>)
 		]-> 
-	// [ EVP_PKEY_keygen(pkey_ctx_ptr, pkey_ptr_ptr, pkey_ptr, pkey_sn_id, private_key, public_key, seed, generator) ]	
 	[ EVP_PKEY_CTX(pkey_ctx_ptr),
 	  EVP_PKEY_keygen(pkey_sn_id, private_key, public_key, seed, generator) ]	
 
@@ -111,9 +110,7 @@ rule EVP_PKEY_derive_set_peer [no-decomp, trigger=[
 	  EVP_PKEY_keygen(pkey_sn_id, private_key, public_key, seed, generator) ] 
 	--[
 		Eq(peer_generator, generator), Eq(seed, peer_seed)
-		// PPEvent(EVP_PKEY_derive_set_peer(pkey_ctx_ptr, pkey_ptr_ptr, pkey_ptr, pkey_sn_id, private_key, public_key, peer_public_key, seed, generator))
 	]-> 
-	// [  EVP_PKEY_keygen_with_peer(pkey_ctx_ptr, pkey_ptr_ptr, pkey_ptr, pkey_sn_id, private_key, public_key, peer_public_key, seed, generator) ]	
 	[ EVP_PKEY_CTX(pkey_ctx_ptr), 
 	  EVP_PKEY_keygen_with_peer(pkey_ctx_ptr, pkey_sn_id, private_key, public_key, peer_public_key, seed, generator) ]	
 
@@ -123,10 +120,8 @@ rule EVP_PKEY_derive[no-decomp, trigger=[
 	<EVP_PKEY_derive_onLeave(pkey_ctx_ptr, outkey), retval>]]:
 	[ EVP_PKEY_CTX(pkey_ctx_ptr), EVP_PKEY_keygen_with_peer(pkey_ctx_ptr, pkey_sn_id, private_key, public_key, peer_public_key, seed, generator) ] 
 	--[
-		// PPEvent(<ephemeral_secret(seed, generator, private_key, public_key), <outkey>>), // this contains the ephemeral secret in the TLS 1.3 protocol
 		PPEvent(<EVP_PKEY_derive(seed, generator, private_key, public_key, peer_public_key), <outkey>>)
 		]-> 
-	// [ Ephemeral_secret(outkey) ]	
 	[ EVP_PKEY_CTX(pkey_ctx_ptr) ]	
 
 
@@ -180,47 +175,6 @@ rule EVP_KDF_CTX_free[no-decomp, trigger=[
 
 
 
-// rule EVP_KDF_derive_TLS_13[no-decomp, trigger=[
-// 	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
-// 	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, outkey, ossl_param_data, ossl_param_digest, '0x00', 'derived', ossl_param_mode, ossl_param_prefix, ossl_param_salt), retval>]]:
-// 	[ ] --[PPEvent(<EVP_KDF_derive_TLS_13_derived_salt(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, '0x00', 'derived', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>)]-> [ KDF_derived_salt(outkey) ]	
-
-// rule EVP_KDF_derive_TLS_13[no-decomp, trigger=[
-// 	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
-// 	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, 'derived', ossl_param_mode, ossl_param_prefix, ossl_param_salt), retval>]]:
-// 	[ KDF_derived_salt(ossl_param_salt), Ephemeral_secret(ossl_param_key) ] --[PPEvent(<EVP_KDF_derive_TLS_13_derived_early_secret(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'derived', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>)]-> [ KDF_derived_early_secret(outkey), KDF_derived_early_secret(outkey)]	
-
-
-// rule EVP_KDF_derive_TLS_13[no-decomp, trigger=[
-// 	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
-// 	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, 's hs traffic', ossl_param_mode, ossl_param_prefix, ossl_param_salt), retval>]]:
-// 	[ KDF_derived_early_secret(ossl_param_key) ] --[PPEvent(<EVP_KDF_derive_TLS_13_derived_s_hs_traffic(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 's hs traffic', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>)]-> [ KDF_s_hs_traffic(outkey), KDF_s_hs_traffic(outkey), KDF_s_hs_traffic(outkey) ]
-
-// rule EVP_KDF_derive_TLS_13[no-decomp, trigger=[
-// 	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
-// 	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, 'c hs traffic', ossl_param_mode, ossl_param_prefix, ossl_param_salt), retval>]]:
-// 	[ KDF_derived_early_secret(ossl_param_key) ] --[PPEvent(<EVP_KDF_derive_TLS_13_derived_s_hs_traffic(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 's hs traffic', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>)]-> [ KDF_c_hs_traffic(outkey) ]
-
-
-// rule EVP_KDF_derive_TLS_13[no-decomp, trigger=[
-// 	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
-// 	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, 'key', ossl_param_mode, ossl_param_prefix, ossl_param_salt), retval>]]:
-// 	[ KDF_s_hs_traffic(ossl_param_key) ] --[PPEvent(<EVP_KDF_derive_TLS_13_derived_key(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'key', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>)]-> [ KDF_finished_secret_key_marker() ]
-
-
-// rule EVP_KDF_derive_TLS_13[no-decomp, trigger=[
-// 	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
-// 	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, 'iv', ossl_param_mode, ossl_param_prefix, ossl_param_salt), retval>]]:
-// 	[ KDF_s_hs_traffic(ossl_param_key) ] --[PPEvent(<EVP_KDF_derive_TLS_13_derived_iv(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'iv', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>)]-> [ KDF_finished_secret_iv_marker() ]
-
-
-// rule EVP_KDF_derive_TLS_13[no-decomp, trigger=[
-// 	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
-// 	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, 'finished', ossl_param_mode, ossl_param_prefix, ossl_param_salt), retval>]]:
-// 	[ KDF_s_hs_traffic(ossl_param_key), KDF_finished_secret_key_marker(), KDF_finished_secret_iv_marker() ] --[PPEvent(<EVP_KDF_derive_TLS_13_derived_finished(kdf_ctx_ptr, ossl_param_data, ossl_param_digest, ossl_param_key, 'finished', ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>)]-> [ KDF_finished_secret(outkey)]	
-
-
-
 
 
 // -----------------------------------------------
@@ -230,7 +184,7 @@ rule EVP_KDF_CTX_free[no-decomp, trigger=[
 rule X509_verify_cert[no-decomp, trigger=[
 	<X509_verify_cert_onEnter(store_ctx_ptr), <>>, 
 	<X509_verify_cert_onLeave(store_ctx_ptr), retval>]]:
-	[ ] --[ PPEvent(VerifyCert(retval))]-> [ ]	
+	[ ] --[ PPEvent(<VerifyCert()), <retval>>]-> [ ]	
 
 
 // -----------------------------------------------
@@ -254,8 +208,6 @@ rule RAND_bytes [no-decomp, trigger=[
 // -----------------------------------------------
 // Digest
 // -----------------------------------------------
-
-
 rule NewDigestContext_OPENSSL [no-decomp, trigger=[
 	<EVP_MD_CTX_new_onEnter(), <>>, 
 	<EVP_MD_CTX_new_onLeave(), <evp_md_ctx_ptr>>]]:

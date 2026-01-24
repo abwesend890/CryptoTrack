@@ -85,6 +85,7 @@ rule HMAC_Update[no-decomp, trigger=[
 	[ HmacContextUpdated(hmac_ctx_ptr, md_ptr, key, data) ]	
 
 
+// Even if this rule is not used, we include this rule as HMAC_Update can be called repeatedly with chunks of the message to be authenticated.
 // Rule used by <No tested setup>
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 rule HMAC_Update_cont[no-decomp, trigger=[

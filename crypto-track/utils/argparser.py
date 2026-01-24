@@ -1,4 +1,4 @@
-import argparse
+import configargparse as argparse
 import os
 import sys
 

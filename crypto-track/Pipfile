@@ -15,6 +15,7 @@ pyclibrary = "*"
 pygdbmi = "*"
 setproctitle = "*"
 loguru = "*"
+configargparse = "*"
 
 [requires]
 python_version = "3.13"

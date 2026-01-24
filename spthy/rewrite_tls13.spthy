@@ -19,18 +19,15 @@ rule accept4 [no-decomp, trigger=[<accept4(src_fd), <>>]]:
 // read / write syscall
 // -----------------------------------------------
 
-rule read[no-decomp, trigger=[
-	<read(srcFd, data), <>>]]:
+rule read[no-decomp, trigger=[<read(srcFd, data), <>>]]:
 	[ !Network_recv(src_fd) ] --[PPEvent(<receive(), <data>>)]-> [ ]	
 
 
-rule write[no-decomp, trigger=[
-	<write(srcFd, data), <>>]]:
+rule write[no-decomp, trigger=[<write(srcFd, data), <>>]]:
 	[ !Network_recv(src_fd) ] --[PPEvent(<send(), <data>>)]-> [ ]		
 
 
-rule writev[no-decomp, trigger=[
-	<writev(srcFd, data), <>>]]:
+rule writev[no-decomp, trigger=[<writev(srcFd, data), <>>]]:
 	[ !Network_recv(src_fd) ] --[PPEvent(<send(), <data>>)]-> [ ]		
 
 
@@ -55,7 +52,8 @@ rule HMAC_CTX_new[no-decomp, trigger=[
 rule HMAC_Init_ex[no-decomp, trigger=[
 	<HMAC_Init_ex_onEnter(hmac_ctx_ptr, key, key_len, md_ptr), <>>, 
 	<HMAC_Init_ex_onLeave(hmac_ctx_ptr, key, key_len, md_ptr), retval>]]:
-	[ HmacContextNew(hmac_ctx_ptr) ] --[ ]-> [ HmacContextInit(hmac_ctx_ptr, md_ptr, key) ]	
+	[ HmacContextNew(hmac_ctx_ptr) ] --[ ]-> 
+	[ HmacContextInit(hmac_ctx_ptr, md_ptr, key) ]	
 
 
 // DigestUpdate is a inner function called by HMAC_Update
@@ -66,19 +64,23 @@ rule HMAC_Update[no-decomp, trigger=[
 	<EVP_DigestUpdate_onLeave(md_ctx_ptr, data, cnt), <retval_inner>>, 
 	<HMAC_Update_onLeave(hmac_ctx_ptr, data), <retval>>
 	]]:
-	[ HmacContextInit(hmac_ctx_ptr, md_ptr, key) ] --[ ]-> [ HmacContextUpdated(hmac_ctx_ptr, md_ptr, key, data) ]	
+	[ HmacContextInit(hmac_ctx_ptr, md_ptr, key) ] --[ ]-> 
+	[ HmacContextUpdated(hmac_ctx_ptr, md_ptr, key, data) ]	
 
 
 rule HMAC_Update_cont[no-decomp, trigger=[
 	<HMAC_Update_onEnter(hmac_ctx_ptr, data), <>>, 
 	<HMAC_Update_onLeave(hmac_ctx_ptr, data, md_ptr), retval>]]:
-	[ HmacContextUpdated(hmac_ctx_ptr, md_ptr, key, data_old) ] --[ ]-> [ HmacContextUpdated(hmac_ctx_ptr, md_ptr, key, cat(byte(data_old), byte(data))) ]	
+	[ HmacContextUpdated(hmac_ctx_ptr, md_ptr, key, data_old) ] --[ ]-> 
+	[ HmacContextUpdated(hmac_ctx_ptr, md_ptr, key, cat(byte(data_old), byte(data))) ]	
 
 
 rule HMAC_Final[no-decomp, trigger=[
 	<HMAC_Final_onEnter(hmac_ctx_ptr), <>>, 
 	<HMAC_Final_onLeave(hmac_ctx_ptr, subalg, out), retval>]]:
-	[ HmacContextUpdated(hmac_ctx_ptr, md_ptr, key, data) ] --[ PPEvent(<HMAC(subalg, key, data), <out>>) ]-> [ HmacFinalized(hmac_ctx_ptr, md_ptr, key, data, out) ]	
+	[ HmacContextUpdated(hmac_ctx_ptr, md_ptr, key, data) ] 
+	--[ PPEvent(<HMAC(subalg, key, data), <out>>) ]-> 
+	[ HmacFinalized(hmac_ctx_ptr, md_ptr, key, data, out) ]	
 
 
 rule HMAC_CTX_free[no-decomp, trigger=[
@@ -400,31 +402,39 @@ rule EVP_CIPHER_CTX_new [no-decomp, trigger=[
 
 
 // this rule is used by python http server
-rule EVP_CipherInit_ex_NoIV_NoKey [no-decomp, trigger=[
+rule EVP_CipherInit_ex_single_step [no-decomp, trigger=[
 	<EVP_CipherInit_ex_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CipherInit_ex_onLeave(cipher_ctx_ptr, iv, key, enc_readable), <retval>>]]:
-	[ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ] --[ Neq(key, '0x00'), Neq(iv, '0x00') ]-> [ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv) ]	
+	[ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ] 
+	--[ Neq(key, '0x00'), Neq(iv, '0x00') ]-> 
+	[ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv) ]	
 
 
 // either the first call initializes the key
 rule EVP_CipherInit_ex_NoIV [no-decomp, trigger=[
 	<EVP_CipherInit_ex_NO_IV_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CipherInit_ex_NO_IV_onLeave(cipher_ctx_ptr, '0x00', key, enc_readable), <retval>>]]:
-	[ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ] --[ Neq(key, '0x00') ]-> [ EVP_CipherInit_ex(cipher_ctx_ptr, key, '0x00') ]	
+	[ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ] 
+	--[ Neq(key, '0x00') ]-> 
+	[ EVP_CipherInit_ex(cipher_ctx_ptr, key, '0x00') ]	
 
 
 // or the first call initializes the iv
 rule EVP_CipherInit_ex_NoKey [no-decomp, trigger=[
 	<EVP_CipherInit_ex_NO_KEY_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CipherInit_ex_NO_KEY_onLeave(cipher_ctx_ptr, iv, '0x00', enc_readable), retval>]]:
-	[ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ] --[ Neq(iv, '0x00') ]-> [ EVP_CipherInit_ex(cipher_ctx_ptr, '0x00', iv) ]		
+	[ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ] 
+	--[ Neq(iv, '0x00') ]-> 
+	[ EVP_CipherInit_ex(cipher_ctx_ptr, '0x00', iv) ]		
 
 
 // subsequently initialize the iv
 rule EVP_CipherInit_ex_NoKey_to_Init [no-decomp, trigger=[
 	<EVP_CipherInit_ex_NO_KEY_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CipherInit_ex_NO_KEY_onLeave(cipher_ctx_ptr, iv, '0x00', enc_readable), retval>]]:
-	[ EVP_CipherInit_ex(cipher_ctx_ptr, key, anyiv) ] --[ Neq(iv, '0x00') ]-> [ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv) ]		
+	[ EVP_CipherInit_ex(cipher_ctx_ptr, key, anyiv) ] 
+	--[ Neq(iv, '0x00') ]-> 
+	[ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv) ]		
 
 // subsequently initialize the key
 rule EVP_CipherInit_ex_NoIV_to_Init [no-decomp, trigger=[

@@ -619,10 +619,12 @@ rule EVP_CIPHER_CTX_reset_FINISHED [no-decomp, trigger=[
 // 	[ EVP_CipherFinal_ex_PRINTED(cipher_ctx_ptr, iv, key, aad, description, invalue, outvalue) ] --[ ]-> [ ]			
 
 
-rule EVP_CIPHER_CTX_free_FINISHED [no-decomp, trigger=[
-	<EVP_CIPHER_CTX_free_onEnter(cipher_ctx_ptr), <>>, 
-	<EVP_CIPHER_CTX_free_onLeave(cipher_ctx_ptr), retval>]]:
-	[ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, iv, key, description, enc, aad, invalue, outvalue)  ] --[ ]-> [ ]			
+
+// looks like this is a old rule which is not needed anymore / the tag entry is missing
+// rule EVP_CIPHER_CTX_free_FINISHED [no-decomp, trigger=[
+// 	<EVP_CIPHER_CTX_free_onEnter(cipher_ctx_ptr), <>>, 
+// 	<EVP_CIPHER_CTX_free_onLeave(cipher_ctx_ptr), retval>]]:
+// 	[ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, iv, key, description, enc, aad, invalue, outvalue)  ] --[ ]-> [ ]			
 
 
 rule EVP_CIPHER_CTX_free_FINISHED [no-decomp, trigger=[

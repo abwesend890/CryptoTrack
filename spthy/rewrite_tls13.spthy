@@ -453,25 +453,31 @@ rule EVP_CipherInit_ex_NoIV__from_CipherFinal_ex [no-decomp, trigger=[
 	[ EVP_CipherFinal_ex(cipher_ctx_ptr, iv, old_key, description, enc, aad, invalue, outvalue) ] --[ Neq(key,'0x00') ]-> [ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv) ]	
 
 
-// allow to initialize a iv from a already used cipher with unknown tag
+// allow to initialize a iv from a already used cipher with known tag
 rule EVP_CipherInit_ex_NoKEY__from_CipherFinal_ex [no-decomp, trigger=[
 	<EVP_CipherInit_ex_NO_KEY_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CipherInit_ex_NO_KEY_onLeave(cipher_ctx_ptr, iv, '0x00', enc_readable), retval>]]:
-	[ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, tag, old_iv, key, description, enc, aad, invalue, outvalue) ] --[ Neq(iv,'0x00') ]-> [ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv) ]	
+	[ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, tag, old_iv, key, description, enc, aad, invalue, outvalue) ] 
+	--[ Neq(iv,'0x00') ]-> 
+	[ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv) ]	
 
 
 // allow to initialize a key from a already used cipher with known tag
 rule EVP_CipherInit_ex_NoIV_to_Init__from_CipherFinal_ex_tag [no-decomp, trigger=[
 	<EVP_CipherInit_ex_NO_IV_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CipherInit_ex_NO_IV_onLeave(cipher_ctx_ptr, '0x00', key, enc_readable), retval>]]:
-	[ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, tag, iv, old_key, aad, description, invalue, outvalue) ] --[ Neq(key, '0x00') ]-> [ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv) ]		
+	[ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, tag, iv, old_key, aad, description, invalue, outvalue) ] 
+	--[ Neq(key, '0x00') ]-> 
+	[ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv) ]		
 
 
 // allow to initialize a iv from a already used cipher with known tag
 rule EVP_CipherInit_ex_NoKey_to_Init__from_CipherFinal_ex_tag [no-decomp, trigger=[
 	<EVP_CipherInit_ex_NO_KEY_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CipherInit_ex_NO_KEY_onLeave(cipher_ctx_ptr, iv, '0x00', enc_readable), retval>]]:
-	[ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, tag, old_iv, key, aad, description, invalue, outvalue) ] --[ Neq(iv, '0x00') ]-> [ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv) ]		
+	[ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, tag, old_iv, key, aad, description, invalue, outvalue) ] 
+	--[ Neq(iv, '0x00') ]-> 
+	[ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv) ]		
 
 // END violates SHOULD
 
@@ -575,68 +581,39 @@ rule EVP_CIPHER_CTX_set_params [no-decomp, trigger=[
 
 
 
-// rule EVP_CipherInit_ex__from_CipherFinal_ex_tag [no-decomp, trigger=[
-// 	<EVP_CipherInit_ex_onEnter(cipher_ctx_ptr), <>>, 
-// 	<EVP_CipherInit_ex_onLeave(cipher_ctx_ptr, iv, '0x00', enc_readable), retval>]]:
-// 	[ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, tag, old_iv, key, aad, description, invalue, outvalue) ] --[ ]-> [ EVP_CipherInit_ex(cipher_ctx_ptr, iv, key) ]	
-
-
- 
-
-// rule EVP_CIPHER_CTX_reset_NO_CONSUME [no-decomp, trigger=[
-// 	<EVP_CIPHER_CTX_reset_onEnter(cipher_ctx_ptr), <>>, 
-// 	<EVP_CIPHER_CTX_reset_onLeave(cipher_ctx_ptr), retval>]]:
-// 	[ ] --[ ]-> [ ]	
-
-
+// not used by nginx-openssl, apache-openssl, python-openssl
 rule EVP_CIPHER_CTX_reset_INIT [no-decomp, trigger=[
 	<EVP_CIPHER_CTX_reset_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CIPHER_CTX_reset_onLeave(cipher_ctx_ptr), retval>]]:
 	[ EVP_CipherInit_ex(cipher_ctx_ptr, iv, key) ] --[ ]-> [ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ]	
 
 
-// rule EVP_CIPHER_CTX_reset_UPDATE [no-decomp, trigger=[
-// 	<EVP_CIPHER_CTX_reset_onEnter(cipher_ctx_ptr), <>>, 
-// 	<EVP_CIPHER_CTX_reset_onLeave(cipher_ctx_ptr), retval>]]:
-// 	[ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, enc, invalue, outvalue) ] --[ ]-> [ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ]		
 
-
+// not used by nginx-openssl, apache-openssl, python-openssl
 rule EVP_CIPHER_CTX_reset_FINISHED [no-decomp, trigger=[
 	<EVP_CIPHER_CTX_reset_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CIPHER_CTX_reset_onLeave(cipher_ctx_ptr), retval>]]:
-	[ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, tag, iv, key, description, enc, aad, invalue, outvalue) ] --[ ]-> [ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ]			
+	[ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, tag, iv, key, description, enc, aad, invalue, outvalue) ] --[ ]-> 
+	[ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ]			
 
 
+// used by nginx-openssl, apache-openssl
+// not used by python-openssl
 rule EVP_CIPHER_CTX_reset_FINISHED [no-decomp, trigger=[
 	<EVP_CIPHER_CTX_reset_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CIPHER_CTX_reset_onLeave(cipher_ctx_ptr), retval>]]:
-	[ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, tag, iv, key, aad, description, invalue, outvalue) ] --[ ]-> [ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ]			
+	[ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, tag, iv, key, aad, description, invalue, outvalue) ] --[ ]-> 
+	[ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ]			
 
 
+// used by nginx-openssl, apache-openssl, python-openssl
+rule EVP_CIPHER_CTX_free_FINISHED [no-decomp, trigger=[
+	<EVP_CIPHER_CTX_free_onEnter(cipher_ctx_ptr), <>>, 
+	<EVP_CIPHER_CTX_free_onLeave(cipher_ctx_ptr), retval>]]:
+	[ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, iv, key, description, enc, aad, invalue, outvalue)  ] --[ ]-> [ ]			
 
 
-// rule EVP_CIPHER_CTX_free_INIT [no-decomp, trigger=[
-// 	<EVP_CIPHER_CTX_free_onEnter(cipher_ctx_ptr), <>>, 
-// 	<EVP_CIPHER_CTX_free_onLeave(cipher_ctx_ptr), retval>]]:
-// 	[ EVP_CipherInit_ex(cipher_ctx_ptr, iv, key) ] --[ ]-> [ ]	
-// rule EVP_CIPHER_CTX_free_UPDATE [no-decomp, trigger=[
-// 	<EVP_CIPHER_CTX_free_onEnter(cipher_ctx_ptr), <>>, 
-// 	<EVP_CIPHER_CTX_free_onLeave(cipher_ctx_ptr), retval>]]:
-// 	[ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, enc, invalue, outvalue, aad) ] --[ PPEvent(<enc(iv, key, invalue), outvalue>) ]-> [ ]		
-// rule EVP_CIPHER_CTX_free_FINISHED [no-decomp, trigger=[
-// 	<EVP_CIPHER_CTX_free_onEnter(cipher_ctx_ptr), <>>, 
-// 	<EVP_CIPHER_CTX_free_onLeave(cipher_ctx_ptr), retval>]]:
-// 	[ EVP_CipherFinal_ex_PRINTED(cipher_ctx_ptr, iv, key, aad, description, invalue, outvalue) ] --[ ]-> [ ]			
-
-
-
-// looks like this is a old rule which is not needed anymore / the tag entry is missing
-// rule EVP_CIPHER_CTX_free_FINISHED [no-decomp, trigger=[
-// 	<EVP_CIPHER_CTX_free_onEnter(cipher_ctx_ptr), <>>, 
-// 	<EVP_CIPHER_CTX_free_onLeave(cipher_ctx_ptr), retval>]]:
-// 	[ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, iv, key, description, enc, aad, invalue, outvalue)  ] --[ ]-> [ ]			
-
-
+// not used by nginx-openssl, apache-openssl, python-openssl
 rule EVP_CIPHER_CTX_free_FINISHED [no-decomp, trigger=[
 	<EVP_CIPHER_CTX_free_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CIPHER_CTX_free_onLeave(cipher_ctx_ptr), retval>]]:
@@ -654,3 +631,37 @@ rule X509_STORE_CTX_get_error [no-decomp, trigger=[
 
 
 end
+
+
+// TO REMOVE DUE TO MISSING CONTEXT
+
+
+// rule EVP_CIPHER_CTX_reset_UPDATE [no-decomp, trigger=[
+// 	<EVP_CIPHER_CTX_reset_onEnter(cipher_ctx_ptr), <>>, 
+// 	<EVP_CIPHER_CTX_reset_onLeave(cipher_ctx_ptr), retval>]]:
+// 	[ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, enc, invalue, outvalue) ] --[ ]-> [ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ]		
+
+
+
+// rule EVP_CipherInit_ex__from_CipherFinal_ex_tag [no-decomp, trigger=[
+// 	<EVP_CipherInit_ex_onEnter(cipher_ctx_ptr), <>>, 
+// 	<EVP_CipherInit_ex_onLeave(cipher_ctx_ptr, iv, '0x00', enc_readable), retval>]]:
+// 	[ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, tag, old_iv, key, aad, description, invalue, outvalue) ] --[ ]-> [ EVP_CipherInit_ex(cipher_ctx_ptr, iv, key) ]	
+
+
+
+
+
+// rule EVP_CIPHER_CTX_free_INIT [no-decomp, trigger=[
+// 	<EVP_CIPHER_CTX_free_onEnter(cipher_ctx_ptr), <>>, 
+// 	<EVP_CIPHER_CTX_free_onLeave(cipher_ctx_ptr), retval>]]:
+// 	[ EVP_CipherInit_ex(cipher_ctx_ptr, iv, key) ] --[ ]-> [ ]	
+// rule EVP_CIPHER_CTX_free_UPDATE [no-decomp, trigger=[
+// 	<EVP_CIPHER_CTX_free_onEnter(cipher_ctx_ptr), <>>, 
+// 	<EVP_CIPHER_CTX_free_onLeave(cipher_ctx_ptr), retval>]]:
+// 	[ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, enc, invalue, outvalue, aad) ] --[ PPEvent(<enc(iv, key, invalue), outvalue>) ]-> [ ]		
+// rule EVP_CIPHER_CTX_free_FINISHED [no-decomp, trigger=[
+// 	<EVP_CIPHER_CTX_free_onEnter(cipher_ctx_ptr), <>>, 
+// 	<EVP_CIPHER_CTX_free_onLeave(cipher_ctx_ptr), retval>]]:
+// 	[ EVP_CipherFinal_ex_PRINTED(cipher_ctx_ptr, iv, key, aad, description, invalue, outvalue) ] --[ ]-> [ ]			
+

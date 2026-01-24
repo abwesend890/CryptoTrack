@@ -503,9 +503,9 @@ rule EVP_CIPHER_CTX_new [trigger=[
 	[] --[ ]-> [ EVP_CIPHER_CTX_new(retval) ]		
 
 
-// this rule is used by python http server ... mhhh at least I though I observed this once... but now the tests say no??
 // Rule used by <No tested setup>
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
+// We retain this rule because a context can be initialized with key and iv in one step. 
 rule EVP_CipherInit_ex_single_step [trigger=[
 	<EVP_CipherInit_ex_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CipherInit_ex_onLeave(cipher_ctx_ptr, iv, key, enc_readable), <retval>>]]:
@@ -514,7 +514,6 @@ rule EVP_CipherInit_ex_single_step [trigger=[
 	[ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv) ]	
 
 
-// either the first call initializes the key
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by nginx-boringssl, nginx-libressl
 rule EVP_CipherInit_ex_NoIV [trigger=[
@@ -525,9 +524,9 @@ rule EVP_CipherInit_ex_NoIV [trigger=[
 	[ EVP_CipherInit_ex(cipher_ctx_ptr, key, '0x00') ]	
 
 
-// or the first call initializes the iv
 // Rule used by <No tested setup>
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
+// We retain this rule because a context can also be initialized with the IV first. 
 rule EVP_CipherInit_ex_NoKey [trigger=[
 	<EVP_CipherInit_ex_NO_KEY_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CipherInit_ex_NO_KEY_onLeave(cipher_ctx_ptr, iv, '0x00', enc_readable), retval>]]:
@@ -550,10 +549,13 @@ rule EVP_CipherInit_ex_NoKey_to_Init [trigger=[
 // subsequently initialize the key
 // Rule used by <No tested setup>
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
+// We retain this rule because a context can also be initialized with the key second. 
 rule EVP_CipherInit_ex_NoIV_to_Init [trigger=[
 	<EVP_CipherInit_ex_NO_IV_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CipherInit_ex_NO_IV_onLeave(cipher_ctx_ptr, '0x00', key, enc_readable), retval>]]:
-	[ EVP_CipherInit_ex(cipher_ctx_ptr, anykey, iv) ] --[ Neq(key, '0x00') ]-> [ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv) ]		
+	[ EVP_CipherInit_ex(cipher_ctx_ptr, anykey, iv) ] 
+	--[ Neq(key, '0x00') ]-> 
+	[ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv) ]		
 
 
 // BEGIN violates SHOULD in documentation
@@ -564,7 +566,9 @@ rule EVP_CipherInit_ex_NoIV_to_Init [trigger=[
 rule EVP_CipherInit_ex_NoIV__from_CipherFinal_ex [trigger=[
 	<EVP_CipherInit_ex_NO_IV_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CipherInit_ex_NO_IV_onLeave(cipher_ctx_ptr, '0x00', key, enc_readable), retval>]]:
-	[ EVP_CipherFinal_ex(cipher_ctx_ptr, iv, old_key, description, enc, aad, invalue, outvalue) ] --[ Neq(key,'0x00') ]-> [ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv) ]	
+	[ EVP_CipherFinal_ex(cipher_ctx_ptr, iv, old_key, description, enc, aad, invalue, outvalue) ] 
+	--[ Neq(key,'0x00') ]-> 
+	[ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv) ]	
 
 
 // allow to initialize a iv from a already used cipher with known tag
@@ -730,12 +734,6 @@ rule EVP_CIPHER_CTX_set_params [trigger=[
 	[ ] --[ ]-> [ ]		
 
 
-// Rule used by <No tested setup>
-// Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-rule EVP_CIPHER_CTX_reset_INIT [trigger=[
-	<EVP_CIPHER_CTX_reset_onEnter(cipher_ctx_ptr), <>>, 
-	<EVP_CIPHER_CTX_reset_onLeave(cipher_ctx_ptr), retval>]]:
-	[ EVP_CipherInit_ex(cipher_ctx_ptr, iv, key) ] --[ ]-> [ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ]	
 
 
 // Rule used by nginx-tls12-openssl, apache-tls12-openssl
@@ -746,9 +744,18 @@ rule EVP_CIPHER_CTX_reset_NEW [trigger=[
 	[ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ] --[ ]-> [ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ]	
 
 
+// Rule used by <No tested setup>
+// Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
+// We retain this rule because a context can be reset at any point of time. 
+rule EVP_CIPHER_CTX_reset_INIT [trigger=[
+	<EVP_CIPHER_CTX_reset_onEnter(cipher_ctx_ptr), <>>, 
+	<EVP_CIPHER_CTX_reset_onLeave(cipher_ctx_ptr), retval>]]:
+	[ EVP_CipherInit_ex(cipher_ctx_ptr, iv, key) ] --[ ]-> [ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ]	
+
 
 // Rule used by <No tested setup>
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
+// We retain this rule because a context can be reset at any point of time. 
 rule EVP_CIPHER_CTX_reset_FINISHED [trigger=[
 	<EVP_CIPHER_CTX_reset_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CIPHER_CTX_reset_onLeave(cipher_ctx_ptr), retval>]]:

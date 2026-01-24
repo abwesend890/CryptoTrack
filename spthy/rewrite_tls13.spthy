@@ -19,6 +19,12 @@ rule accept4 [trigger=[<accept4(src_fd), <>>]]:
 	[ ] --[ ]-> [ Network_recv(src_fd) ]
 
 
+// Rule used by nginx-openssl, nginx-mtls-openssl, nginx-libressl, apache-openssl
+// Rule not used by nginx-tls12-openssl, nginx-boringssl, apache-tls12-openssl, python-openssl
+rule close [trigger=[<close(src_fd), <>>]]:
+	[ Network_recv(src_fd) ] --[ ]-> [ ]
+
+
 
 // -----------------------------------------------
 // read / write syscall
@@ -85,9 +91,9 @@ rule HMAC_Update[trigger=[
 	[ HmacContextUpdated(hmac_ctx_ptr, md_ptr, key, data) ]	
 
 
-// Even if this rule is not used, we include this rule as HMAC_Update can be called repeatedly with chunks of the message to be authenticated.
 // Rule used by <No tested setup>
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
+// We include this rule even if it is not used, because HMAC_Update may be invoked repeatedly with successive message chunks.
 rule HMAC_Update_cont[trigger=[
 	<HMAC_Update_onEnter(hmac_ctx_ptr, data), <>>, 
 	<HMAC_Update_onLeave(hmac_ctx_ptr, data, md_ptr), retval>]]:
@@ -294,15 +300,6 @@ rule DigestInit [trigger=[
 	[ DigestContextNew(evp_md_ctx_ptr) ] --[ ]-> [ DigestInitStarted(evp_md_ctx_ptr, evp_md_name) ]	
 
 
-// FOR (NGINX) BORINGSSL which directly calls DigestInit_ex without calling EVP_MD_CTX_init before
-// Rule used by <No tested setup>
-// Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-rule DigestInit [trigger=[
-	<EVP_DigestInit_ex_onEnter(evp_md_ctx_ptr), <>>, 
-	<EVP_DigestInit_ex_onLeave(evp_md_ctx_ptr, evp_md_name), retval>]]:
-	[ DigestUpdated(evp_md_ctx_ptr, evp_md_name_old, data) ] --[ ]-> [ DigestInitStarted(evp_md_ctx_ptr, evp_md_name) ]	
-
-
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by <No tested setup>
 rule DigestUpdate [trigger=[
@@ -330,6 +327,7 @@ rule DigestFinal [trigger=[
 
 // Rule used by <No tested setup>
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
+// We retain this rule because a context may be copied at any time.
 rule DigestContextCopyAfterInit [trigger=[
 	<EVP_MD_CTX_copy_ex_onEnter(md_ctx_ptr_out, md_ctx_ptr_in), <>>, 
 	<EVP_MD_CTX_copy_ex_onLeave(md_ctx_ptr_out, md_ctx_ptr_in), retval>]]:
@@ -346,6 +344,7 @@ rule DigestContextCopyAfterUpdate [trigger=[
 
 // Rule used by <No tested setup>
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
+// We retain this rule because a context may be copied at any time. 
 rule DigestContextCopyAfterFinal [trigger=[
 	<EVP_MD_CTX_copy_ex_onEnter(md_ctx_ptr_out, md_ctx_ptr_in), <>>, 
 	<EVP_MD_CTX_copy_ex_onLeave(md_ctx_ptr_out, md_ctx_ptr_in), retval>]]:
@@ -380,6 +379,7 @@ rule EVP_MD_CTX_free_after_new [trigger=[
 
 // Rule used by <No tested setup>
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
+// We retain this rule because a context may be freed at any time. 
 rule EVP_MD_CTX_free_after_init [trigger=[
 	<EVP_MD_CTX_free_onEnter(md_ctx_ptr), <>>, 
 	<EVP_MD_CTX_free_onLeave(md_ctx_ptr), retval>]]:
@@ -412,6 +412,7 @@ rule EVP_MD_CTX_cleanup_after_new [trigger=[
 
 // Rule used by <No tested setup>
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
+// We retain this rule because a context may be freed at any time. 
 rule EVP_MD_CTX_cleanup_after_init [trigger=[
 	<EVP_MD_CTX_cleanup_onEnter(md_ctx_ptr), <>>, 
 	<EVP_MD_CTX_cleanup_onLeave(md_ctx_ptr), retval>]]:

@@ -9,8 +9,8 @@ begin
 // Quite sure I encountered this earlier... not sure why I don't need it anymore...
 // Rule used by <No tested setup>
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-rule recvfrom [no-decomp, trigger=[<recvfrom(src_fd), <>>]]:
-	[ ] --[ ]-> [ Network_recv(src_fd) ]
+// rule recvfrom [no-decomp, trigger=[<recvfrom(src_fd), <>>]]:
+// 	[ ] --[ ]-> [ Network_recv(src_fd) ]
 
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl

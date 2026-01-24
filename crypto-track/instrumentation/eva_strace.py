@@ -301,6 +301,7 @@ def __parse_close(line):
         if fd in active_sockets:
             del active_sockets[fd]
             logger.trace(f"Closed tracked FD {fd}")
+            return dict(functionName="close", src_fd=str(fd))
     return None
 
 

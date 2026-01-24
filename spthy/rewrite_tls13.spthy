@@ -695,6 +695,8 @@ rule EVP_CIPHER_CTX_reset_INIT [no-decomp, trigger=[
 	[ EVP_CipherInit_ex(cipher_ctx_ptr, iv, key) ] --[ ]-> [ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ]	
 
 
+// Rule used by nginx-tls12-openssl, apache-tls12-openssl
+// Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-boringssl, nginx-libressl, apache-openssl, python-openssl
 rule EVP_CIPHER_CTX_reset_NEW [no-decomp, trigger=[
 	<EVP_CIPHER_CTX_reset_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CIPHER_CTX_reset_onLeave(cipher_ctx_ptr), retval>]]:
@@ -703,16 +705,16 @@ rule EVP_CIPHER_CTX_reset_NEW [no-decomp, trigger=[
 
 
 // Rule used by <No tested setup>
-// Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-boringssl, nginx-libressl, apache-openssl, python-openssl
+// Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 rule EVP_CIPHER_CTX_reset_FINISHED [no-decomp, trigger=[
 	<EVP_CIPHER_CTX_reset_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CIPHER_CTX_reset_onLeave(cipher_ctx_ptr), retval>]]:
 	[ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, tag, iv, key, description, enc, aad, invalue, outvalue) ] --[ ]-> 
 	[ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ]			
-
+	
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, apache-openssl
-// Rule not used by nginx-boringssl, nginx-libressl, python-openssl
+// Rule not used by nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-tls12-openssl, python-openssl
 rule EVP_CIPHER_CTX_reset_FINISHED [no-decomp, trigger=[
 	<EVP_CIPHER_CTX_reset_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CIPHER_CTX_reset_onLeave(cipher_ctx_ptr), retval>]]:
@@ -721,15 +723,18 @@ rule EVP_CIPHER_CTX_reset_FINISHED [no-decomp, trigger=[
 
 
 // as this rule is triggered after an update event, it was not yet printed; thus we print it now
-// TLS12
+// Rule used by nginx-tls12-openssl, apache-tls12-openssl
+// Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-boringssl, nginx-libressl, apache-openssl, python-openssl
 rule EVP_CIPHER_CTX_free_encrypt_UPDATED [no-decomp, trigger=[
 	<EVP_CIPHER_CTX_free_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CIPHER_CTX_free_onLeave(cipher_ctx_ptr), retval>]]:
 	[ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, 'encrypting', invalue, outvalue, '0x00')  ] --[ PPEvent(<encrypt(description, iv, key, invalue), outvalue>) ]-> [ ]			
 
 
-// as this rule is triggered after an update event, it was not yet printed; thus we print it now
-// TLS12
+// as this rule is triggered after an update event, a finished event will not occur; 
+// 		still it was not yet printed; thus we print it now
+// Rule used by nginx-tls12-openssl, apache-tls12-openssl
+// Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-boringssl, nginx-libressl, apache-openssl, python-openssl
 rule EVP_CIPHER_CTX_free_decrypt_UPDATED [no-decomp, trigger=[
 	<EVP_CIPHER_CTX_free_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CIPHER_CTX_free_onLeave(cipher_ctx_ptr), retval>]]:
@@ -738,7 +743,7 @@ rule EVP_CIPHER_CTX_free_decrypt_UPDATED [no-decomp, trigger=[
 
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, apache-openssl, python-openssl
-// Rule not used by nginx-boringssl, nginx-libressl
+// Rule not used by nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-tls12-openssl
 rule EVP_CIPHER_CTX_free_FINISHED [no-decomp, trigger=[
 	<EVP_CIPHER_CTX_free_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CIPHER_CTX_free_onLeave(cipher_ctx_ptr), retval>]]:
@@ -747,17 +752,16 @@ rule EVP_CIPHER_CTX_free_FINISHED [no-decomp, trigger=[
 
 
 // Rule used by <No tested setup>
-// Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-boringssl, nginx-libressl, apache-openssl, python-openssl
+// Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 rule EVP_CIPHER_CTX_free_FINISHED [no-decomp, trigger=[
 	<EVP_CIPHER_CTX_free_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CIPHER_CTX_free_onLeave(cipher_ctx_ptr), retval>]]:
 	[ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, tag, iv, key, description, enc, aad, invalue, outvalue)  ] --[ ]-> [ ]			
 
 
-
 // X509 which is used for client certificate verification
 // Rule used by nginx-mtls-openssl
-// Rule not used by nginx-openssl, nginx-boringssl, nginx-libressl, apache-openssl, python-openssl
+// Rule not used by nginx-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 rule X509_STORE_CTX_get_error [no-decomp, trigger=[
 	<X509_STORE_CTX_get_error_onEnter(x509_store_ctx_ptr), <>>, 
 	<X509_STORE_CTX_get_error_onLeave(x509_store_ctx_ptr, return_value_mapping), retval>]]:

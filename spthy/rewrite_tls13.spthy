@@ -515,6 +515,7 @@ rule EVP_CipherUpdate_encrypt [no-decomp, trigger=[
 	<EVP_CipherUpdate_onLeave(cipher_ctx_ptr, description, 'encrypting', invalue, out_ptr, outlen, outvalue), retval>]]:
 	[ EVP_CipherInit_ex_aead(cipher_ctx_ptr, iv, key, description, 'encrypting', aad) ] --[ ]-> [ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, 'encrypting', invalue, outvalue, aad)  ]	
 
+
 // This rule was present to also allow encryption operations without setting AAD before; 
 // but this leads to non-determinism in rule application(and is not required in out example?)
 // NOTE: i notice the non-determinism due to my debug setup; but in the end also with this rule there is only one configuration
@@ -530,7 +531,7 @@ rule EVP_CipherUpdate_encrypt [no-decomp, trigger=[
 // 	[ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, enc, invalue_old, outvalue_old, aad) ] --[ ]-> [ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, enc, cat(byte(invalue_old), byte(invalue)), cat(byte(outvalue_old), byte(outvalue)), aad) ]	
 
 
-// used by nginx-openssl
+// used by nginx-openssl, apache-openssl, python-openssl
 rule EVP_CipherFinal_ex_encrypt [no-decomp, trigger=[
 	<EVP_CipherFinal_ex_onEnter(cipher_ctx_ptr, description), <>>, 
 	<EVP_CipherFinal_ex_onLeave(cipher_ctx_ptr, description, outvalue), retval>]]:
@@ -538,7 +539,7 @@ rule EVP_CipherFinal_ex_encrypt [no-decomp, trigger=[
 
 
 // when decrypting the tag is encoded in the ciphertext and thus does not need to be retrieved from the context?
-// used by nginx-openssl
+// used by nginx-openssl, apache-openssl, python-openssl
 rule EVP_CipherFinal_ex_decrypt [no-decomp, trigger=[
 	<EVP_CipherFinal_ex_onEnter(cipher_ctx_ptr, description), <>>, 
 	<EVP_CipherFinal_ex_onLeave(cipher_ctx_ptr, description, outvalue), retval>]]:
@@ -546,14 +547,14 @@ rule EVP_CipherFinal_ex_decrypt [no-decomp, trigger=[
 
 
 // 16 is the identifier for get tag, here encoded in hex
-// used by nginx-openssl
+// used by nginx-openssl, apache-openssl, python-openssl
 rule EVP_CIPHER_get_tag [no-decomp, trigger=[
 	<EVP_CIPHER_CTX_ctrl_onEnter(evp_cipher_ctx_ptr, 'EVP_CTRL_AEAD_GET_TAG | EVP_CTRL_GCM_GET_TAG | EVP_CTRL_CCM_GET_TAG', '0x10'), <>>, 
 	<EVP_CIPHER_CTX_ctrl_onLeave(evp_cipher_ctx_ptr, 'EVP_CTRL_AEAD_GET_TAG | EVP_CTRL_GCM_GET_TAG | EVP_CTRL_CCM_GET_TAG', '0x10', tag), retval>]]:
 	[ EVP_CipherFinal_ex(cipher_ctx_ptr, iv, key, description, 'encrypting', aad, invalue, outvalue) ]  --[ PPEvent(<enc_aead(description, iv, key, tag, aad, invalue), outvalue>) ]-> [ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, tag, iv, key, aad, description, invalue, outvalue) ]
 
 
-// used by nginx-openssl, apache-openssl
+// used by nginx-openssl, apache-openssl, python-openssl
 rule EVP_CIPHER_set_tag [no-decomp, trigger=[
 	<EVP_CIPHER_CTX_ctrl_onEnter(evp_cipher_ctx_ptr, 'EVP_CTRL_AEAD_SET_TAG | EVP_CTRL_GCM_SET_TAG | EVP_CTRL_CCM_SET_TAG', '0x10'), <>>, 
 	<EVP_CIPHER_CTX_ctrl_onLeave(evp_cipher_ctx_ptr, 'EVP_CTRL_AEAD_SET_TAG | EVP_CTRL_GCM_SET_TAG | EVP_CTRL_CCM_SET_TAG', '0x10', tag), retval>]]:
@@ -561,7 +562,7 @@ rule EVP_CIPHER_set_tag [no-decomp, trigger=[
 
 
 // p2value holds the encryption tag
-// used by nginx-openssl
+// used by nginx-openssl, apache-openssl, python-openssl
 rule EVP_CIPHER_set_ivlen [no-decomp, trigger=[
 	<EVP_CIPHER_CTX_ctrl_onEnter(evp_cipher_ctx_ptr, 'EVP_CTRL_AEAD_SET_IVLEN | EVP_CTRL_GCM_SET_IVLEN | EVP_CTRL_CCM_SET_IVLEN', '0x0c'), <>>, 
 	<EVP_CIPHER_CTX_ctrl_onLeave(evp_cipher_ctx_ptr, 'EVP_CTRL_AEAD_SET_IVLEN | EVP_CTRL_GCM_SET_IVLEN | EVP_CTRL_CCM_SET_IVLEN', '0x0c', p2value), retval>]]:
@@ -569,14 +570,14 @@ rule EVP_CIPHER_set_ivlen [no-decomp, trigger=[
 
 
 // p2value holds the encryption tag
-// NOT used by nginx-openssl
+// NOT used by nginx-openssl, apache-openssl, python-openssl
 rule EVP_CIPHER_set_iv [no-decomp, trigger=[
 	<EVP_CIPHER_CTX_ctrl_onEnter(evp_cipher_ctx_ptr, 'EVP_CTRL_AEAD_SET_IV_FIXED | EVP_CTRL_GCM_SET_IV_FIXED | EVP_CTRL_CCM_SET_IV_FIXED', ivlen), <>>, 
 	<EVP_CIPHER_CTX_ctrl_onLeave(evp_cipher_ctx_ptr, 'EVP_CTRL_AEAD_SET_IV_FIXED | EVP_CTRL_GCM_SET_IV_FIXED | EVP_CTRL_CCM_SET_IV_FIXED', ivlen, p2value_iv), retval>]]:
 	[ EVP_CipherInit_ex_NoIV(cipher_ctx_ptr, key) ] --[ ]-> [ EVP_CipherInit_ex(cipher_ctx_ptr, p2value_iv, key) ]		
 
 
-// NOT used by nginx-openssl
+// NOT used by nginx-openssl, apache-openssl, python-openssl
 rule EVP_CTRL_AEAD_TLS1_AAD [no-decomp, trigger=[
 	<EVP_CIPHER_CTX_ctrl_onEnter(evp_cipher_ctx_ptr, 'EVP_CTRL_AEAD_TLS1_AAD', p1), <>>, 
 	<EVP_CIPHER_CTX_ctrl_onLeave(evp_cipher_ctx_ptr, 'EVP_CTRL_AEAD_TLS1_AAD', p1, p2value), retval>]]:
@@ -584,7 +585,7 @@ rule EVP_CTRL_AEAD_TLS1_AAD [no-decomp, trigger=[
 
 
 // only in trace for completeness but does not add relevant info
-// NOT used by nginx-openssl
+// NOT used by nginx-openssl, apache-openssl, python-openssl
 rule EVP_CIPHER_CTX_set_params [no-decomp, trigger=[
 	<EVP_CIPHER_CTX_set_params_onEnter(evp_cipher_ctx_ptr), <>>, 
 	<EVP_CIPHER_CTX_set_params_onLeave(evp_cipher_ctx_ptr, ossl_param_data, ossl_param_key, ossl_param_salt, ossl_param_tls_mac_size, ossl_param_tls_version), retval>]]:
@@ -634,6 +635,8 @@ rule EVP_CIPHER_CTX_free_FINISHED [no-decomp, trigger=[
 
 
 // X509 which is used for client certificate verification
+// Rule used by <No tested setup>
+// Rule not used by nginx-openssl, apache-openssl, python-openssl
 rule X509_STORE_CTX_get_error [no-decomp, trigger=[
 	<X509_STORE_CTX_get_error_onEnter(x509_store_ctx_ptr), <>>, 
 	<X509_STORE_CTX_get_error_onLeave(x509_store_ctx_ptr, return_value_mapping), retval>]]:

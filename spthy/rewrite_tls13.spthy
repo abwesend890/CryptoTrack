@@ -281,13 +281,22 @@ rule DigestContextCopyAfterFinal [no-decomp, trigger=[
 	[ DigestContextNew(md_ctx_ptr_out), DigestInitFinalized(md_ctx_ptr_in, evp_md_name, data, mdvalueOut) ] --[ ]-> [ DigestInitFinalized(md_ctx_ptr_in, evp_md_name, data, mdvalueOut), DigestInitFinalized(md_ctx_ptr_out, evp_md_name, data, mdvalueOut) ]	
 
 
-// used if client verification is enabled
-// EVP_DigestVerifyInit_ex_onEnter
-// EVP_DigestVerifyInit_ex_onLeave
-// EVP_DigestVerify_onEnter
-// EVP_DigestVerifyFinal_onEnter
-// EVP_DigestVerifyFinal_onLeave
-// EVP_DigestVerify_onLeave
+// Rule used by nginx-mtls-openssl
+// Rule not used by nginx-openssl, nginx-boringssl, nginx-libressl, apache-openssl, python-openssl
+rule EVP_DigestVerifyInit [no-decomp, trigger=[
+	<EVP_DigestVerifyInit_ex_onEnter(evp_md_ctx_ptr), <>>, 
+	<EVP_DigestVerifyInit_ex_onLeave(evp_md_ctx_ptr, mdname, rsa_public_key_part_e, rsa_public_key_part_n), retval>]]:
+	[ DigestContextNew(evp_md_ctx_ptr) ] --[ ]-> [ DigestVerifyInit(evp_md_ctx_ptr, mdname, rsa_public_key_part_e, rsa_public_key_part_n) ]	
+
+
+// Rule used by nginx-mtls-openssl
+// Rule not used by nginx-openssl, nginx-boringssl, nginx-libressl, apache-openssl, python-openssl
+rule EVP_DigestVerify [no-decomp, trigger=[
+	<EVP_DigestVerify_onEnter(evp_md_ctx_ptr), <>>, 
+	<EVP_DigestVerifyFinal_onEnter(evp_md_ctx_ptr), <>>, 
+	<EVP_DigestVerifyFinal_onLeave(evp_md_ctx_ptr, signature), <retval>>, 
+	<EVP_DigestVerify_onLeave(evp_md_ctx_ptr, to_be_signed, signature, rsa_public_key_part_e, rsa_public_key_part_n), <retval>>]]:
+	[ DigestVerifyInit(evp_md_ctx_ptr, mdname, rsa_public_key_part_e, rsa_public_key_part_n) ] --[ ]-> [ DigestContextNew(evp_md_ctx_ptr) ]	
 
 
 // BEGIN FOR OPENSSL

@@ -1653,19 +1653,15 @@ const intercept = {
         this.ossl_params_ptr,
       );
 
-      if (this.ossl_params == null) {
-        this.ossl_params = "0x00";
-      }
-
       const result = {
         timestamp: this.meta.exitTimestamp,
         backtrace: this.meta.backtrace,
         functionName: this.meta.functionNameOnLeave,
         evp_md_ctx_ptr: this.evp_md_ctx_ptr,
         mdname,
-        ossl_params: this.ossl_params,
       };
 
+      utils.flatMerge(result, this.ossl_params);
       utils.flatMerge(result, public_key);
 
       result.retval = retval;

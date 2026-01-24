@@ -9,13 +9,13 @@ begin
 // Quite sure I encountered this earlier... not sure why I don't need it anymore...
 // Rule used by <No tested setup>
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-// rule recvfrom [no-decomp, trigger=[<recvfrom(src_fd), <>>]]:
+// rule recvfrom [trigger=[<recvfrom(src_fd), <>>]]:
 // 	[ ] --[ ]-> [ Network_recv(src_fd) ]
 
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by <No tested setup>
-rule accept4 [no-decomp, trigger=[<accept4(src_fd), <>>]]:
+rule accept4 [trigger=[<accept4(src_fd), <>>]]:
 	[ ] --[ ]-> [ Network_recv(src_fd) ]
 
 
@@ -26,19 +26,19 @@ rule accept4 [no-decomp, trigger=[<accept4(src_fd), <>>]]:
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by <No tested setup>
-rule read[no-decomp, trigger=[<read(srcFd, data), <>>]]:
+rule read[trigger=[<read(srcFd, data), <>>]]:
 	[ !Network_recv(src_fd) ] --[PPEvent(<receive(), <data>>)]-> [ ]	
 
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, python-openssl
 // Rule not used by apache-openssl, apache-tls12-openssl
-rule write[no-decomp, trigger=[<write(srcFd, data), <>>]]:
+rule write[trigger=[<write(srcFd, data), <>>]]:
 	[ !Network_recv(src_fd) ] --[PPEvent(<send(), <data>>)]-> [ ]		
 
 
 // Rule used by apache-openssl, apache-tls12-openssl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, python-openssl
-rule writev[no-decomp, trigger=[<writev(srcFd, data), <>>]]:
+rule writev[trigger=[<writev(srcFd, data), <>>]]:
 	[ !Network_recv(src_fd) ] --[PPEvent(<send(), <data>>)]-> [ ]		
 
 
@@ -48,7 +48,7 @@ rule writev[no-decomp, trigger=[<writev(srcFd, data), <>>]]:
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, apache-openssl, python-openssl
 // Rule not used by nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-tls12-openssl
-rule EVP_Q_mac[no-decomp, trigger=[
+rule EVP_Q_mac[trigger=[
 	<EVP_Q_mac_onEnter(out_ptr, outsize), <>>, 
 	<EVP_Q_mac_onLeave(out_ptr, outsize, 'HMAC', subalg, ossl_param_data, ossl_param_key, ossl_param_salt, data, key, out), retval>]]:
 	[ ] --[ PPEvent(<HMAC(subalg, key, data), <out>>) ]-> [ ]	
@@ -56,7 +56,7 @@ rule EVP_Q_mac[no-decomp, trigger=[
 
 // Rule used by nginx-libressl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, apache-openssl, apache-tls12-openssl, python-openssl
-rule HMAC_CTX_new[no-decomp, trigger=[
+rule HMAC_CTX_new[trigger=[
 	<HMAC_CTX_new_onEnter(), <>>, 
 	<HMAC_CTX_new_onLeave(), <retval>>]]:
 	[ ] --[ ]-> [ HmacContextNew(retval) ]	
@@ -64,7 +64,7 @@ rule HMAC_CTX_new[no-decomp, trigger=[
 
 // Rule used by nginx-libressl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, apache-openssl, apache-tls12-openssl, python-openssl
-rule HMAC_Init_ex[no-decomp, trigger=[
+rule HMAC_Init_ex[trigger=[
 	<HMAC_Init_ex_onEnter(hmac_ctx_ptr, key, key_len, md_ptr), <>>, 
 	<HMAC_Init_ex_onLeave(hmac_ctx_ptr, key, key_len, md_ptr), retval>]]:
 	[ HmacContextNew(hmac_ctx_ptr) ] --[ ]-> 
@@ -75,7 +75,7 @@ rule HMAC_Init_ex[no-decomp, trigger=[
 // we use 4 triggers here due to TCO preventing CryptoTrack to hide DigestUpdate
 // Rule used by nginx-libressl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, apache-openssl, apache-tls12-openssl, python-openssl
-rule HMAC_Update[no-decomp, trigger=[
+rule HMAC_Update[trigger=[
 	<HMAC_Update_onEnter(hmac_ctx_ptr, data), <>>, 
 	<EVP_DigestUpdate_onEnter(md_ctx_ptr, data, cnt), <>>, 
 	<EVP_DigestUpdate_onLeave(md_ctx_ptr, data, cnt), <retval_inner>>, 
@@ -88,7 +88,7 @@ rule HMAC_Update[no-decomp, trigger=[
 // Even if this rule is not used, we include this rule as HMAC_Update can be called repeatedly with chunks of the message to be authenticated.
 // Rule used by <No tested setup>
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-rule HMAC_Update_cont[no-decomp, trigger=[
+rule HMAC_Update_cont[trigger=[
 	<HMAC_Update_onEnter(hmac_ctx_ptr, data), <>>, 
 	<HMAC_Update_onLeave(hmac_ctx_ptr, data, md_ptr), retval>]]:
 	[ HmacContextUpdated(hmac_ctx_ptr, md_ptr, key, data_old) ] --[ ]-> 
@@ -97,7 +97,7 @@ rule HMAC_Update_cont[no-decomp, trigger=[
 
 // Rule used by nginx-libressl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, apache-openssl, apache-tls12-openssl, python-openssl
-rule HMAC_Final[no-decomp, trigger=[
+rule HMAC_Final[trigger=[
 	<HMAC_Final_onEnter(hmac_ctx_ptr), <>>, 
 	<HMAC_Final_onLeave(hmac_ctx_ptr, subalg, out), retval>]]:
 	[ HmacContextUpdated(hmac_ctx_ptr, md_ptr, key, data) ] 
@@ -107,7 +107,7 @@ rule HMAC_Final[no-decomp, trigger=[
 
 // Rule used by nginx-libressl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, apache-openssl, apache-tls12-openssl, python-openssl
-rule HMAC_CTX_free[no-decomp, trigger=[
+rule HMAC_CTX_free[trigger=[
 	<HMAC_CTX_free_onEnter(hmac_ctx_ptr), <>>, 
 	<HMAC_CTX_free_onLeave(hmac_ctx_ptr), retval>]]:
 	[ HmacFinalized(hmac_ctx_ptr, md_ptr, key, data, out) ] --[ ]-> [ ]	
@@ -125,7 +125,7 @@ rule HMAC_CTX_free[no-decomp, trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by nginx-boringssl, nginx-libressl
-rule EVP_PKEY_keygen[no-decomp, trigger=[
+rule EVP_PKEY_keygen[trigger=[
 	<EVP_PKEY_keygen_onEnter(pkey_ctx_ptr, pkey_ptr_ptr), <>>, 
 	<EVP_PKEY_keygen_onLeave(pkey_ctx_ptr, pkey_ptr_ptr, pkey_ptr, pkey_sn_id, private_key, public_key, seed, generator), retval>]]:
 	[ EVP_PKEY_CTX(pkey_ctx_ptr) ] --[]-> 
@@ -135,7 +135,7 @@ rule EVP_PKEY_keygen[no-decomp, trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by nginx-boringssl, nginx-libressl
-rule EVP_PKEY_derive_set_peer [no-decomp, trigger=[
+rule EVP_PKEY_derive_set_peer [trigger=[
 	<EVP_PKEY_derive_set_peer_onEnter(pkey_ctx_ptr, pkey_peer_ptr), <>>, 
 	<EVP_PKEY_derive_set_peer_onLeave(pkey_ctx_ptr, pkey_peer_ptr, peer_public_key, peer_seed, peer_generator), retval>]]:
 	[ EVP_PKEY_CTX(pkey_ctx_ptr), 
@@ -149,7 +149,7 @@ rule EVP_PKEY_derive_set_peer [no-decomp, trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by nginx-boringssl, nginx-libressl
-rule EVP_PKEY_derive[no-decomp, trigger=[
+rule EVP_PKEY_derive[trigger=[
 	<EVP_PKEY_derive_onEnter(pkey_ctx_ptr), <>>, 
 	<EVP_PKEY_derive_onLeave(pkey_ctx_ptr, outkey), retval>]]:
 	[ EVP_PKEY_CTX(pkey_ctx_ptr), EVP_PKEY_keygen_with_peer(pkey_ctx_ptr, pkey_sn_id, private_key, public_key, peer_public_key, seed, generator) ] 
@@ -161,7 +161,7 @@ rule EVP_PKEY_derive[no-decomp, trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by nginx-boringssl, nginx-libressl
-rule EVP_PKEY_CTX_new_from_name[no-decomp, trigger=[
+rule EVP_PKEY_CTX_new_from_name[trigger=[
 	<EVP_PKEY_CTX_new_from_name_onEnter(), <>>, 
 	<EVP_PKEY_CTX_new_from_name_onLeave(), <retval>>]]:
 	[ ] --[ ]-> [ EVP_PKEY_CTX(retval) ]	
@@ -169,7 +169,7 @@ rule EVP_PKEY_CTX_new_from_name[no-decomp, trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by nginx-boringssl, nginx-libressl
-rule EVP_PKEY_CTX_new_from_pkey[no-decomp, trigger=[
+rule EVP_PKEY_CTX_new_from_pkey[trigger=[
 	<EVP_PKEY_CTX_new_from_pkey_onEnter(pkey_ptr), <>>, 
 	<EVP_PKEY_CTX_new_from_pkey_onLeave(pkey_ptr), <retval>>]]:
 	[ ] --[ ]-> [ EVP_PKEY_CTX(retval) ]	
@@ -177,7 +177,7 @@ rule EVP_PKEY_CTX_new_from_pkey[no-decomp, trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by nginx-boringssl, nginx-libressl
-rule EVP_PKEY_CTX_free[no-decomp, trigger=[
+rule EVP_PKEY_CTX_free[trigger=[
 	<EVP_PKEY_CTX_free_onEnter(pkey_ctx_ptr), <>>, 
 	<EVP_PKEY_CTX_free_onLeave(pkey_ctx_ptr), retval>]]:
 	[ EVP_PKEY_CTX(pkey_ctx_ptr) ] --[]-> [ ]	
@@ -185,7 +185,7 @@ rule EVP_PKEY_CTX_free[no-decomp, trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by <No tested setup>
-rule EVP_PKEY_free[no-decomp, trigger=[
+rule EVP_PKEY_free[trigger=[
 	<EVP_PKEY_free_onEnter(pkey_ctx_ptr), <>>, 
 	<EVP_PKEY_free_onLeave(pkey_ctx_ptr), retval>]]:
 	[ ] --[]-> [ ]	
@@ -198,7 +198,7 @@ rule EVP_PKEY_free[no-decomp, trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by nginx-boringssl, nginx-libressl
-rule EVP_KDF_CTX_new[no-decomp, trigger=[
+rule EVP_KDF_CTX_new[trigger=[
 	<EVP_KDF_CTX_new_onEnter(), <>>, 
 	<EVP_KDF_CTX_new_onLeave(), <retval>>]]:
 	[ ] --[ ]-> [ EVP_KDF_CTX_new(retval) ]	
@@ -206,7 +206,7 @@ rule EVP_KDF_CTX_new[no-decomp, trigger=[
 
 // Rule used by nginx-tls12-openssl, apache-tls12-openssl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-boringssl, nginx-libressl, apache-openssl, python-openssl
-rule EVP_KDF_derive_TLS_12[no-decomp, trigger=[
+rule EVP_KDF_derive_TLS_12[trigger=[
 	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
 	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, alg_name ,outkey, ossl_param_data, ossl_param_digest, ossl_param_key, ossl_param_salt, ossl_param_secret, ossl_param_seed, ossl_param_seed_1, ossl_param_seed_2, ossl_param_seed_3, ossl_param_seed_4), retval>]]:
 	[ EVP_KDF_CTX_new(kdf_ctx_ptr) ] --[PPEvent(<EVP_KDF_derive_TLS12(alg_name, ossl_param_data, ossl_param_digest, ossl_param_key, ossl_param_salt, ossl_param_secret, ossl_param_seed, ossl_param_seed_1, ossl_param_seed_2, ossl_param_seed_3, ossl_param_seed_4), <outkey>>)]-> [ EVP_KDF_CTX_new(kdf_ctx_ptr) ]	
@@ -214,7 +214,7 @@ rule EVP_KDF_derive_TLS_12[no-decomp, trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, apache-openssl, python-openssl
 // Rule not used by nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-tls12-openssl
-rule EVP_KDF_derive_TLS_13[no-decomp, trigger=[
+rule EVP_KDF_derive_TLS_13[trigger=[
 	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
 	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, alg_name, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, ossl_param_label, ossl_param_mode, ossl_param_prefix, ossl_param_salt), retval>]]:
 	[ EVP_KDF_CTX_new(kdf_ctx_ptr) ] --[PPEvent(<EVP_KDF_derive_TLS_13(alg_name, ossl_param_data, ossl_param_digest, ossl_param_key, ossl_param_label, ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>)]-> [ EVP_KDF_CTX_new(kdf_ctx_ptr) ]	
@@ -222,7 +222,7 @@ rule EVP_KDF_derive_TLS_13[no-decomp, trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by nginx-boringssl, nginx-libressl
-rule EVP_KDF_CTX_free[no-decomp, trigger=[
+rule EVP_KDF_CTX_free[trigger=[
 	<EVP_KDF_CTX_free_onEnter(kdf_ctx_ptr), <>>, 
 	<EVP_KDF_CTX_free_onLeave(kdf_ctx_ptr), <retval>>]]:
 	[ EVP_KDF_CTX_new(kdf_ctx_ptr) ] --[ ]-> [ ]	
@@ -239,7 +239,7 @@ rule EVP_KDF_CTX_free[no-decomp, trigger=[
 
 // Rule used by nginx-mtls-openssl
 // Rule not used by nginx-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-rule X509_verify_cert[no-decomp, trigger=[
+rule X509_verify_cert[trigger=[
 	<X509_verify_cert_onEnter(store_ctx_ptr), <>>, 
 	<X509_verify_cert_onLeave(store_ctx_ptr), retval>]]:
 	[ ] --[ PPEvent(<VerifyCert(), <retval>>)]-> [ ]	
@@ -251,7 +251,7 @@ rule X509_verify_cert[no-decomp, trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by nginx-boringssl, nginx-libressl
-rule RAND_bytes_ex [no-decomp, trigger=[
+rule RAND_bytes_ex [trigger=[
 	<RAND_bytes_ex_onEnter(lib_crx_ptr, buf_ptr, num, strength), <>>, 
 	<RAND_bytes_ex_onLeave(lib_crx_ptr, buf_ptr, bufValueOut, num, strength), retval>]]:
 	[ ] --[PPEvent(<newRandom(), <bufValueOut>>) ]-> [ ]	
@@ -259,7 +259,7 @@ rule RAND_bytes_ex [no-decomp, trigger=[
 
 // Rule used by nginx-boringssl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-rule RAND_bytes [no-decomp, trigger=[
+rule RAND_bytes [trigger=[
 	<RAND_bytes_onEnter(buf_ptr, num), <>>, 
 	<RAND_bytes_onLeave(buf_ptr, bufValueOut, num), retval>]]:
 	[ ] --[PPEvent(<newRandom(), <bufValueOut>>) ]-> [ ]	
@@ -272,7 +272,7 @@ rule RAND_bytes [no-decomp, trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by nginx-boringssl
-rule NewDigestContext_OPENSSL [no-decomp, trigger=[
+rule NewDigestContext_OPENSSL [trigger=[
 	<EVP_MD_CTX_new_onEnter(), <>>, 
 	<EVP_MD_CTX_new_onLeave(), <evp_md_ctx_ptr>>]]:
 	[ ] --[ ]-> [ DigestContextNew(evp_md_ctx_ptr) ]	
@@ -280,7 +280,7 @@ rule NewDigestContext_OPENSSL [no-decomp, trigger=[
 
 // Rule used by nginx-boringssl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-rule NewDigestContext_BORINGSSL [no-decomp, trigger=[
+rule NewDigestContext_BORINGSSL [trigger=[
 	<EVP_MD_CTX_init_onEnter(evp_md_ctx_ptr), <>>, 
 	<EVP_MD_CTX_init_onLeave(evp_md_ctx_ptr), <evp_md_ctx_ptr>>]]:
 	[ ] --[ ]-> [ DigestContextNew(evp_md_ctx_ptr) ]	
@@ -288,7 +288,7 @@ rule NewDigestContext_BORINGSSL [no-decomp, trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by <No tested setup>
-rule DigestInit [no-decomp, trigger=[
+rule DigestInit [trigger=[
 	<EVP_DigestInit_ex_onEnter(evp_md_ctx_ptr), <>>, 
 	<EVP_DigestInit_ex_onLeave(evp_md_ctx_ptr, evp_md_name), retval>]]:
 	[ DigestContextNew(evp_md_ctx_ptr) ] --[ ]-> [ DigestInitStarted(evp_md_ctx_ptr, evp_md_name) ]	
@@ -297,7 +297,7 @@ rule DigestInit [no-decomp, trigger=[
 // FOR (NGINX) BORINGSSL which directly calls DigestInit_ex without calling EVP_MD_CTX_init before
 // Rule used by <No tested setup>
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-rule DigestInit [no-decomp, trigger=[
+rule DigestInit [trigger=[
 	<EVP_DigestInit_ex_onEnter(evp_md_ctx_ptr), <>>, 
 	<EVP_DigestInit_ex_onLeave(evp_md_ctx_ptr, evp_md_name), retval>]]:
 	[ DigestUpdated(evp_md_ctx_ptr, evp_md_name_old, data) ] --[ ]-> [ DigestInitStarted(evp_md_ctx_ptr, evp_md_name) ]	
@@ -305,7 +305,7 @@ rule DigestInit [no-decomp, trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by <No tested setup>
-rule DigestUpdate [no-decomp, trigger=[
+rule DigestUpdate [trigger=[
 	<EVP_DigestUpdate_onEnter(evp_md_ctx_ptr, data, cnt), <>>, 
 	<EVP_DigestUpdate_onLeave(evp_md_ctx_ptr, data, cnt), retval>]]:
 	[ DigestInitStarted(evp_md_ctx_ptr, evp_md_name) ] --[ ]-> [ DigestUpdated(evp_md_ctx_ptr, evp_md_name, data) ]	
@@ -313,7 +313,7 @@ rule DigestUpdate [no-decomp, trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by <No tested setup>
-rule DigestUpdateCont [no-decomp, trigger=[
+rule DigestUpdateCont [trigger=[
 	<EVP_DigestUpdate_onEnter(evp_md_ctx_ptr, newData, cnt), <>>, 
 	<EVP_DigestUpdate_onLeave(evp_md_ctx_ptr, newData, cnt), <retval>>
 	]]:
@@ -322,7 +322,7 @@ rule DigestUpdateCont [no-decomp, trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by <No tested setup>
-rule DigestFinal [no-decomp, trigger=[
+rule DigestFinal [trigger=[
 	<EVP_DigestFinal_ex_onEnter(evp_md_ctx_ptr, mdvalueIn, mdsize), <>>, 
 	<EVP_DigestFinal_ex_onLeave(evp_md_ctx_ptr, mdvalueOut, mdsize), retval>]]:
 	[ DigestUpdated(evp_md_ctx_ptr, evp_md_name, data) ] --[ PPEvent(<hash(evp_md_name, data), <mdvalueOut>>) ]-> [ DigestInitFinalized(evp_md_ctx_ptr, evp_md_name, data, mdvalueOut) ]	
@@ -330,7 +330,7 @@ rule DigestFinal [no-decomp, trigger=[
 
 // Rule used by <No tested setup>
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-rule DigestContextCopyAfterInit [no-decomp, trigger=[
+rule DigestContextCopyAfterInit [trigger=[
 	<EVP_MD_CTX_copy_ex_onEnter(md_ctx_ptr_out, md_ctx_ptr_in), <>>, 
 	<EVP_MD_CTX_copy_ex_onLeave(md_ctx_ptr_out, md_ctx_ptr_in), retval>]]:
 	[ DigestContextNew(md_ctx_ptr_out), DigestInitStarted(md_ctx_ptr_in, evp_md_name) ] --[ ]-> [ DigestInitStarted(md_ctx_ptr_in, evp_md_name), DigestInitStarted(md_ctx_ptr_out, evp_md_name) ]	
@@ -338,7 +338,7 @@ rule DigestContextCopyAfterInit [no-decomp, trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by <No tested setup>
-rule DigestContextCopyAfterUpdate [no-decomp, trigger=[
+rule DigestContextCopyAfterUpdate [trigger=[
 	<EVP_MD_CTX_copy_ex_onEnter(md_ctx_ptr_out, md_ctx_ptr_in), <>>, 
 	<EVP_MD_CTX_copy_ex_onLeave(md_ctx_ptr_out, md_ctx_ptr_in), retval>]]:
 	[ DigestContextNew(md_ctx_ptr_out), DigestUpdated(md_ctx_ptr_in, evp_md_name, data) ] --[ ]-> [ DigestUpdated(md_ctx_ptr_in, evp_md_name, data), DigestUpdated(md_ctx_ptr_out, evp_md_name, data) ]	
@@ -346,7 +346,7 @@ rule DigestContextCopyAfterUpdate [no-decomp, trigger=[
 
 // Rule used by <No tested setup>
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-rule DigestContextCopyAfterFinal [no-decomp, trigger=[
+rule DigestContextCopyAfterFinal [trigger=[
 	<EVP_MD_CTX_copy_ex_onEnter(md_ctx_ptr_out, md_ctx_ptr_in), <>>, 
 	<EVP_MD_CTX_copy_ex_onLeave(md_ctx_ptr_out, md_ctx_ptr_in), retval>]]:
 	[ DigestContextNew(md_ctx_ptr_out), DigestInitFinalized(md_ctx_ptr_in, evp_md_name, data, mdvalueOut) ] --[ ]-> [ DigestInitFinalized(md_ctx_ptr_in, evp_md_name, data, mdvalueOut), DigestInitFinalized(md_ctx_ptr_out, evp_md_name, data, mdvalueOut) ]	
@@ -354,7 +354,7 @@ rule DigestContextCopyAfterFinal [no-decomp, trigger=[
 
 // Rule used by nginx-mtls-openssl
 // Rule not used by nginx-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-rule EVP_DigestVerifyInit [no-decomp, trigger=[
+rule EVP_DigestVerifyInit [trigger=[
 	<EVP_DigestVerifyInit_ex_onEnter(evp_md_ctx_ptr), <>>, 
 	<EVP_DigestVerifyInit_ex_onLeave(evp_md_ctx_ptr, mdname, rsa_public_key_part_e, rsa_public_key_part_n), retval>]]:
 	[ DigestContextNew(evp_md_ctx_ptr) ] --[ ]-> [ DigestVerifyInit(evp_md_ctx_ptr, mdname, rsa_public_key_part_e, rsa_public_key_part_n) ]	
@@ -362,7 +362,7 @@ rule EVP_DigestVerifyInit [no-decomp, trigger=[
 
 // Rule used by nginx-mtls-openssl
 // Rule not used by nginx-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-rule EVP_DigestVerify [no-decomp, trigger=[
+rule EVP_DigestVerify [trigger=[
 	<EVP_DigestVerify_onEnter(evp_md_ctx_ptr), <>>, 
 	<EVP_DigestVerifyFinal_onEnter(evp_md_ctx_ptr), <>>, 
 	<EVP_DigestVerifyFinal_onLeave(evp_md_ctx_ptr, signature), <retval>>, 
@@ -372,7 +372,7 @@ rule EVP_DigestVerify [no-decomp, trigger=[
 
 // Rule used by nginx-mtls-openssl, nginx-tls12-openssl, apache-tls12-openssl
 // Rule not used by nginx-openssl, nginx-boringssl, nginx-libressl, apache-openssl, python-openssl
-rule EVP_MD_CTX_free_after_new [no-decomp, trigger=[
+rule EVP_MD_CTX_free_after_new [trigger=[
 	<EVP_MD_CTX_free_onEnter(evp_md_ctx_ptr), <>>, 
 	<EVP_MD_CTX_free_onLeave(evp_md_ctx_ptr), retval>]]:
 	[ DigestContextNew(evp_md_ctx_ptr) ] --[ ]-> [ ]	
@@ -380,7 +380,7 @@ rule EVP_MD_CTX_free_after_new [no-decomp, trigger=[
 
 // Rule used by <No tested setup>
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-rule EVP_MD_CTX_free_after_init [no-decomp, trigger=[
+rule EVP_MD_CTX_free_after_init [trigger=[
 	<EVP_MD_CTX_free_onEnter(md_ctx_ptr), <>>, 
 	<EVP_MD_CTX_free_onLeave(md_ctx_ptr), retval>]]:
 	[ DigestInitStarted(md_ctx_ptr, evp_md_name) ] --[ ]-> [ ]	
@@ -388,7 +388,7 @@ rule EVP_MD_CTX_free_after_init [no-decomp, trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by nginx-boringssl
-rule EVP_MD_CTX_free_after_update [no-decomp, trigger=[
+rule EVP_MD_CTX_free_after_update [trigger=[
 	<EVP_MD_CTX_free_onEnter(md_ctx_ptr), <>>, 
 	<EVP_MD_CTX_free_onLeave(md_ctx_ptr), retval>]]:
 	[ DigestUpdated(md_ctx_ptr, evp_md_name, data) ] --[ ]-> [ ]	
@@ -396,7 +396,7 @@ rule EVP_MD_CTX_free_after_update [no-decomp, trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by nginx-boringssl
-rule EVP_MD_CTX_free_after_final [no-decomp, trigger=[
+rule EVP_MD_CTX_free_after_final [trigger=[
 	<EVP_MD_CTX_free_onEnter(md_ctx_ptr), <>>, 
 	<EVP_MD_CTX_free_onLeave(md_ctx_ptr), retval>]]:
 	[ DigestInitFinalized(md_ctx_ptr, evp_md_name, data, mdvalue) ] --[ ]-> [ ]	
@@ -404,7 +404,7 @@ rule EVP_MD_CTX_free_after_final [no-decomp, trigger=[
 
 // Rule used by nginx-boringssl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-rule EVP_MD_CTX_cleanup_after_new [no-decomp, trigger=[
+rule EVP_MD_CTX_cleanup_after_new [trigger=[
 	<EVP_MD_CTX_cleanup_onEnter(evp_md_ctx_ptr), <>>, 
 	<EVP_MD_CTX_cleanup_onLeave(evp_md_ctx_ptr), retval>]]:
 	[ DigestContextNew(evp_md_ctx_ptr) ] --[ ]-> [ ]	
@@ -412,7 +412,7 @@ rule EVP_MD_CTX_cleanup_after_new [no-decomp, trigger=[
 
 // Rule used by <No tested setup>
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-rule EVP_MD_CTX_cleanup_after_init [no-decomp, trigger=[
+rule EVP_MD_CTX_cleanup_after_init [trigger=[
 	<EVP_MD_CTX_cleanup_onEnter(md_ctx_ptr), <>>, 
 	<EVP_MD_CTX_cleanup_onLeave(md_ctx_ptr), retval>]]:
 	[ DigestInitStarted(md_ctx_ptr, evp_md_name) ] --[ ]-> [ ]	
@@ -420,7 +420,7 @@ rule EVP_MD_CTX_cleanup_after_init [no-decomp, trigger=[
 
 // Rule used by nginx-boringssl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-rule EVP_MD_CTX_cleanup_after_update [no-decomp, trigger=[
+rule EVP_MD_CTX_cleanup_after_update [trigger=[
 	<EVP_MD_CTX_cleanup_onEnter(md_ctx_ptr), <>>, 
 	<EVP_MD_CTX_cleanup_onLeave(md_ctx_ptr), retval>]]:
 	[ DigestUpdated(md_ctx_ptr, evp_md_name, data) ] --[ ]-> [ ]	
@@ -428,7 +428,7 @@ rule EVP_MD_CTX_cleanup_after_update [no-decomp, trigger=[
 
 // Rule used by nginx-boringssl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-rule EVP_MD_CTX_cleanup_after_final [no-decomp, trigger=[
+rule EVP_MD_CTX_cleanup_after_final [trigger=[
 	<EVP_MD_CTX_cleanup_onEnter(md_ctx_ptr), <>>, 
 	<EVP_MD_CTX_cleanup_onLeave(md_ctx_ptr), retval>]]:
 	[ DigestInitFinalized(md_ctx_ptr, evp_md_name, data, mdvalue) ] --[ ]-> [ ]	
@@ -441,7 +441,7 @@ rule EVP_MD_CTX_cleanup_after_final [no-decomp, trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by nginx-boringssl, nginx-libressl
-rule EVP_DigestSignInit_ex [no-decomp, trigger=[
+rule EVP_DigestSignInit_ex [trigger=[
 	<EVP_DigestSignInit_ex_onEnter(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name), <>>, 
 	<EVP_DigestSignInit_ex_onLeave(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name, rsa_public_key_part_e, rsa_private_key_part_d, rsa_public_key_part_n, rsa_private_key_part_q, rsa_private_key_part_p), retval>]]:
 	[ DigestContextNew(md_ctx_ptr) ] --[ ]-> [ DigestSignInit(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name, rsa_public_key_part_e, rsa_private_key_part_d, rsa_public_key_part_n, rsa_private_key_part_q, rsa_private_key_part_p) ]	 
@@ -449,7 +449,7 @@ rule EVP_DigestSignInit_ex [no-decomp, trigger=[
 
 // Rule used by nginx-boringssl, nginx-libressl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, apache-openssl, apache-tls12-openssl, python-openssl
-rule EVP_DigestSignInit [no-decomp, trigger=[
+rule EVP_DigestSignInit [trigger=[
 	<EVP_DigestSignInit_onEnter(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name), <>>, 
 	<EVP_DigestSignInit_onLeave(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name, rsa_public_key_part_e, rsa_private_key_part_d, rsa_public_key_part_n, rsa_private_key_part_q, rsa_private_key_part_p), retval>]]:
 	[ DigestContextNew(md_ctx_ptr) ] --[ ]-> [ DigestSignInit(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name, rsa_public_key_part_e, rsa_private_key_part_d, rsa_public_key_part_n, rsa_private_key_part_q, rsa_private_key_part_p) ]	 
@@ -457,7 +457,7 @@ rule EVP_DigestSignInit [no-decomp, trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by <No tested setup>
-rule EVP_DigestSign [no-decomp, trigger=[
+rule EVP_DigestSign [trigger=[
 	<EVP_DigestSign_onEnter(md_ctx_ptr, sig_ptr, tbs_ptr), <>>, 
 	<EVP_DigestSign_onLeave(md_ctx_ptr, sig_ptr, tbs_ptr, tbs_data, sig_data), retval>]]:
 	[ DigestSignInit(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name, rsa_public_key_part_e, rsa_private_key_part_d, rsa_public_key_part_n, rsa_private_key_part_q, rsa_private_key_part_p) ] --[ PPEvent(<DigestSign(md_name, rsa_private_key_part_p, rsa_private_key_part_q, rsa_private_key_part_d, rsa_public_key_part_e, rsa_public_key_part_n, tbs_data), <sig_data>>)]-> [ DigestSign(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name, rsa_public_key_part_e, rsa_private_key_part_d, rsa_public_key_part_n, rsa_private_key_part_q, rsa_private_key_part_p) ]	
@@ -465,7 +465,7 @@ rule EVP_DigestSign [no-decomp, trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by nginx-boringssl
-rule EVP_MD_CTX_free_after_DigestSign [no-decomp, trigger=[
+rule EVP_MD_CTX_free_after_DigestSign [trigger=[
 	<EVP_MD_CTX_free_onEnter(md_ctx_ptr), <>>, 
 	<EVP_MD_CTX_free_onLeave(md_ctx_ptr), retval>]]:
 	[ DigestSign(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name, rsa_public_key_part_e, rsa_private_key_part_d, rsa_public_key_part_n, rsa_private_key_part_q, rsa_private_key_part_p) ] --[ ]-> [ ]	
@@ -473,7 +473,7 @@ rule EVP_MD_CTX_free_after_DigestSign [no-decomp, trigger=[
 
 // Rule used by nginx-boringssl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-rule EVP_MD_CTX_cleanup_after_DigestSign [no-decomp, trigger=[
+rule EVP_MD_CTX_cleanup_after_DigestSign [trigger=[
 	<EVP_MD_CTX_cleanup_onEnter(md_ctx_ptr), <>>, 
 	<EVP_MD_CTX_cleanup_onLeave(md_ctx_ptr), retval>]]:
 	[ DigestSign(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name, rsa_public_key_part_e, rsa_private_key_part_d, rsa_public_key_part_n, rsa_private_key_part_q, rsa_private_key_part_p) ] --[ ]-> [ ]	
@@ -487,7 +487,7 @@ rule EVP_MD_CTX_cleanup_after_DigestSign [no-decomp, trigger=[
 // we skip calls to cipher init without interest to us
 // Rule used by nginx-openssl, nginx-mtls-openssl, apache-openssl, python-openssl
 // Rule not used by nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-tls12-openssl
-rule EVP_CipherInit_ex_NoKey_NoIV [no-decomp, trigger=[
+rule EVP_CipherInit_ex_NoKey_NoIV [trigger=[
 	<EVP_CipherInit_ex_NO_KEY_NO_IV_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CipherInit_ex_NO_KEY_NO_IV_onLeave(cipher_ctx_ptr, '0x00', '0x00', enc_readable), retval>]]:
 	[ ] --[ ]-> [ ]		
@@ -496,7 +496,7 @@ rule EVP_CipherInit_ex_NoKey_NoIV [no-decomp, trigger=[
 // we want to obseve in which cases we work on a fresh cipher, this fact helps
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by nginx-boringssl, nginx-libressl
-rule EVP_CIPHER_CTX_new [no-decomp, trigger=[
+rule EVP_CIPHER_CTX_new [trigger=[
 	<EVP_CIPHER_CTX_new_onEnter(), <>>, 
 	<EVP_CIPHER_CTX_new_onLeave(), <retval>>]]:
 	[] --[ ]-> [ EVP_CIPHER_CTX_new(retval) ]		
@@ -505,7 +505,7 @@ rule EVP_CIPHER_CTX_new [no-decomp, trigger=[
 // this rule is used by python http server ... mhhh at least I though I observed this once... but now the tests say no??
 // Rule used by <No tested setup>
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-rule EVP_CipherInit_ex_single_step [no-decomp, trigger=[
+rule EVP_CipherInit_ex_single_step [trigger=[
 	<EVP_CipherInit_ex_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CipherInit_ex_onLeave(cipher_ctx_ptr, iv, key, enc_readable), <retval>>]]:
 	[ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ] 
@@ -516,7 +516,7 @@ rule EVP_CipherInit_ex_single_step [no-decomp, trigger=[
 // either the first call initializes the key
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by nginx-boringssl, nginx-libressl
-rule EVP_CipherInit_ex_NoIV [no-decomp, trigger=[
+rule EVP_CipherInit_ex_NoIV [trigger=[
 	<EVP_CipherInit_ex_NO_IV_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CipherInit_ex_NO_IV_onLeave(cipher_ctx_ptr, '0x00', key, enc_readable), <retval>>]]:
 	[ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ] 
@@ -527,7 +527,7 @@ rule EVP_CipherInit_ex_NoIV [no-decomp, trigger=[
 // or the first call initializes the iv
 // Rule used by <No tested setup>
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-rule EVP_CipherInit_ex_NoKey [no-decomp, trigger=[
+rule EVP_CipherInit_ex_NoKey [trigger=[
 	<EVP_CipherInit_ex_NO_KEY_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CipherInit_ex_NO_KEY_onLeave(cipher_ctx_ptr, iv, '0x00', enc_readable), retval>]]:
 	[ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ] 
@@ -538,7 +538,7 @@ rule EVP_CipherInit_ex_NoKey [no-decomp, trigger=[
 // subsequently initialize the iv
 // Rule used by nginx-openssl, nginx-mtls-openssl, apache-openssl, python-openssl
 // Rule not used by nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-tls12-openssl
-rule EVP_CipherInit_ex_NoKey_to_Init [no-decomp, trigger=[
+rule EVP_CipherInit_ex_NoKey_to_Init [trigger=[
 	<EVP_CipherInit_ex_NO_KEY_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CipherInit_ex_NO_KEY_onLeave(cipher_ctx_ptr, iv, '0x00', enc_readable), retval>]]:
 	[ EVP_CipherInit_ex(cipher_ctx_ptr, key, anyiv) ] 
@@ -549,7 +549,7 @@ rule EVP_CipherInit_ex_NoKey_to_Init [no-decomp, trigger=[
 // subsequently initialize the key
 // Rule used by <No tested setup>
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-rule EVP_CipherInit_ex_NoIV_to_Init [no-decomp, trigger=[
+rule EVP_CipherInit_ex_NoIV_to_Init [trigger=[
 	<EVP_CipherInit_ex_NO_IV_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CipherInit_ex_NO_IV_onLeave(cipher_ctx_ptr, '0x00', key, enc_readable), retval>]]:
 	[ EVP_CipherInit_ex(cipher_ctx_ptr, anykey, iv) ] --[ Neq(key, '0x00') ]-> [ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv) ]		
@@ -560,7 +560,7 @@ rule EVP_CipherInit_ex_NoIV_to_Init [no-decomp, trigger=[
 
 // Rule used by <No tested setup>
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-rule EVP_CipherInit_ex_NoIV__from_CipherFinal_ex [no-decomp, trigger=[
+rule EVP_CipherInit_ex_NoIV__from_CipherFinal_ex [trigger=[
 	<EVP_CipherInit_ex_NO_IV_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CipherInit_ex_NO_IV_onLeave(cipher_ctx_ptr, '0x00', key, enc_readable), retval>]]:
 	[ EVP_CipherFinal_ex(cipher_ctx_ptr, iv, old_key, description, enc, aad, invalue, outvalue) ] --[ Neq(key,'0x00') ]-> [ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv) ]	
@@ -569,7 +569,7 @@ rule EVP_CipherInit_ex_NoIV__from_CipherFinal_ex [no-decomp, trigger=[
 // allow to initialize a iv from a already used cipher with known tag
 // Rule used by <No tested setup>
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-rule EVP_CipherInit_ex_NoKEY__from_CipherFinal_ex [no-decomp, trigger=[
+rule EVP_CipherInit_ex_NoKEY__from_CipherFinal_ex [trigger=[
 	<EVP_CipherInit_ex_NO_KEY_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CipherInit_ex_NO_KEY_onLeave(cipher_ctx_ptr, iv, '0x00', enc_readable), retval>]]:
 	[ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, tag, old_iv, key, description, enc, aad, invalue, outvalue) ] 
@@ -580,7 +580,7 @@ rule EVP_CipherInit_ex_NoKEY__from_CipherFinal_ex [no-decomp, trigger=[
 // allow to initialize a key from a already used cipher with known tag
 // Rule used by <No tested setup>
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-rule EVP_CipherInit_ex_NoIV_to_Init__from_CipherFinal_ex_tag [no-decomp, trigger=[
+rule EVP_CipherInit_ex_NoIV_to_Init__from_CipherFinal_ex_tag [trigger=[
 	<EVP_CipherInit_ex_NO_IV_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CipherInit_ex_NO_IV_onLeave(cipher_ctx_ptr, '0x00', key, enc_readable), retval>]]:
 	[ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, tag, iv, old_key, aad, description, invalue, outvalue) ] 
@@ -591,7 +591,7 @@ rule EVP_CipherInit_ex_NoIV_to_Init__from_CipherFinal_ex_tag [no-decomp, trigger
 // allow to initialize a iv from a already used cipher with known tag
 // Rule used by nginx-openssl, nginx-mtls-openssl, apache-openssl, python-openssl
 // Rule not used by nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-tls12-openssl
-rule EVP_CipherInit_ex_NoKey_to_Init__from_CipherFinal_ex_tag [no-decomp, trigger=[
+rule EVP_CipherInit_ex_NoKey_to_Init__from_CipherFinal_ex_tag [trigger=[
 	<EVP_CipherInit_ex_NO_KEY_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CipherInit_ex_NO_KEY_onLeave(cipher_ctx_ptr, iv, '0x00', enc_readable), retval>]]:
 	[ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, tag, old_iv, key, aad, description, invalue, outvalue) ] 
@@ -603,7 +603,7 @@ rule EVP_CipherInit_ex_NoKey_to_Init__from_CipherFinal_ex_tag [no-decomp, trigge
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, apache-openssl, python-openssl
 // Rule not used by nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-tls12-openssl
-rule EVP_CipherUpdate_AAD_decrypt [no-decomp, trigger=[
+rule EVP_CipherUpdate_AAD_decrypt [trigger=[
 	<EVP_CipherUpdate_onEnter(cipher_ctx_ptr, description, 'decrypting', aad, '0x00'), <>>, 
 	<EVP_CipherUpdate_onLeave(cipher_ctx_ptr, description, 'decrypting', aad, '0x00', outlen, out), retval>]]:
 	// if output parameter is set to NULL pointer, the call defines AAD
@@ -613,7 +613,7 @@ rule EVP_CipherUpdate_AAD_decrypt [no-decomp, trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, apache-openssl, python-openssl
 // Rule not used by nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-tls12-openssl
-rule EVP_CipherUpdate_decrypt [no-decomp, trigger=[
+rule EVP_CipherUpdate_decrypt [trigger=[
 	<EVP_CipherUpdate_onEnter(cipher_ctx_ptr, description, 'decrypting', invalue, out_ptr), <>>, 
 	<EVP_CipherUpdate_onLeave(cipher_ctx_ptr, description, 'decrypting', invalue, out_ptr, outlen, outvalue), retval>]]:
 	[ EVP_CipherInit_ex_aead_tagged(cipher_ctx_ptr, tag, iv, key, description, 'decrypting', aad) ] --[ ]-> [ EVP_CipherUpdate_tagged(cipher_ctx_ptr, tag, iv, key, description, 'decrypting', invalue, outvalue, aad)  ]	
@@ -621,7 +621,7 @@ rule EVP_CipherUpdate_decrypt [no-decomp, trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, apache-openssl, python-openssl
 // Rule not used by nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-tls12-openssl
-rule EVP_CipherUpdate_AAD_encrypt [no-decomp, trigger=[
+rule EVP_CipherUpdate_AAD_encrypt [trigger=[
 	<EVP_CipherUpdate_onEnter(cipher_ctx_ptr, description, 'encrypting', aad, '0x00'), <>>, 
 	<EVP_CipherUpdate_onLeave(cipher_ctx_ptr, description, 'encrypting', aad, '0x00', outlen, out), retval>]]:
 	// if output parameter is set to NULL pointer, the call defines AAD
@@ -632,7 +632,7 @@ rule EVP_CipherUpdate_AAD_encrypt [no-decomp, trigger=[
 // after AAD has been defined, the data to encrypt/decrypt is defined
 // Rule used by nginx-openssl, nginx-mtls-openssl, apache-openssl, python-openssl
 // Rule not used by nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-tls12-openssl
-rule EVP_CipherUpdate_encrypt [no-decomp, trigger=[
+rule EVP_CipherUpdate_encrypt [trigger=[
 	<EVP_CipherUpdate_onEnter(cipher_ctx_ptr, description, 'encrypting', invalue, out_ptr), <>>, 
 	<EVP_CipherUpdate_onLeave(cipher_ctx_ptr, description, 'encrypting', invalue, out_ptr, outlen, outvalue), retval>]]:
 	[ EVP_CipherInit_ex_aead(cipher_ctx_ptr, iv, key, description, 'encrypting', aad) ] --[ ]-> [ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, 'encrypting', invalue, outvalue, aad)  ]	
@@ -644,7 +644,7 @@ rule EVP_CipherUpdate_encrypt [no-decomp, trigger=[
 // we use Neq to prevent this rule being chosen in the TLS13 cases
 // Rule used by nginx-tls12-openssl, apache-tls12-openssl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-boringssl, nginx-libressl, apache-openssl, python-openssl
-rule EVP_CipherUpdate1 [no-decomp, trigger=[
+rule EVP_CipherUpdate1 [trigger=[
 	<EVP_CipherUpdate_onEnter(cipher_ctx_ptr, description, enc, invalue, out_ptr), <>>, 
 	<EVP_CipherUpdate_onLeave(cipher_ctx_ptr, description, enc, invalue, out_ptr, outlen, outvalue), retval>]]:
 	[ EVP_CipherInit_ex(cipher_ctx_ptr, iv, key) ] --[ Neq(iv, '0x00'), Neq(key, '0x00'), Neq(out_ptr, '0x00')]-> [ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, enc, invalue, outvalue, '0x00')  ]	
@@ -652,7 +652,7 @@ rule EVP_CipherUpdate1 [no-decomp, trigger=[
 
 // Rule used by nginx-tls12-openssl, apache-tls12-openssl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-boringssl, nginx-libressl, apache-openssl, python-openssl
-rule EVP_CipherUpdateCont [no-decomp, trigger=[
+rule EVP_CipherUpdateCont [trigger=[
 	<EVP_CipherUpdate_onEnter(cipher_ctx_ptr, description, enc, invalue, out_ptr), <>>, 
 	<EVP_CipherUpdate_onLeave(cipher_ctx_ptr, description, enc, invalue, out_ptr, outlen, outvalue), retval>]]:
 	[ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, enc, invalue_old, outvalue_old, aad) ] --[ ]-> [ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, enc, cat(byte(invalue_old), byte(invalue)), cat(byte(outvalue_old), byte(outvalue)), aad) ]	
@@ -660,7 +660,7 @@ rule EVP_CipherUpdateCont [no-decomp, trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, apache-openssl, python-openssl
 // Rule not used by nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-tls12-openssl
-rule EVP_CipherFinal_ex_encrypt [no-decomp, trigger=[
+rule EVP_CipherFinal_ex_encrypt [trigger=[
 	<EVP_CipherFinal_ex_onEnter(cipher_ctx_ptr, description), <>>, 
 	<EVP_CipherFinal_ex_onLeave(cipher_ctx_ptr, description, outvalue), retval>]]:
 	[ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, 'encrypting', invalue, outvalue_old, aad) ] --[ ]-> [ EVP_CipherFinal_ex(cipher_ctx_ptr, iv, key, description, 'encrypting', aad, invalue, cat(byte(outvalue_old), byte(outvalue))) ]	
@@ -668,7 +668,7 @@ rule EVP_CipherFinal_ex_encrypt [no-decomp, trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, apache-openssl, python-openssl
 // Rule not used by nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-tls12-openssl
-rule EVP_CipherFinal_ex_decrypt [no-decomp, trigger=[
+rule EVP_CipherFinal_ex_decrypt [trigger=[
 	<EVP_CipherFinal_ex_onEnter(cipher_ctx_ptr, description), <>>, 
 	<EVP_CipherFinal_ex_onLeave(cipher_ctx_ptr, description, outvalue), retval>]]:
 	[ EVP_CipherUpdate_tagged(cipher_ctx_ptr, tag, iv, key, description, 'decrypting', invalue, outvalue_old, aad) ] 
@@ -679,7 +679,7 @@ rule EVP_CipherFinal_ex_decrypt [no-decomp, trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, apache-openssl, python-openssl
 // Rule not used by nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-tls12-openssl
-rule EVP_CIPHER_get_tag [no-decomp, trigger=[
+rule EVP_CIPHER_get_tag [trigger=[
 	<EVP_CIPHER_CTX_ctrl_onEnter(evp_cipher_ctx_ptr, 'EVP_CTRL_AEAD_GET_TAG | EVP_CTRL_GCM_GET_TAG | EVP_CTRL_CCM_GET_TAG', '0x10'), <>>, 
 	<EVP_CIPHER_CTX_ctrl_onLeave(evp_cipher_ctx_ptr, 'EVP_CTRL_AEAD_GET_TAG | EVP_CTRL_GCM_GET_TAG | EVP_CTRL_CCM_GET_TAG', '0x10', tag), retval>]]:
 	// 16 (here encoded in hex: 0x10) is the identifier for 'get tag'
@@ -690,7 +690,7 @@ rule EVP_CIPHER_get_tag [no-decomp, trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, apache-openssl, python-openssl
 // Rule not used by nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-tls12-openssl
-rule EVP_CIPHER_set_tag [no-decomp, trigger=[
+rule EVP_CIPHER_set_tag [trigger=[
 	<EVP_CIPHER_CTX_ctrl_onEnter(evp_cipher_ctx_ptr, 'EVP_CTRL_AEAD_SET_TAG | EVP_CTRL_GCM_SET_TAG | EVP_CTRL_CCM_SET_TAG', '0x10'), <>>, 
 	<EVP_CIPHER_CTX_ctrl_onLeave(evp_cipher_ctx_ptr, 'EVP_CTRL_AEAD_SET_TAG | EVP_CTRL_GCM_SET_TAG | EVP_CTRL_CCM_SET_TAG', '0x10', tag), retval>]]:
 	[ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv) ] --[ ]-> [ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv, tag) ]
@@ -698,7 +698,7 @@ rule EVP_CIPHER_set_tag [no-decomp, trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, apache-openssl, python-openssl
 // Rule not used by nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-tls12-openssl
-rule EVP_CIPHER_set_ivlen [no-decomp, trigger=[
+rule EVP_CIPHER_set_ivlen [trigger=[
 	<EVP_CIPHER_CTX_ctrl_onEnter(evp_cipher_ctx_ptr, 'EVP_CTRL_AEAD_SET_IVLEN | EVP_CTRL_GCM_SET_IVLEN | EVP_CTRL_CCM_SET_IVLEN', '0x0c'), <>>, 
 	<EVP_CIPHER_CTX_ctrl_onLeave(evp_cipher_ctx_ptr, 'EVP_CTRL_AEAD_SET_IVLEN | EVP_CTRL_GCM_SET_IVLEN | EVP_CTRL_CCM_SET_IVLEN', '0x0c', p2value), retval>]]:
 	[ ] --[ ]-> [ ]	
@@ -706,7 +706,7 @@ rule EVP_CIPHER_set_ivlen [no-decomp, trigger=[
 
 // Rule used by nginx-tls12-openssl, apache-tls12-openssl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-boringssl, nginx-libressl, apache-openssl, python-openssl
-rule EVP_CIPHER_set_iv [no-decomp, trigger=[
+rule EVP_CIPHER_set_iv [trigger=[
 	<EVP_CIPHER_CTX_ctrl_onEnter(evp_cipher_ctx_ptr, 'EVP_CTRL_AEAD_SET_IV_FIXED | EVP_CTRL_GCM_SET_IV_FIXED | EVP_CTRL_CCM_SET_IV_FIXED', ivlen), <>>, 
 	<EVP_CIPHER_CTX_ctrl_onLeave(evp_cipher_ctx_ptr, 'EVP_CTRL_AEAD_SET_IV_FIXED | EVP_CTRL_GCM_SET_IV_FIXED | EVP_CTRL_CCM_SET_IV_FIXED', ivlen, p2value_iv), retval>]]:
 	[ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv) ] --[ ]-> [ EVP_CipherInit_ex(cipher_ctx_ptr, key, p2value_iv) ]		
@@ -714,7 +714,7 @@ rule EVP_CIPHER_set_iv [no-decomp, trigger=[
 
 // Rule used by nginx-tls12-openssl, apache-tls12-openssl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-boringssl, nginx-libressl, apache-openssl, python-openssl
-rule EVP_CTRL_AEAD_TLS1_AAD [no-decomp, trigger=[
+rule EVP_CTRL_AEAD_TLS1_AAD [trigger=[
 	<EVP_CIPHER_CTX_ctrl_onEnter(evp_cipher_ctx_ptr, 'EVP_CTRL_AEAD_TLS1_AAD', p1), <>>, 
 	<EVP_CIPHER_CTX_ctrl_onLeave(evp_cipher_ctx_ptr, 'EVP_CTRL_AEAD_TLS1_AAD', p1, p2value), retval>]]:
 	[ ] --[ ]-> [ ]		
@@ -723,7 +723,7 @@ rule EVP_CTRL_AEAD_TLS1_AAD [no-decomp, trigger=[
 // only in trace for completeness but does not add relevant info
 // Rule used by nginx-tls12-openssl, apache-tls12-openssl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-boringssl, nginx-libressl, apache-openssl, python-openssl
-rule EVP_CIPHER_CTX_set_params [no-decomp, trigger=[
+rule EVP_CIPHER_CTX_set_params [trigger=[
 	<EVP_CIPHER_CTX_set_params_onEnter(evp_cipher_ctx_ptr), <>>, 
 	<EVP_CIPHER_CTX_set_params_onLeave(evp_cipher_ctx_ptr, ossl_param_data, ossl_param_key, ossl_param_salt, ossl_param_tls_mac_size, ossl_param_tls_version), retval>]]:
 	[ ] --[ ]-> [ ]		
@@ -731,7 +731,7 @@ rule EVP_CIPHER_CTX_set_params [no-decomp, trigger=[
 
 // Rule used by <No tested setup>
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-rule EVP_CIPHER_CTX_reset_INIT [no-decomp, trigger=[
+rule EVP_CIPHER_CTX_reset_INIT [trigger=[
 	<EVP_CIPHER_CTX_reset_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CIPHER_CTX_reset_onLeave(cipher_ctx_ptr), retval>]]:
 	[ EVP_CipherInit_ex(cipher_ctx_ptr, iv, key) ] --[ ]-> [ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ]	
@@ -739,7 +739,7 @@ rule EVP_CIPHER_CTX_reset_INIT [no-decomp, trigger=[
 
 // Rule used by nginx-tls12-openssl, apache-tls12-openssl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-boringssl, nginx-libressl, apache-openssl, python-openssl
-rule EVP_CIPHER_CTX_reset_NEW [no-decomp, trigger=[
+rule EVP_CIPHER_CTX_reset_NEW [trigger=[
 	<EVP_CIPHER_CTX_reset_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CIPHER_CTX_reset_onLeave(cipher_ctx_ptr), retval>]]:
 	[ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ] --[ ]-> [ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ]	
@@ -748,7 +748,7 @@ rule EVP_CIPHER_CTX_reset_NEW [no-decomp, trigger=[
 
 // Rule used by <No tested setup>
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-rule EVP_CIPHER_CTX_reset_FINISHED [no-decomp, trigger=[
+rule EVP_CIPHER_CTX_reset_FINISHED [trigger=[
 	<EVP_CIPHER_CTX_reset_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CIPHER_CTX_reset_onLeave(cipher_ctx_ptr), retval>]]:
 	[ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, tag, iv, key, description, enc, aad, invalue, outvalue) ] --[ ]-> 
@@ -757,7 +757,7 @@ rule EVP_CIPHER_CTX_reset_FINISHED [no-decomp, trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, apache-openssl
 // Rule not used by nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-tls12-openssl, python-openssl
-rule EVP_CIPHER_CTX_reset_FINISHED [no-decomp, trigger=[
+rule EVP_CIPHER_CTX_reset_FINISHED [trigger=[
 	<EVP_CIPHER_CTX_reset_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CIPHER_CTX_reset_onLeave(cipher_ctx_ptr), retval>]]:
 	[ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, tag, iv, key, aad, description, invalue, outvalue) ] --[ ]-> 
@@ -767,7 +767,7 @@ rule EVP_CIPHER_CTX_reset_FINISHED [no-decomp, trigger=[
 // as this rule is triggered after an update event, it was not yet printed; thus we print it now
 // Rule used by nginx-tls12-openssl, apache-tls12-openssl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-boringssl, nginx-libressl, apache-openssl, python-openssl
-rule EVP_CIPHER_CTX_free_encrypt_UPDATED [no-decomp, trigger=[
+rule EVP_CIPHER_CTX_free_encrypt_UPDATED [trigger=[
 	<EVP_CIPHER_CTX_free_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CIPHER_CTX_free_onLeave(cipher_ctx_ptr), retval>]]:
 	[ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, 'encrypting', invalue, outvalue, '0x00')  ] --[ PPEvent(<encrypt(description, iv, key, invalue), outvalue>) ]-> [ ]			
@@ -777,7 +777,7 @@ rule EVP_CIPHER_CTX_free_encrypt_UPDATED [no-decomp, trigger=[
 // 		still it was not yet printed; thus we print it now
 // Rule used by nginx-tls12-openssl, apache-tls12-openssl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-boringssl, nginx-libressl, apache-openssl, python-openssl
-rule EVP_CIPHER_CTX_free_decrypt_UPDATED [no-decomp, trigger=[
+rule EVP_CIPHER_CTX_free_decrypt_UPDATED [trigger=[
 	<EVP_CIPHER_CTX_free_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CIPHER_CTX_free_onLeave(cipher_ctx_ptr), retval>]]:
 	[ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, 'decrypting', invalue, outvalue, '0x00')  ] --[ PPEvent(<decrypt(description, iv, key, invalue), outvalue>) ]-> [ ]			
@@ -786,7 +786,7 @@ rule EVP_CIPHER_CTX_free_decrypt_UPDATED [no-decomp, trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, apache-openssl, python-openssl
 // Rule not used by nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-tls12-openssl
-rule EVP_CIPHER_CTX_free_FINISHED [no-decomp, trigger=[
+rule EVP_CIPHER_CTX_free_FINISHED [trigger=[
 	<EVP_CIPHER_CTX_free_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CIPHER_CTX_free_onLeave(cipher_ctx_ptr), retval>]]:
 	[ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, iv, key, description, enc, aad, invalue, outvalue)  ] --[ ]-> [ ]			
@@ -795,7 +795,7 @@ rule EVP_CIPHER_CTX_free_FINISHED [no-decomp, trigger=[
 
 // Rule used by <No tested setup>
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-rule EVP_CIPHER_CTX_free_FINISHED [no-decomp, trigger=[
+rule EVP_CIPHER_CTX_free_FINISHED [trigger=[
 	<EVP_CIPHER_CTX_free_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CIPHER_CTX_free_onLeave(cipher_ctx_ptr), retval>]]:
 	[ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, tag, iv, key, description, enc, aad, invalue, outvalue)  ] --[ ]-> [ ]			
@@ -804,7 +804,7 @@ rule EVP_CIPHER_CTX_free_FINISHED [no-decomp, trigger=[
 // X509 which is used for client certificate verification
 // Rule used by nginx-mtls-openssl
 // Rule not used by nginx-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-rule X509_STORE_CTX_get_error [no-decomp, trigger=[
+rule X509_STORE_CTX_get_error [trigger=[
 	<X509_STORE_CTX_get_error_onEnter(x509_store_ctx_ptr), <>>, 
 	<X509_STORE_CTX_get_error_onLeave(x509_store_ctx_ptr, return_value_mapping), retval>]]:
 	[ ] --[ ]-> [ ]			
@@ -818,14 +818,14 @@ end
 // TO REMOVE DUE TO MISSING CONTEXT
 
 
-// rule EVP_CIPHER_CTX_reset_UPDATE [no-decomp, trigger=[
+// rule EVP_CIPHER_CTX_reset_UPDATE [trigger=[
 // 	<EVP_CIPHER_CTX_reset_onEnter(cipher_ctx_ptr), <>>, 
 // 	<EVP_CIPHER_CTX_reset_onLeave(cipher_ctx_ptr), retval>]]:
 // 	[ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, enc, invalue, outvalue) ] --[ ]-> [ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ]		
 
 
 
-// rule EVP_CipherInit_ex__from_CipherFinal_ex_tag [no-decomp, trigger=[
+// rule EVP_CipherInit_ex__from_CipherFinal_ex_tag [trigger=[
 // 	<EVP_CipherInit_ex_onEnter(cipher_ctx_ptr), <>>, 
 // 	<EVP_CipherInit_ex_onLeave(cipher_ctx_ptr, iv, '0x00', enc_readable), retval>]]:
 // 	[ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, tag, old_iv, key, aad, description, invalue, outvalue) ] --[ ]-> [ EVP_CipherInit_ex(cipher_ctx_ptr, iv, key) ]	
@@ -834,15 +834,15 @@ end
 
 
 
-// rule EVP_CIPHER_CTX_free_INIT [no-decomp, trigger=[
+// rule EVP_CIPHER_CTX_free_INIT [trigger=[
 // 	<EVP_CIPHER_CTX_free_onEnter(cipher_ctx_ptr), <>>, 
 // 	<EVP_CIPHER_CTX_free_onLeave(cipher_ctx_ptr), retval>]]:
 // 	[ EVP_CipherInit_ex(cipher_ctx_ptr, iv, key) ] --[ ]-> [ ]	
-// rule EVP_CIPHER_CTX_free_UPDATE [no-decomp, trigger=[
+// rule EVP_CIPHER_CTX_free_UPDATE [trigger=[
 // 	<EVP_CIPHER_CTX_free_onEnter(cipher_ctx_ptr), <>>, 
 // 	<EVP_CIPHER_CTX_free_onLeave(cipher_ctx_ptr), retval>]]:
 // 	[ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, enc, invalue, outvalue, aad) ] --[ PPEvent(<enc(iv, key, invalue), outvalue>) ]-> [ ]		
-// rule EVP_CIPHER_CTX_free_FINISHED [no-decomp, trigger=[
+// rule EVP_CIPHER_CTX_free_FINISHED [trigger=[
 // 	<EVP_CIPHER_CTX_free_onEnter(cipher_ctx_ptr), <>>, 
 // 	<EVP_CIPHER_CTX_free_onLeave(cipher_ctx_ptr), retval>]]:
 // 	[ EVP_CipherFinal_ex_PRINTED(cipher_ctx_ptr, iv, key, aad, description, invalue, outvalue) ] --[ ]-> [ ]			

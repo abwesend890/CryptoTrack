@@ -49,7 +49,7 @@ rule writev[trigger=[<writev(srcFd, data), <>>]]:
 
 
 // -----------------------------------------------
-// EVP_Q_mac
+// HMAC
 // -----------------------------------------------
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, apache-openssl, python-openssl
@@ -77,10 +77,9 @@ rule HMAC_Init_ex[trigger=[
 	[ HmacContextInit(hmac_ctx_ptr, md_ptr, key) ]	
 
 
-// DigestUpdate is a inner function called by HMAC_Update
-// we use 4 triggers here due to TCO preventing CryptoTrack to hide DigestUpdate
 // Rule used by nginx-libressl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, apache-openssl, apache-tls12-openssl, python-openssl
+// We use four triggers here because tail-call optimization makes DigestUpdate show up in the trace.
 rule HMAC_Update[trigger=[
 	<HMAC_Update_onEnter(hmac_ctx_ptr, data), <>>, 
 	<EVP_DigestUpdate_onEnter(md_ctx_ptr, data, cnt), <>>, 
@@ -210,20 +209,26 @@ rule EVP_KDF_CTX_new[trigger=[
 	[ ] --[ ]-> [ EVP_KDF_CTX_new(retval) ]	
 
 
+// We separate the TLS12 and TLS13 rules because the TLS12 variant emits additional arguments.
 // Rule used by nginx-tls12-openssl, apache-tls12-openssl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-boringssl, nginx-libressl, apache-openssl, python-openssl
 rule EVP_KDF_derive_TLS_12[trigger=[
 	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
-	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, alg_name ,outkey, ossl_param_data, ossl_param_digest, ossl_param_key, ossl_param_salt, ossl_param_secret, ossl_param_seed, ossl_param_seed_1, ossl_param_seed_2, ossl_param_seed_3, ossl_param_seed_4), retval>]]:
-	[ EVP_KDF_CTX_new(kdf_ctx_ptr) ] --[PPEvent(<EVP_KDF_derive_TLS12(alg_name, ossl_param_data, ossl_param_digest, ossl_param_key, ossl_param_salt, ossl_param_secret, ossl_param_seed, ossl_param_seed_1, ossl_param_seed_2, ossl_param_seed_3, ossl_param_seed_4), <outkey>>)]-> [ EVP_KDF_CTX_new(kdf_ctx_ptr) ]	
+	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, alg_name, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, ossl_param_salt, ossl_param_secret, ossl_param_seed, ossl_param_seed_1, ossl_param_seed_2, ossl_param_seed_3, ossl_param_seed_4), retval>]]:
+	[ EVP_KDF_CTX_new(kdf_ctx_ptr) ] 
+	--[PPEvent(<EVP_KDF_derive_TLS12(alg_name, ossl_param_data, ossl_param_digest, ossl_param_key, ossl_param_salt, ossl_param_secret, ossl_param_seed, ossl_param_seed_1, ossl_param_seed_2, ossl_param_seed_3, ossl_param_seed_4), <outkey>>)]-> 
+	[ EVP_KDF_CTX_new(kdf_ctx_ptr) ]	
 
 
+// We separate the TLS12 and TLS13 rules because the TLS12 variant emits additional arguments.
 // Rule used by nginx-openssl, nginx-mtls-openssl, apache-openssl, python-openssl
 // Rule not used by nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-tls12-openssl
 rule EVP_KDF_derive_TLS_13[trigger=[
 	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
 	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, alg_name, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, ossl_param_label, ossl_param_mode, ossl_param_prefix, ossl_param_salt), retval>]]:
-	[ EVP_KDF_CTX_new(kdf_ctx_ptr) ] --[PPEvent(<EVP_KDF_derive_TLS_13(alg_name, ossl_param_data, ossl_param_digest, ossl_param_key, ossl_param_label, ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>)]-> [ EVP_KDF_CTX_new(kdf_ctx_ptr) ]	
+	[ EVP_KDF_CTX_new(kdf_ctx_ptr) ] 
+	--[PPEvent(<EVP_KDF_derive_TLS_13(alg_name, ossl_param_data, ossl_param_digest, ossl_param_key, ossl_param_label, ossl_param_mode, ossl_param_prefix, ossl_param_salt), <outkey>>)]-> 
+	[ EVP_KDF_CTX_new(kdf_ctx_ptr) ]	
 
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, apache-openssl, apache-tls12-openssl, python-openssl
@@ -278,7 +283,7 @@ rule RAND_bytes [trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by nginx-boringssl
-rule NewDigestContext_OPENSSL [trigger=[
+rule NewDigestContext [trigger=[
 	<EVP_MD_CTX_new_onEnter(), <>>, 
 	<EVP_MD_CTX_new_onLeave(), <evp_md_ctx_ptr>>]]:
 	[ ] --[ ]-> [ DigestContextNew(evp_md_ctx_ptr) ]	
@@ -286,7 +291,7 @@ rule NewDigestContext_OPENSSL [trigger=[
 
 // Rule used by nginx-boringssl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-rule NewDigestContext_BORINGSSL [trigger=[
+rule NewDigestContext_alternative [trigger=[
 	<EVP_MD_CTX_init_onEnter(evp_md_ctx_ptr), <>>, 
 	<EVP_MD_CTX_init_onLeave(evp_md_ctx_ptr), <evp_md_ctx_ptr>>]]:
 	[ ] --[ ]-> [ DigestContextNew(evp_md_ctx_ptr) ]	
@@ -494,7 +499,7 @@ rule EVP_CipherInit_ex_NoKey_NoIV [trigger=[
 	[ ] --[ ]-> [ ]		
 
 
-// we want to obseve in which cases we work on a fresh cipher, this fact helps
+// We track this fact to identify cases where the system operates on a fresh cipher and to reduce non-determinism during rewriting.
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by nginx-boringssl, nginx-libressl
 rule EVP_CIPHER_CTX_new [trigger=[
@@ -649,7 +654,7 @@ rule EVP_CipherUpdate_encrypt [trigger=[
 // we use Neq to prevent this rule being chosen in the TLS13 cases
 // Rule used by nginx-tls12-openssl, apache-tls12-openssl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-boringssl, nginx-libressl, apache-openssl, python-openssl
-rule EVP_CipherUpdate1 [trigger=[
+rule EVP_CipherUpdate_start [trigger=[
 	<EVP_CipherUpdate_onEnter(cipher_ctx_ptr, description, enc, invalue, out_ptr), <>>, 
 	<EVP_CipherUpdate_onLeave(cipher_ctx_ptr, description, enc, invalue, out_ptr, outlen, outvalue), retval>]]:
 	[ EVP_CipherInit_ex(cipher_ctx_ptr, iv, key) ] --[ Neq(iv, '0x00'), Neq(key, '0x00'), Neq(out_ptr, '0x00')]-> [ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, enc, invalue, outvalue, '0x00')  ]	
@@ -657,7 +662,7 @@ rule EVP_CipherUpdate1 [trigger=[
 
 // Rule used by nginx-tls12-openssl, apache-tls12-openssl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-boringssl, nginx-libressl, apache-openssl, python-openssl
-rule EVP_CipherUpdateCont [trigger=[
+rule EVP_CipherUpdate_cont [trigger=[
 	<EVP_CipherUpdate_onEnter(cipher_ctx_ptr, description, enc, invalue, out_ptr), <>>, 
 	<EVP_CipherUpdate_onLeave(cipher_ctx_ptr, description, enc, invalue, out_ptr, outlen, outvalue), retval>]]:
 	[ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, enc, invalue_old, outvalue_old, aad) ] --[ ]-> [ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, enc, cat(byte(invalue_old), byte(invalue)), cat(byte(outvalue_old), byte(outvalue)), aad) ]	

@@ -190,6 +190,7 @@ rule EVP_PKEY_CTX_free[trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by <No tested setup>
+// Instrumentation is present, thus we require a pass-through rule
 rule EVP_PKEY_free[trigger=[
 	<EVP_PKEY_free_onEnter(pkey_ctx_ptr), <>>, 
 	<EVP_PKEY_free_onLeave(pkey_ctx_ptr), retval>]]:

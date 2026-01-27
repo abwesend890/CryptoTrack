@@ -210,10 +210,9 @@ rule EVP_KDF_CTX_new[trigger=[
 	[ ] --[ ]-> [ EVP_KDF_CTX_new(retval) ]	
 
 
-// We separate the TLS12 and TLS13 rules because the TLS12 variant emits additional arguments.
 // Rule used by nginx-tls12-openssl, apache-tls12-openssl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-boringssl, nginx-libressl, apache-openssl, python-openssl
-rule EVP_KDF_derive_TLS_12[trigger=[
+rule EVP_KDF_derive_legacyPRF[trigger=[
 	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
 	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, alg_name, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, ossl_param_salt, ossl_param_secret, ossl_param_seed, ossl_param_seed_1, ossl_param_seed_2, ossl_param_seed_3, ossl_param_seed_4), retval>]]:
 	[ EVP_KDF_CTX_new(kdf_ctx_ptr) ] 
@@ -221,10 +220,9 @@ rule EVP_KDF_derive_TLS_12[trigger=[
 	[ EVP_KDF_CTX_new(kdf_ctx_ptr) ]	
 
 
-// We separate the TLS12 and TLS13 rules because the TLS12 variant emits additional arguments.
 // Rule used by nginx-openssl, nginx-mtls-openssl, apache-openssl, python-openssl
 // Rule not used by nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-tls12-openssl
-rule EVP_KDF_derive_TLS_13[trigger=[
+rule EVP_KDF_derive_HKDF[trigger=[
 	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
 	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, alg_name, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, ossl_param_label, ossl_param_mode, ossl_param_prefix, ossl_param_salt), retval>]]:
 	[ EVP_KDF_CTX_new(kdf_ctx_ptr) ] 

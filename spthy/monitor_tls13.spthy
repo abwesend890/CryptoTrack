@@ -28,28 +28,28 @@ rule Setup [trigger=[<setup(), <>>]]:
 // ------ RANDOMNESS ----------
 // ----------------------------
 
-// Captures the generation of any fresh random material (entropy) by the process.
+// Captures the generation of any fresh random material by the process.
 // This includes ServerHello nonces and potentially Session Ticket IVs, and obfuscation values
 // (e.g., ticket_age_add).
 rule registerEntropy [trigger=[<newRandom(), <data>>]]:
     [ ] --[ ]-> [ RandomData(data) ]
 
 
-
 // ----------------------------
 // ------ HASH ----------------
 // ----------------------------
 
-// If the server directly responds with a ServerHello (and no HelloRetryRequest)
-// then the transcript hash is build as follows: Transcript-Hash(M1, M2, ... Mn) = Hash(M1 || M2 || ... || Mn)
+// In the absence of a HelloRetryRequest, the transcript hash corresponds 
+// to the hash of the serialized concatenation of all handshake messages.
+// Formula: Transcript-Hash(M1, ..., Mn) = Hash(M1 || ... || Mn)
 rule hash_initial_client_hello_and_server_hello [trigger=[<hash(mdName, indata), <outdata>>]]:
 	let 
-		// get the content from the record and verify that the initial hash's input is equal to first received ClientHello
+		// retrieve the record content and verify that the initial hash input matches the first received ClientHello
 		client_hello_transcript_by_network = slice(tls_record_by_network, '5', '0')
-		// this step verified that client_hello_transcript_by_network matches client_hello_transcript_by_hash
+		// this step verifies that client_hello_transcript_by_network matches the start of the hash input
 		indata = cat(byte(client_hello_transcript_by_network), byte(server_hello_transcript_by_hash))
-		// server_hello_transcript_by_hash has only been retrieved from the hash and needs to be matched to the network part
-		// the output is used in s hs traffic
+		// server_hello_transcript_by_hash has only been retrieved from the hash 
+		// it needs to be matched to the network part
 	in
 	[ CLIENT_HELLO_RECORD_BY_NETWORK_1(tls_record_by_network) ] 
 	--[ ]-> 

@@ -20,6 +20,9 @@ macros:
 // ----------------------------
 // ------ SETUP RULES----------
 // ----------------------------
+
+// Rule used by nginx-openssl, apache-openssl
+// Rule not used by <No tested setup>
 rule Setup [trigger=[<setup(), <>>]]:
 	[ ] --[ ]-> [ CLIENT_HELLO_SETUP() ]
 
@@ -31,6 +34,8 @@ rule Setup [trigger=[<setup(), <>>]]:
 // Captures the generation of any fresh random material by the process.
 // This includes ServerHello nonces and potentially Session Ticket IVs, and obfuscation values
 // (e.g., ticket_age_add).
+// Rule used by nginx-openssl, apache-openssl
+// Rule not used by <No tested setup>
 rule registerEntropy [trigger=[<newRandom(), <data>>]]:
     [ ] --[ ]-> [ RandomData(data) ]
 
@@ -60,30 +65,34 @@ rule hash_initial_client_hello_and_server_hello [trigger=[<hash(mdName, indata),
 
 
 
+// In the event of a HelloRetryRequest, the initial ClientHello is replaced 
+// by a special synthetic message_hash.
+// Transcript-Hash(CH1, HRR, CH2, ...) = Hash(message_hash(CH1) || HRR || CH2 ...)
 rule hash_initial_client_hello_and_hello_retry_request [trigger=[<hash(mdName, indata), <outdata>>]]:
 	let 
-		// get the content from the record and verify that the initial hash's input is equal to first received ClientHello
+		// retrieve the record content and verify that the initial hash input equals the first received ClientHello
 		indata = slice(tls_record_by_network, '5', '0')
 	in
 	[ CLIENT_HELLO_RECORD_BY_NETWORK_1(tls_record_by_network) ] --[ ]-> [ INITIAL_CLIENT_HELLO_HASH(outdata) ]
 
 
 rule hash_server_hello_after_hello_retry_request [trigger=[<hash(mdName, indata), <outdata>>]]:
-	// we cannot just slice as in fristHash as we have two messages parsed here (extra change cipher spec), 
-	// possible if we also slice away the CSS, but we just rely on the parser
+	// we cannot slice as in firstHash because two messages are parsed here, including an extra ChangeCipherSpec
+	// slicing would require removing the ChangeCipherSpec; we rely on the parser instead
 	let 
-		// we assemble the first part of the transcript
-		// the pre_server_hello_transcript contains 
-		//   the first ClientHello, the HelloRetryRequest (sent by the server) and the second ClientHello
+	// we assemble the first part of the transcript
+	// the pre_server_hello_transcript contains the first ClientHello
+	// it contains the HelloRetryRequest sent by the server
+	// it contains the second ClientHello
 		pre_server_hello_transcript_by_network = cat(
-							byte('0xfe'),  // message hash constant
-							byte('0x0000'), // constant separator
-							byte('0x30'),  // length of message hash (may differ with other algs?) (length of CH hash or the whole next)
-							byte(client_hello_1_hash), // even though is comes from the hash function, we verified that the hash function's input was transmitted
+							byte('0xfe'),  // Handshake Type: message_hash (254)
+							byte('0x000030'), // Length
+							byte(client_hello_1_hash), // Even though the data originates from the hash function, we verify that the hash input was also transmitted.
 							byte(hello_retry_request_by_network),
 							byte(client_hello_2_by_network))
-		// we match the assembled pre_server_hello_transcript_by_network against the hashed indata and assume the rest to be a server hello transcript
-		// later, we match this sh_transcript against the actual network traffic
+		// we match the assembled pre_server_hello_transcript_by_network against the hashed input
+		// we assume the remaining data forms the ServerHello transcript
+		// later, we match this transcript against the network traffic
 		indata = cat(byte(pre_server_hello_transcript_by_network), byte(sh_transcript_by_hash))
 	in
 	[ 
@@ -123,6 +132,7 @@ in
 		C_HS_TRAFFIC_DATA_FOR_KEY_SCHEDULE(outdata)
 	]
 
+
 rule hash_full_certificate_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
 	let 
 		indata = cat(byte(full_server_hello_transcript), byte(encrypted_extensions_and_certificate_transcript))
@@ -137,7 +147,6 @@ rule hash_full_certificate_transcript [trigger=[<hash(mdName, indata), <outdata>
 		  // CertificateVerify:  A signature over the value Transcript-Hash(Handshake Context, Certificate).
 		DIGEST_FOR_SIGNATURE(indata, outdata),
 		FULL_CERTIFICATE_TRANSCRIPT(indata)
-		// DEBUG_ENCRYPTED_EXTENSIONS_CERTIFICATE_TRANSCRIPT(encrypted_extensions_and_certificate_transcript)
 	]
 
 
@@ -150,8 +159,6 @@ rule hash_full_certificate_verify_transcript [trigger=[<hash(mdName, indata), <o
 	] 
 	--[	]-> 
 	[ 
-		DEBUG_CERTIFICATE_VERIFY_TRANSCRIPT_BY_HASH(certificate_verify_transcript),
-		// the result of the hash function is used as input data for the HMAC operation
 		FULL_CERTIFICATE_VERIFY_TRANSCRIPT_DIGEST_FOR_HMAC_SERVER(indata, outdata),
 		FULL_CERTIFICATE_VERIFY_TRANSCRIPT(indata)
 	]
@@ -167,15 +174,11 @@ rule hash_full_server_finished_transcript [trigger=[<hash(mdName, indata), <outd
 		// AEAD and AEAD_TAGGED are redundant currently afaik
 		// AEAD(invalue, outvalue, tag),
 		// AEAD_TAGGED(invalue, outvalue_tagged),
-		// DEBUG_ENCRYPTION_INDATA2(full_certificate_verify_transcript_to_be_encrypted),
 		FULL_CERTIFICATE_VERIFY_TRANSCRIPT(full_certificate_verify_transcript)
 	] 
 	// --[	Eq(encryption_input_full_certificate_verify_transcript, full_certificate_verify_transcript) ]-> 
 	--[	]-> 
 	[ 
-		// DEBUG_NOW_1(encryption_input_full_certificate_verify_transcript),
-		// DEBUG_NOW_2(full_certificate_verify_transcript),
-		DEBUG_SERVER_FINISHED_TRANSCRIPT_BY_HASH(finished_transcript),
 		// the result of the hash function is used as input data for the HMAC operation
 		FULL_CERTIFICATE_VERIFY_TRANSCRIPT_DIGEST_FOR_HMAC_CLIENT(indata, outdata),
 		FULL_SERVER_FINISHED_TRANSCRIPT_HASH(outdata), FULL_SERVER_FINISHED_TRANSCRIPT_HASH(outdata),
@@ -188,8 +191,6 @@ rule copy_full_server_finished_transcript_hash [trigger=[<hash(mdName, indata), 
 		indata = cat(byte(full_certificate_verify_transcript), byte(finished_transcript))
 	in
 	[ 
-		// FULL_SERVER_FINISHED_TRANSCRIPT_HASH(outdata),
-		// FINISHED_TRANSCRIPT_BY_HASH(finished_transcript),
 		FULL_CERTIFICATE_VERIFY_TRANSCRIPT_FOR_COPY(full_certificate_verify_transcript),
 		FULL_SERVER_FINISHED_TRANSCRIPT_FOR_HASH_1(full_finished_transcript)
 	 ] 
@@ -207,7 +208,7 @@ rule hash_client_finished_transcript [trigger=[<hash(mdName, indata), <outdata>>
 	in
 	[ FULL_SERVER_FINISHED_TRANSCRIPT_FOR_HASH_2(full_server_finished_transcript) ] 
 	--[]-> 
-	[ DEBUG_CLIENT_FINISHED_TRANSCRIPT_BY_HASH(client_finished_transcript) ]
+	[ ]
 
 // NETWORK TRAFFIC
 
@@ -352,8 +353,7 @@ rule SendHelloRetryRequestAndChangeCipherSpec [trigger=[<send(), <data>>]]:
 	] 
 	--[ Eq(hrr_name, 'hello_retry_request')]-> 
 	[ 
-		Send(data), ParsedSend(hrr_message), CAN_RECEIVE_CLIENT_HELLO(), 
-		DEBUG_SERVER_HELLO_RETRY_REQUEST(hrr_object),  
+		CAN_RECEIVE_CLIENT_HELLO(), 
 		HELLO_RETRY_REQUEST_BY_NETWORK(hrr_raw_transmitted)
 	]
 
@@ -516,20 +516,7 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		Eq(sh_random, fresh_generated_random_data)
 	]-> 
 	[ 
-		DEBUG_CERTIFICATE_RECORD_HANDSHAKE_MESSAGE_DECRYPTED(certificate_encryption_input),
-		CAN_RECEIVE_FINISHED(),
-		Send(data), 
-		ParsedSend(message_container), 
-		DEBUG_certificate_verify_encryption_input(certificate_verify_encryption_input_matched_by_encrypted_network_message),
-		DEBUG_COMPUTED_SIGNATURE(computed_signature),
-		DEBUG_SIGNATURE_USED_IN_NETWORK_TRANSMISSION(signature_used_in_network_transmission_with_content_type),
-		DEBUG_SERVER_HELLO(sh_object),
-		DEBUG_SH_RAW_TRANSMITTED(server_hello_by_network),
-
-		// DEBUG_PARSED_ENCRYPTED_APP_DATA_EE(network_transmitted_encrypted_extensions_with_tag),
-		DEBUG_PARSED_ENCRYPTED_APP_DATA_C(enc_certificate)
-		// DEBUG_PARSED_ENCRYPTED_APP_DATA_CV(enc_certificate_verify),
-		// DEBUG_PARSED_ENCRYPTED_APP_DATA_F(enc_finished)
+		CAN_RECEIVE_FINISHED()
 	]
 
 
@@ -554,13 +541,13 @@ rule ReceivedFinishedAndContent [trigger=[<receive(), <data>>]]:
 	[ CAN_RECEIVE_FINISHED() ] 
 	--[ ]-> 
 	[ 
-		DEBUG_MESSAGE_CONTAINER_NOW(application_data_container_2),
 		CLIENT_FINISHED_TRANSCRIPT_BY_NETWORK(finished_transcript),
 		ENCRYPTED_APPLICATION_DATA(application_data_transcript_1),
 		ENCRYPTED_APPLICATION_DATA(application_data_transcript_2),
 		ENCRYPTED_APPLICATION_DATA(application_data_transcript_3),
 		ENCRYPTED_APPLICATION_DATA(application_data_transcript_4),
-		!CAN_SEND_APPLICATION_DATA(), !CAN_RECEIVE_APPLICATION_DATA() 
+		!CAN_SEND_APPLICATION_DATA(), 
+		!CAN_RECEIVE_APPLICATION_DATA() 
 	]
 
 
@@ -586,10 +573,7 @@ rule SendApplicationData [trigger=[<send(), <data>>]]:
 	--[ 
 		Eq(encrypted_application_data_by_network, encrypted_application_data) 
 	]-> 
-	[ 
-		// DEBUG_PLAIN_NEW_SESSION_TICKET_CONTENT(plain_application_data),
-		DEBUG_SENT_PLAIN(plain_application_data)
-	]
+	[ ]
 
 
 
@@ -628,19 +612,15 @@ rule HMAC_server[no-decomp, trigger=[<HMAC(subalg, key, indata), <out>>]]:
 		KDF_s_finished_secret(key), 
 		// assert correct indata is used, indata is the digest message here
 		FULL_CERTIFICATE_VERIFY_TRANSCRIPT_DIGEST_FOR_HMAC_SERVER(hashed_data, indata)
-		// TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(hashed_data, indata) 
 	] 
 	--[]-> 
 	[ 
 		HMAC_server(indata, out)
-		// We keep this for later verification
-		// TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(hashed_data, indata) 
 	]	
 
 
 rule HMAC_client[no-decomp, trigger=[<HMAC(subalg, key, indata), <out>>]]:
-	[ // TO_BE_VERIFIED_AT_SEND_hashed_with_plain_app_data(hashed_data, indata) 
-		KDF_c_finished_secret(key),
+	[ KDF_c_finished_secret(key),
 		FULL_CERTIFICATE_VERIFY_TRANSCRIPT_DIGEST_FOR_HMAC_CLIENT(hashed_data, indata),
 		PLAIN_CLIENT_FINISHED(handshake_plain_client_finished_message)
 	] 
@@ -670,8 +650,7 @@ rule EVP_DigestSign[no-decomp, trigger=[<DigestSign(md_name, rsa_private_key_par
 		tbs_data = cat(byte(padding, '64'), byte(prefix, '34'), byte(digest))
 	in
 	[ DIGEST_FOR_SIGNATURE(indata, digest) ] --[ ]-> 
-	[ DEBUG_signed(ltkS(private_key), tbs_data, sig_data), 
-		SIGNATURE_OUTPUT(sig_data) ]
+	[ SIGNATURE_OUTPUT(sig_data) ]
 	
 
 
@@ -851,7 +830,6 @@ rule dec_aead_hs [trigger=[<dec_aead(description, iv, key, tag, aad, invalue), o
 	--[ Eq(client_finished_transcript, cat(byte(invalue), byte(tag)))
 	]-> 
 	[ 
-		// DEBUG_DecryptedHandshakeAAD(aad, invalue, outvalue, tag), 
 		PLAIN_CLIENT_FINISHED(outvalue) ]	
 
 
@@ -866,8 +844,7 @@ rule dec_aead_ap_init [trigger=[<dec_aead(description, nonce, key, tag, aad, inv
 		ClientSequenceNr(clientSequenceNr),
 		ENCRYPTED_APPLICATION_DATA(invalue_with_tag_network)
 	] --[ Eq(invalue_with_tag_computed, invalue_with_tag_network) ]-> 
-	[ ClientSequenceNr(clientSequenceNr_inc), 
-		DEBUG_RECEIVED_PLAIN(outvalue) ]	
+	[ ClientSequenceNr(clientSequenceNr_inc) ]	
 
 
 rule dec_aead_ap_cont [trigger=[<dec_aead(description, nonce, key, tag, aad, invalue), outvalue>]]:
@@ -881,8 +858,7 @@ rule dec_aead_ap_cont [trigger=[<dec_aead(description, nonce, key, tag, aad, inv
 		!KDF_c_ap_traffic_iv(iv),
 		ENCRYPTED_APPLICATION_DATA(invalue_with_tag_network)
 	] --[ Neq(sqNr, '0x00'), Eq(invalue_with_tag_computed, invalue_with_tag_network)  ]-> 
-	[ ClientSequenceNr(sqNr_inc), 
-		DEBUG_RECEIVED_PLAIN(outvalue)]	
+	[ ClientSequenceNr(sqNr_inc) ]	
 
 
 

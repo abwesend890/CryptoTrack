@@ -662,10 +662,6 @@ rule EVP_DigestSign[no-decomp, trigger=[<DigestSign(md_name, rsa_private_key_par
 // 	mode 1 is HKDF extract
 //  mode 2 is HKDF expand
 
-// // relevant information of this event is already retrieved through EVP_PKEY_derive_emphemeral_secret
-// rule EVP_PKEY_keygen [trigger=[<keygen(pkey_sn_id), <seed, generator, private_key, public_key>>]]:
-// 	[ ] --[ ]-> [ Keygen(seed, generator, private_key, public_key) ]
-
 // the EphemeralSecret is the shared key used for derivations, the seed is, in this showcase a fixed constant for secp521r1 (d09e8800291cb85396cc6717393284aaa0da64ba)
 rule EVP_PKEY_derive_emphemeral_secret [trigger=[<derive_shared_secret(pkey_sn_id, seed, generator, private_key, public_key, peer_public_key), <outkey>>]]:
 	[ CLIENT_KEY_EXCHANGE(peer_public_key) ] --[ ]-> [ PeerPublicKey(peer_public_key), PublicKey(public_key), EphemeralSecret(outkey) ]	
@@ -779,6 +775,7 @@ rule enc_aead_hs_init [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
 	--[]-> 
 	[ ServerHandshakeSequenceNr(serverSequenceNr_inc),  
 		AEAD_TAGGED(invalue, cat(byte(outvalue), byte(tag))) ]
+
 
 rule enc_aead_hs_cont [trigger=[<enc_aead(description, nonce, key, tag, aad, invalue), outvalue>]]:
 	let 

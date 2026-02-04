@@ -2,6 +2,8 @@ theory TLS13Rewrite
 
 begin
 
+// The notes indicating whether a rule was applied exclude the HelloRetryRequest flow; instead nginx answered with a direct ServerHello
+
 // -----------------------------------------------
 // Network Calls
 // -----------------------------------------------

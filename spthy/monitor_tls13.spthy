@@ -53,12 +53,12 @@ rule registerEntropy [trigger=[<newRandom(), <data>>]]:
 // Rule not used by nginx-openssl
 rule hash_initial_client_hello_and_server_hello [trigger=[<hash(mdName, indata), <outdata>>]]:
 	let 
-		// retrieve the record content and verify that the initial hash input matches the first received ClientHello
+		// Retrieve the record content and verify that the initial hash input matches the first received ClientHello.
 		ch_transcript_by_network = slice(tls_record_by_network, '5', '0')
-		// this step verifies that ch_transcript_by_network matches the start of the hash input
+		// This step verifies that ch_transcript_by_network matches the beginning of the hash input.
 		indata = cat(byte(ch_transcript_by_network), byte(server_hello_transcript_by_hash))
-		// server_hello_transcript_by_hash has only been retrieved from the hash 
-		// it needs to be matched to the network part
+		// server_hello_transcript_by_hash is retrieved solely from the hash.
+		// Therefore, it must be matched to the network-derived transcript.
 	in
 	[ CLIENT_HELLO_RECORD_BY_NETWORK_1(tls_record_by_network) ] 
 	--[ ]-> 
@@ -103,38 +103,33 @@ rule hash_server_hello_after_hello_retry_request [trigger=[<hash(mdName, indata)
 		// later, we match this transcript against the network traffic
 		indata = cat(byte(pre_server_hello_transcript_by_network), byte(sh_transcript_by_hash))
 	in
-	[ 
-		INITIAL_CLIENT_HELLO_HASH(client_hello_1_hash), 
+	[ INITIAL_CLIENT_HELLO_HASH(client_hello_1_hash), 
 		HELLO_RETRY_REQUEST_BY_NETWORK(hello_retry_request_by_network),
-		CLIENT_HELLO_2_BY_NETWORK(client_hello_2_by_network) 
-	] 
-		--[ ]-> 
-	[ 
-		CLIENT_HELLO_TRANSCRIPT_BY_NETWORK(pre_server_hello_transcript_by_network),
+		CLIENT_HELLO_2_BY_NETWORK(client_hello_2_by_network) ] --[ ]-> 
+	[ CLIENT_HELLO_TRANSCRIPT_BY_NETWORK(pre_server_hello_transcript_by_network),
 		SERVER_HELLO_TRANSCRIPT_BY_HASH(sh_transcript_by_hash),
 		FULL_SERVER_HELLO_TRANSCRIPT_BY_HASH(indata),
-		S_HS_TRAFFIC_DATA_FOR_KEY_SCHEDULE(outdata)
-	]
+		S_HS_TRAFFIC_DATA_FOR_KEY_SCHEDULE(outdata) ]
 
 
-// This rule's indata is equal to the second hash rule's indata, 
-// but the result is not intended as transcript hash but used for key derivation
-// we just verify that this event is equal to the previous one
-// Note: for the implementation I observe this works, 
-// 		but what if another implementation copies the hash in another way, i.e. not through a DigestFinal call
-// 		In such a case this ruleset fails as it requires these events
-// 		Making this generic may be possible but is likely to introduce non-determinism in rule application which I currently try to avoid
+// This rule's indata is equal the second hash rule's indata.
+// However, the result serves key derivation rather than transcript hashing.
+// Therefore, we only verify equality with the preceding event.
+// Note that for the current implementation, this approach holds.
+// However, another implementation may copy the hash differently, 
+// for example without a DigestFinal call (even if this may violate API invocaton rules).
+// In that case, this ruleset fails because it requires these specific events.
+// A more generic rewrite ruleset may address this limitation.
+// However, such generalization likely introduces non-determinism in rule application, 
+// which we intentionally avoid.
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
 rule copy_full_server_hello_transcript_hash [trigger=[<hash(mdName, indata), <outdata>>]]:
 let
-	// this asserts the hash input is equal to the previous hashes input
 	indata = cat(byte(ch_transcript), byte(server_hello_transcript))
 in
-	[ 
-		CLIENT_HELLO_TRANSCRIPT_BY_NETWORK(ch_transcript),
-		SERVER_HELLO_TRANSCRIPT_BY_HASH(server_hello_transcript)
-	] --[]-> 
+	[ CLIENT_HELLO_TRANSCRIPT_BY_NETWORK(ch_transcript),
+		SERVER_HELLO_TRANSCRIPT_BY_HASH(server_hello_transcript) ] --[]-> 
 	[ CLIENT_HELLO_TRANSCRIPT_BY_NETWORK(ch_transcript),
 		SERVER_HELLO_TRANSCRIPT_BY_HASH(server_hello_transcript),
 		FULL_SERVER_HELLO_TRANSCRIPT_FOR_HASH(indata), 

@@ -449,12 +449,9 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		// when we send the finished message, we must have computed the HMAC with the verify data
 		// to get it, we first reverse match encryption operations to get the plaintext finished message
 		// then we can check if it is the output for a HMAC operation
-
 		AEAD_TAGGED(plain_finished_record_layer, enc_finished_computed),
-		HMAC_server(hmac_input, plain_finished_content_computed)
-	] 
-	--[ 
-		// verify that we indeed parsed a server hello
+		HMAC_server(hmac_input, plain_finished_content_computed) ] 
+	--[ // verify that we indeed parsed a server hello
 		Eq(sh_name, 'server_hello'), 
 		// verify that the tranmitted parsed server hello part is correctly used in the transcript hash
 		Eq(cat(byte(ch_transcript_by_network), byte(server_hello_by_network)), full_server_hello_transcript_by_network_and_hash),
@@ -476,11 +473,8 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		Eq(enc_finished_computed, enc_finished_network),
 		Eq(plain_finished_content_network, plain_finished_content_computed),
 
-		Eq(sh_random_val, fresh_generated_random_val_data)
-	]-> 
-	[ 
-		CAN_RECEIVE_FINISHED()
-	]
+		Eq(sh_random_val, fresh_generated_random_val_data) ]-> 
+	[ CAN_RECEIVE_FINISHED() ]
 
 
 // Rule used by nginx-openssl, apache-openssl
@@ -503,17 +497,14 @@ rule ReceivedFinishedAndContent [trigger=[<receive(), <data>>]]:
 		app_data_container_4 = get(get(message_container, '1'), '4')
 		app_data_transcript_4 = get(get(app_data_container_4, '1'), '1')
 	in
-	[ CAN_RECEIVE_FINISHED() ] 
-	--[ ]-> 
-	[ 
-		CLIENT_FINISHED_TRANSCRIPT_BY_NETWORK(finished_transcript),
+	[ CAN_RECEIVE_FINISHED() ] --[ ]-> 
+	[ CLIENT_FINISHED_TRANSCRIPT_BY_NETWORK(finished_transcript),
 		ENCRYPTED_APPLICATION_DATA(app_data_transcript_1),
 		ENCRYPTED_APPLICATION_DATA(app_data_transcript_2),
 		ENCRYPTED_APPLICATION_DATA(app_data_transcript_3),
 		ENCRYPTED_APPLICATION_DATA(app_data_transcript_4),
 		!CAN_SEND_APPLICATION_DATA(), 
-		!CAN_RECEIVE_APPLICATION_DATA() 
-	]
+		!CAN_RECEIVE_APPLICATION_DATA() ]
 
 
 
@@ -533,14 +524,9 @@ rule SendApplicationData [trigger=[<send(), <data>>]]:
 		data = cat(byte('0x17'), byte('0x0303'), byte(app_data_length_and_content))
 		encrypted_app_data_by_network = slice(app_data_length_and_content, '2', '0')
 	in
-	[ 
-		AEAD_TAGGED(plain_app_data, encrypted_app_data),
-		!CAN_SEND_APPLICATION_DATA()
-	] 
-	--[ 
-		Eq(encrypted_app_data_by_network, encrypted_app_data) 
-	]-> 
-	[ ]
+	[ AEAD_TAGGED(plain_app_data, encrypted_app_data),
+		!CAN_SEND_APPLICATION_DATA() ] 
+	--[ Eq(encrypted_app_data_by_network, encrypted_app_data) ]-> [ ]
 
 
 
@@ -551,10 +537,7 @@ rule ReceiveCloseNotify [trigger=[<receive(), <data>>]]:
 		data = cat(byte('0x17'), byte('0x0303'), byte(app_data_length_and_content))
 		encrypted_app_data_by_network = slice(app_data_length_and_content, '2', '0')
 	in
-	[ 
-		!CAN_RECEIVE_APPLICATION_DATA()
-	] 
-	--[ ]-> 
+	[ !CAN_RECEIVE_APPLICATION_DATA() ] --[ ]-> 
 	[ ENCRYPTED_APPLICATION_DATA(encrypted_app_data_by_network) ]
 
 

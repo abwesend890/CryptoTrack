@@ -560,7 +560,7 @@ rule compute_HMAC_client[no-decomp, trigger=[<HMAC(subalg, key, indata), <out>>]
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule EVP_DigestSign[no-decomp, trigger=[<DigestSign(md_name, rsa_private_key_part_p, rsa_private_key_part_q, rsa_private_key_part_d, rsa_public_key_part_e, rsa_public_key_part_n, tbs_data), <sig_data>>]]:
+rule DigestSign[no-decomp, trigger=[<DigestSign(md_name, rsa_private_key_part_p, rsa_private_key_part_q, rsa_private_key_part_d, rsa_public_key_part_e, rsa_public_key_part_n, tbs_data), <sig_data>>]]:
 	let 
 		public_key = rsa_pk(rsa_public_key_part_e, rsa_public_key_part_n)
 		private_key = rsa_sk(rsa_private_key_part_p, rsa_private_key_part_q, rsa_private_key_part_d, public_key) 
@@ -585,75 +585,75 @@ rule EVP_DigestSign[no-decomp, trigger=[<DigestSign(md_name, rsa_private_key_par
 // the EphemeralSecret is the shared key used for derivations, the seed is, in this showcase a fixed constant for secp521r1 (d09e8800291cb85396cc6717393284aaa0da64ba)
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule EVP_PKEY_derive_emphemeral_secret [trigger=[<derive_shared_secret(pkey_sn_id, seed, generator, private_key, public_key, peer_public_key), <outkey>>]]:
+rule PKEY_derive_emphemeral_secret [trigger=[<derive_shared_secret(pkey_sn_id, seed, generator, private_key, public_key, peer_public_key), <outkey>>]]:
 	[ Client_Key_Exchange(peer_public_key) ] --[ ]-> [ PeerPublicKey(peer_public_key), PublicKey(public_key), EphemeralSecret(outkey) ]	
 
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule EVP_KDF_derive_early_secret[no-decomp, trigger=[<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, '0x00', 'derived', 1, 'tls13 ', '0x00'), <outkey>>]]:
+rule KDF_derive_early_secret[no-decomp, trigger=[<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, '0x00', 'derived', 1, 'tls13 ', '0x00'), <outkey>>]]:
 	[ ] --[]-> [ EarlySecret(outkey) ]	
 
 // Handshake Secret Stuff
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule EVP_KDF_derive_handshake_secret[no-decomp, trigger=[ <EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, ossl_param_key, 'derived', 1, 'tls13 ', ossl_param_salt), <outkey>> ]]:
+rule KDF_derive_handshake_secret[no-decomp, trigger=[ <EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, ossl_param_key, 'derived', 1, 'tls13 ', ossl_param_salt), <outkey>> ]]:
 	[ EarlySecret(ossl_param_salt), EphemeralSecret(ossl_param_key) ] --[ ]-> [ Handshake_Secret_Copy_1(outkey), HANDSHAKE_SECRET_COPY_2(outkey), HANDSHAKE_SECRET_COPY_3(outkey)]	
 
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule EVP_KDF_derive_s_hs_traffic[no-decomp, trigger=[
+rule KDF_derive_s_hs_traffic[no-decomp, trigger=[
 	<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, ossl_param_key, 's hs traffic', 2, 'tls13 ', ossl_param_salt), <outkey>>]]:
 	[ Handshake_Secret_Copy_1(ossl_param_key), S_Hs_Traffic_Data_For_Key_Schedule(ossl_param_data) ] --[ ]-> [ KDF_s_hs_traffic(outkey), KDF_s_hs_traffic(outkey), KDF_s_hs_traffic(outkey) ]
 
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule EVP_KDF_derive_c_hs_traffic[no-decomp, trigger=[
+rule KDF_derive_c_hs_traffic[no-decomp, trigger=[
 	<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, ossl_param_key, 'c hs traffic', 2, 'tls13 ', ossl_param_salt), <outkey>>]]:
 	[ HANDSHAKE_SECRET_COPY_2(ossl_param_key), C_Hs_Traffic_Data_For_Key_Schedule(ossl_param_data) ] --[ ]-> [ KDF_c_hs_traffic(outkey), KDF_c_hs_traffic(outkey), KDF_c_hs_traffic(outkey) ]
 
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule EVP_KDF_derive_key[no-decomp, trigger=[
+rule KDF_derive_key[no-decomp, trigger=[
 	<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, ossl_param_key, 'key', 2, 'tls13 ', ossl_param_salt), <outkey>>]]:
 	[ KDF_s_hs_traffic(ossl_param_key) ] --[ ]-> [ KDF_s_finished_secret_key_marker(), !KDF_s_hs_traffic_key(outkey), ServerHandshakeSequenceNr('0x00') ]
 
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule EVP_KDF_derive_iv[no-decomp, trigger=[
+rule KDF_derive_iv[no-decomp, trigger=[
 	<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, ossl_param_key, 'iv', 2, 'tls13 ', ossl_param_salt), <outkey>>]]:
 	[ KDF_s_hs_traffic(ossl_param_key) ] --[ ]-> [ KDF_s_finished_secret_iv_marker(), !KDF_s_hs_traffic_iv(outkey) ]
 
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule EVP_KDF_derive_s_finished_secret[no-decomp, trigger=[
+rule KDF_derive_s_finished_secret[no-decomp, trigger=[
 	<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, ossl_param_key, 'finished', 2, 'tls13 ', ossl_param_salt), <outkey>>]]:
 	[ KDF_s_hs_traffic(ossl_param_key), KDF_s_finished_secret_key_marker(), KDF_s_finished_secret_iv_marker() ] --[ ]-> [ KDF_s_finished_secret(outkey)]	
 
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule EVP_KDF_derive_key[no-decomp, trigger=[
+rule KDF_derive_key[no-decomp, trigger=[
 	<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, ossl_param_key, 'key', 2, 'tls13 ', ossl_param_salt), <outkey>>]]:
 	[ KDF_c_hs_traffic(ossl_param_key) ] --[ ]-> [ KDF_c_finished_secret_key_marker(), KDF_c_hs_traffic_key(outkey) ]
 
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule EVP_KDF_derive_iv[no-decomp, trigger=[
+rule KDF_derive_iv[no-decomp, trigger=[
 	<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, ossl_param_key, 'iv', 2, 'tls13 ', ossl_param_salt), <outkey>>]]:
 	[ KDF_c_hs_traffic(ossl_param_key) ] --[ ]-> [ KDF_c_finished_secret_iv_marker(), KDF_c_hs_traffic_iv(outkey) ]
 
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule EVP_KDF_derive_c_finished_secret[no-decomp, trigger=[
+rule KDF_derive_c_finished_secret[no-decomp, trigger=[
 	<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, ossl_param_key, 'finished', 2, 'tls13 ', ossl_param_salt), <outkey>>]]:
 	[ KDF_c_hs_traffic(ossl_param_key), KDF_c_finished_secret_key_marker(), KDF_c_finished_secret_iv_marker() ] --[ ]-> [ KDF_c_finished_secret(outkey)]	
 
@@ -662,13 +662,13 @@ rule EVP_KDF_derive_c_finished_secret[no-decomp, trigger=[
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule EVP_KDF_derive_master_secret[no-decomp, trigger=[<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, '0x00', 'derived', 1, 'tls13 ', ossl_param_salt), <outkey>>]]:
+rule KDF_derive_master_secret[no-decomp, trigger=[<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, '0x00', 'derived', 1, 'tls13 ', ossl_param_salt), <outkey>>]]:
 	[ HANDSHAKE_SECRET_COPY_3(ossl_param_salt) ] --[Neq(ossl_param_salt, '0x00')]-> [ !MasterSecret(outkey)]	
 
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule EVP_KDF_derive_s_ap_traffic[no-decomp, trigger=[
+rule KDF_derive_s_ap_traffic[no-decomp, trigger=[
 	<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, ossl_param_key, 's ap traffic', 2, 'tls13 ', ossl_param_salt), <outkey>>]]:
 	[ !MasterSecret(ossl_param_key), Full_Server_Finished_Transcript_Hash(ossl_param_data) ] --[ ]-> [ !KDF_s_ap_traffic(outkey)]	
 
@@ -676,56 +676,56 @@ rule EVP_KDF_derive_s_ap_traffic[no-decomp, trigger=[
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule EVP_KDF_derive_key[no-decomp, trigger=[
+rule KDF_derive_key[no-decomp, trigger=[
 	<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, ossl_param_key, 'key', 2, 'tls13 ', ossl_param_salt), <outkey>>]]:
 	[ !KDF_s_ap_traffic(ossl_param_key) ] --[ ]-> [ !KDF_s_ap_traffic_key(outkey), ServerApplicationSequenceNumber('0x00') ]
 
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule EVP_KDF_derive_iv[no-decomp, trigger=[
+rule KDF_derive_iv[no-decomp, trigger=[
 	<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, ossl_param_key, 'iv', 2, 'tls13 ', ossl_param_salt), <outkey>>]]:
 	[ !KDF_s_ap_traffic(ossl_param_key) ] --[ ]-> [ !KDF_s_ap_traffic_iv(outkey) ]
 
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule EVP_KDF_derive_c_ap_traffic[no-decomp, trigger=[
+rule KDF_derive_c_ap_traffic[no-decomp, trigger=[
 	<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, ossl_param_key, 'c ap traffic', 2, 'tls13 ', ossl_param_salt), <outkey>>]]:
 	[ !MasterSecret(ossl_param_key), Full_Server_Finished_Transcript_Hash(ossl_param_data) ] --[ ]-> [ !KDF_c_ap_traffic(outkey)]	
 
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule EVP_KDF_derive_key[no-decomp, trigger=[
+rule KDF_derive_key[no-decomp, trigger=[
 	<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, ossl_param_key, 'key', 2, 'tls13 ', ossl_param_salt), <outkey>>]]:
 	[ !KDF_c_ap_traffic(ossl_param_key) ] --[ ]-> [ !KDF_c_ap_traffic_key(outkey), ClientSequenceNr('0x00') ]
 
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule EVP_KDF_derive_iv[no-decomp, trigger=[
+rule KDF_derive_iv[no-decomp, trigger=[
 	<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, ossl_param_key, 'iv', 2, 'tls13 ', ossl_param_salt), <outkey>>]]:
 	[ !KDF_c_ap_traffic(ossl_param_key) ] --[ ]-> [ !KDF_c_ap_traffic_iv(outkey) ]
 
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule EVP_KDF_derive_exporter_master[no-decomp, trigger=[
+rule KDF_derive_exporter_master[no-decomp, trigger=[
 	<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, ossl_param_key, 'exp master', 2, 'tls13 ', ossl_param_salt), <outkey>>]]:
 	[  !MasterSecret(ossl_param_key), Full_Server_Finished_Transcript_Hash(ossl_param_data) ] --[ ]-> [  !ExporterMasterSecret(outkey)]
 
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule EVP_KDF_derive_resumption_master[no-decomp, trigger=[
+rule KDF_derive_resumption_master[no-decomp, trigger=[
 	<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, ossl_param_key, 'res master', 2, 'tls13 ', ossl_param_salt), <outkey>>]]:
 	[  !MasterSecret(ossl_param_key) ] --[ ]-> [  !ResumptionMasterSecret(outkey)]
 
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule EVP_KDF_derive_resumption_secret[no-decomp, trigger=[
+rule KDF_derive_resumption_secret[no-decomp, trigger=[
 	<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, ossl_param_key, 'resumption', 2, 'tls13 ', ossl_param_salt), <outkey>>]]:
 	[  !ResumptionMasterSecret(ossl_param_key) ] --[ ]-> [  ResumptionSecret(outkey)]
 

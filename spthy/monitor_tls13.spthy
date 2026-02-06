@@ -22,7 +22,7 @@ macros:
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
 rule Setup [trigger=[<setup(), <>>]]:
-	[ ] --[ ]-> [ CLIENT_HELLO_SETUP() ]
+	[ ] --[ ]-> [ Client_Hello_Setup() ]
 
 
 // ----------------------------
@@ -30,12 +30,13 @@ rule Setup [trigger=[<setup(), <>>]]:
 // ----------------------------
 
 // Captures the generation of any fresh random material by the process.
-// This includes ServerHello nonces and potentially Session Ticket IVs, and obfuscation values
+// This includes ServerHello nonces,
+// but also potentially Session Ticket IVs, and obfuscation values.
 // (e.g., ticket_age_add).
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
 rule registerEntropy [trigger=[<newRandom(), <data>>]]:
-    [ ] --[ ]-> [ RandomData(data) ]
+    [ ] --[ ]-> [ Random_Data(data) ]
 
 
 // ----------------------------
@@ -56,12 +57,12 @@ rule hash_initial_client_hello_and_server_hello [trigger=[<hash(mdName, indata),
 		// server_hello_transcript_by_hash is retrieved solely from the hash.
 		// Therefore, it must be matched to the network-derived transcript.
 	in
-	[ CLIENT_HELLO_RECORD_BY_NETWORK_1(tls_record_by_network) ] 
+	[ Client_Hello_Record_By_Network_1(tls_record_by_network) ] 
 	--[ ]-> 
-	[ CLIENT_HELLO_TRANSCRIPT_BY_NETWORK(ch_transcript_by_network),
-		SERVER_HELLO_TRANSCRIPT_BY_HASH(server_hello_transcript_by_hash), 
-		FULL_SERVER_HELLO_TRANSCRIPT_BY_HASH(indata),
-		S_HS_TRAFFIC_DATA_FOR_KEY_SCHEDULE(outdata) ]
+	[ Client_Hello_Transcript_By_Network(ch_transcript_by_network),
+		Server_Hello_Transcript_By_Hash(server_hello_transcript_by_hash), 
+		Full_Server_Hello_Transcript_By_Hash(indata),
+		S_Hs_Traffic_Data_For_Key_Schedule(outdata) ]
 
 
 
@@ -75,7 +76,7 @@ rule hash_initial_client_hello_and_hello_retry_request [trigger=[<hash(mdName, i
 		// retrieve the record content and verify that the initial hash input equals the first received ClientHello
 		indata = slice(tls_record_by_network, '5', '0')
 	in
-	[ CLIENT_HELLO_RECORD_BY_NETWORK_1(tls_record_by_network) ] --[ ]-> [ INITIAL_CLIENT_HELLO_HASH(outdata) ]
+	[ Client_Hello_Record_By_Network_1(tls_record_by_network) ] --[ ]-> [ INITIAL_CLIENT_HELLO_HASH(outdata) ]
 
 
 // Rule used by nginx-openssl
@@ -101,11 +102,11 @@ rule hash_server_hello_after_hello_retry_request [trigger=[<hash(mdName, indata)
 	in
 	[ INITIAL_CLIENT_HELLO_HASH(client_hello_1_hash), 
 		HELLO_RETRY_REQUEST_BY_NETWORK(hello_retry_request_by_network),
-		CLIENT_HELLO_2_BY_NETWORK(client_hello_2_by_network) ] --[ ]-> 
-	[ CLIENT_HELLO_TRANSCRIPT_BY_NETWORK(pre_server_hello_transcript_by_network),
-		SERVER_HELLO_TRANSCRIPT_BY_HASH(sh_transcript_by_hash),
-		FULL_SERVER_HELLO_TRANSCRIPT_BY_HASH(indata),
-		S_HS_TRAFFIC_DATA_FOR_KEY_SCHEDULE(outdata) ]
+		Client_Hello_2_By_Network(client_hello_2_by_network) ] --[ ]-> 
+	[ Client_Hello_Transcript_By_Network(pre_server_hello_transcript_by_network),
+		Server_Hello_Transcript_By_Hash(sh_transcript_by_hash),
+		Full_Server_Hello_Transcript_By_Hash(indata),
+		S_Hs_Traffic_Data_For_Key_Schedule(outdata) ]
 
 
 // This rule's indata is equal the second hash rule's indata.
@@ -124,12 +125,12 @@ rule copy_full_server_hello_transcript_hash [trigger=[<hash(mdName, indata), <ou
 let
 	indata = cat(byte(ch_transcript), byte(server_hello_transcript))
 in
-	[ CLIENT_HELLO_TRANSCRIPT_BY_NETWORK(ch_transcript),
-		SERVER_HELLO_TRANSCRIPT_BY_HASH(server_hello_transcript) ] --[]-> 
-	[ CLIENT_HELLO_TRANSCRIPT_BY_NETWORK(ch_transcript),
-		SERVER_HELLO_TRANSCRIPT_BY_HASH(server_hello_transcript),
-		FULL_SERVER_HELLO_TRANSCRIPT_FOR_HASH(indata), 
-		C_HS_TRAFFIC_DATA_FOR_KEY_SCHEDULE(outdata) ]
+	[ Client_Hello_Transcript_By_Network(ch_transcript),
+		Server_Hello_Transcript_By_Hash(server_hello_transcript) ] --[]-> 
+	[ Client_Hello_Transcript_By_Network(ch_transcript),
+		Server_Hello_Transcript_By_Hash(server_hello_transcript),
+		Full_Server_Hello_Transcript_For_Hash(indata), 
+		C_Hs_Traffic_Data_For_Key_Schedule(outdata) ]
 
 
 // Rule used by nginx-openssl, apache-openssl
@@ -138,9 +139,9 @@ rule hash_full_certificate_transcript [trigger=[<hash(mdName, indata), <outdata>
 	let 
 		indata = cat(byte(full_server_hello_transcript), byte(encrypted_extensions_and_certificate_transcript))
 	in
-	[ FULL_SERVER_HELLO_TRANSCRIPT_FOR_HASH(full_server_hello_transcript) ] --[	]-> 
-	[ DIGEST_FOR_SIGNATURE(indata, outdata), // Used for verification of CertificateVerify
-		FULL_CERTIFICATE_TRANSCRIPT(indata) ]
+	[ Full_Server_Hello_Transcript_For_Hash(full_server_hello_transcript) ] --[	]-> 
+	[ Digest_For_Signature(indata, outdata), // Used for verification of CertificateVerify
+		Full_Certificate_Transcript(indata) ]
 
 
 // Rule used by nginx-openssl, apache-openssl
@@ -149,10 +150,10 @@ rule hash_full_certificate_verify_transcript [trigger=[<hash(mdName, indata), <o
 	let 
 		indata = cat(byte(full_certificate_transcript), byte(certificate_verify_transcript))
 	in
-	[ FULL_CERTIFICATE_TRANSCRIPT(full_certificate_transcript) ] 
+	[ Full_Certificate_Transcript(full_certificate_transcript) ] 
 	--[	]-> 
-	[ FULL_CERTIFICATE_VERIFY_TRANSCRIPT_DIGEST_FOR_HMAC_SERVER(indata, outdata),
-		FULL_CERTIFICATE_VERIFY_TRANSCRIPT(indata) ]
+	[ Full_Certificate_Verify_Transcript_Digest_For_Hmac_Server(indata, outdata),
+		Full_Certificate_Verify_Transcript(indata) ]
 
 
 // Rule used by nginx-openssl, apache-openssl
@@ -161,11 +162,11 @@ rule hash_full_server_finished_transcript [trigger=[<hash(mdName, indata), <outd
 	let 
 		indata = cat(byte(full_certificate_verify_transcript), byte(finished_transcript))
 	in
-	[ FULL_CERTIFICATE_VERIFY_TRANSCRIPT(full_certificate_verify_transcript) ] --[	]-> 
-	[ FULL_CERTIFICATE_VERIFY_TRANSCRIPT_DIGEST_FOR_HMAC_CLIENT(indata, outdata),
-		FULL_SERVER_FINISHED_TRANSCRIPT_HASH(outdata), FULL_SERVER_FINISHED_TRANSCRIPT_HASH(outdata),
-		FULL_SERVER_FINISHED_TRANSCRIPT_FOR_HASH_1(indata),
-		FULL_CERTIFICATE_VERIFY_TRANSCRIPT_FOR_COPY(full_certificate_verify_transcript) ]	
+	[ Full_Certificate_Verify_Transcript(full_certificate_verify_transcript) ] --[	]-> 
+	[ Full_Certificate_Verify_Transcript_DIGEST_FOR_HMAC_CLIENT(indata, outdata),
+		Full_Server_Finished_Transcript_Hash(outdata), Full_Server_Finished_Transcript_Hash(outdata),
+		Full_Server_Finished_Transcript_For_Hash_1(indata),
+		Full_Certificate_Verify_Transcript_FOR_COPY(full_certificate_verify_transcript) ]	
 
 
 // Rule used by nginx-openssl, apache-openssl
@@ -174,11 +175,11 @@ rule copy_full_server_finished_transcript_hash [trigger=[<hash(mdName, indata), 
 	let 
 		indata = cat(byte(full_certificate_verify_transcript), byte(finished_transcript))
 	in
-	[ FULL_CERTIFICATE_VERIFY_TRANSCRIPT_FOR_COPY(full_certificate_verify_transcript),
-		FULL_SERVER_FINISHED_TRANSCRIPT_FOR_HASH_1(full_finished_transcript) ] 
+	[ Full_Certificate_Verify_Transcript_FOR_COPY(full_certificate_verify_transcript),
+		Full_Server_Finished_Transcript_For_Hash_1(full_finished_transcript) ] 
 	--[ Eq(full_finished_transcript, indata) ]-> 
-	[ FULL_SERVER_FINISHED_TRANSCRIPT_FOR_HASH_2(full_finished_transcript), 
-		FULL_SERVER_FINISHED_TRANSCRIPT_HASH(outdata) ]
+	[ Full_Server_Finished_Transcript_For_Hash_2(full_finished_transcript), 
+		Full_Server_Finished_Transcript_Hash(outdata) ]
 
 
 // Rule used by nginx-openssl, apache-openssl
@@ -187,7 +188,7 @@ rule hash_client_finished_transcript [trigger=[<hash(mdName, indata), <outdata>>
 	let 
 		indata = cat(byte(full_server_finished_transcript), byte(client_finished_transcript))
 	in
-	[ FULL_SERVER_FINISHED_TRANSCRIPT_FOR_HASH_2(full_server_finished_transcript) ] --[]-> [ ]
+	[ Full_Server_Finished_Transcript_For_Hash_2(full_server_finished_transcript) ] --[]-> [ ]
 
 // ----------------------------
 // ------ NETWORK TRAFFIC -----
@@ -229,18 +230,18 @@ rule ReceiveClientHello [trigger=[<receive(), <data>>]]:
 		ks_entry_2 = get(get(ks_list, '1'), '1')
 		ks_val_2 = get(ks_entry_2, '1')
 	in		
-	[ CLIENT_HELLO_SETUP() ] 
+	[ Client_Hello_Setup() ] 
 	--[ 
 		 // assert that the parser confirms we parsed a ClientHello
 		Eq(msg_type, 'client_hello'),
 		 // assert that the extension we inspect is indeed the key share extension
 		Eq(ks_type_str, 'key_share_entry')
 		]-> 
-	[ CLIENT_KEY_EXCHANGE(ks_val_1),
-		CLIENT_KEY_EXCHANGE(ks_val_2),
-		CAN_SEND_SERVER_HELLO_OR_HELLO_RETRY_REQUEST(),
-		RECEIVED_CLIENT_HELLO(legacy_ver, random_val, session_id, ciphers, comp_methods, ext_list), 
-		CLIENT_HELLO_RECORD_BY_NETWORK_1(data) ]	
+	[ Client_Key_Exchange(ks_val_1),
+		Client_Key_Exchange(ks_val_2),
+		Can_Send_Server_Hello_Or_Hello_Retry_Request(),
+		Received_Client_Hello(legacy_ver, random_val, session_id, ciphers, comp_methods, ext_list), 
+		Client_Hello_Record_By_Network_1(data) ]	
 
 
 
@@ -255,7 +256,7 @@ rule ReceiveClientHello [trigger=[<receive(), <data>>]]:
 // Rule used by <No tested setup>; nginx-boringssl-tests
 // Rule not used by nginx-openssl, apache-openssl
 rule BeginReceivePartOfClientHello [trigger=[<receive(), <data>>]]:
-	[ CLIENT_HELLO_SETUP() ] --[]-> [ RECEIVED_PART(data), CLIENT_HELLO_SETUP_2_STEP() ]
+	[ Client_Hello_Setup() ] --[]-> [ RECEIVED_PART(data), Client_Hello_Setup_2_STEP() ]
 
 
 // Rule used by <No tested setup>; nginx-boringssl-tests
@@ -288,18 +289,18 @@ rule EndReceivePartOfClientHello [trigger=[<receive(), <data>>]]:
 		ks_entry_2 = get(get(ks_list, '1'), '1')
 		ks_val_2 = get(ks_entry_2, '1')
 	in		
-	[ CLIENT_HELLO_SETUP_2_STEP(), RECEIVED_PART(data_begin) ] 
+	[ Client_Hello_Setup_2_STEP(), RECEIVED_PART(data_begin) ] 
 	--[ 
 		 // assert that the parser confirms we parsed a ClientHello
 		Eq(msg_type, 'client_hello'),
 		 // assert that the extension we inspect is indeed the key share extension
 		Eq(ks_type_str, 'key_share_entry')
 		]-> 
-	[ 	CLIENT_KEY_EXCHANGE(ks_val_1),
-			CLIENT_KEY_EXCHANGE(ks_val_2),
-			CAN_SEND_SERVER_HELLO_OR_HELLO_RETRY_REQUEST(),
-			RECEIVED_CLIENT_HELLO(legacy_ver, random_val, session_id, ciphers, comp_methods, ext_list), 
-			CLIENT_HELLO_RECORD_BY_NETWORK_1(cat(byte(data_begin), byte(data))) ]	
+	[ 	Client_Key_Exchange(ks_val_1),
+			Client_Key_Exchange(ks_val_2),
+			Can_Send_Server_Hello_Or_Hello_Retry_Request(),
+			Received_Client_Hello(legacy_ver, random_val, session_id, ciphers, comp_methods, ext_list), 
+			Client_Hello_Record_By_Network_1(cat(byte(data_begin), byte(data))) ]	
 
 // END 2-PARTED RECEIVE
 
@@ -326,11 +327,11 @@ rule SendHelloRetryRequestAndChangeCipherSpec [trigger=[<send(), <data>>]]:
 		hrr_comp_methods = get(get(hrr_content, '4'), '1')
 		hrr_extensions = get(get(hrr_content, '5'), '1')
 	in
-	[ CLIENT_KEY_EXCHANGE(invalid_client_key_exchange_as_we_send_a_hrr),
-		CAN_SEND_SERVER_HELLO_OR_HELLO_RETRY_REQUEST(), 
-		RECEIVED_CLIENT_HELLO(legacy_ver, random_val, session_id, ciphers, comp_methods, extensions) ] 
+	[ Client_Key_Exchange(invalid_client_key_exchange_as_we_send_a_hrr),
+		Can_Send_Server_Hello_Or_Hello_Retry_Request(), 
+		Received_Client_Hello(legacy_ver, random_val, session_id, ciphers, comp_methods, extensions) ] 
 	--[ Eq(hrr_name, 'hello_retry_request')]-> 
-	[ CAN_RECEIVE_CLIENT_HELLO(), 
+	[ Can_Receive_Client_Hello(), 
 		HELLO_RETRY_REQUEST_BY_NETWORK(hrr_raw_transmitted) ]
 
 
@@ -365,13 +366,13 @@ rule ReceiveChangeCipherSpecAndClientHello [trigger=[<receive(), <data>>]]:
 		ks_entry_2 = get(get(ks_list, '1'), '1')
 		ks_val_2 = get(ks_entry_2, '1')
 	in		
-	[ CAN_RECEIVE_CLIENT_HELLO() ] 
+	[ Can_Receive_Client_Hello() ] 
 	--[ Eq(msg_type, 'client_hello') ]-> 
-	[		CAN_SEND_SERVER_HELLO_OR_HELLO_RETRY_REQUEST(),
-			CLIENT_HELLO_2_BY_NETWORK(ch_transcript),
-			RECEIVED_CLIENT_HELLO(legacy_ver, random_val, session_id, ciphers, comp_methods, ext_list),
-			CLIENT_KEY_EXCHANGE(ks_val_1),
-			CLIENT_KEY_EXCHANGE(ks_val_2) ]	
+	[		Can_Send_Server_Hello_Or_Hello_Retry_Request(),
+			Client_Hello_2_By_Network(ch_transcript),
+			Received_Client_Hello(legacy_ver, random_val, session_id, ciphers, comp_methods, ext_list),
+			Client_Key_Exchange(ks_val_1),
+			Client_Key_Exchange(ks_val_2) ]	
 
 
 // Rule used by nginx-openssl, apache-openssl
@@ -421,32 +422,32 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 	in
 	[
 		// GENERAL
-		CAN_SEND_SERVER_HELLO_OR_HELLO_RETRY_REQUEST(), 
+		Can_Send_Server_Hello_Or_Hello_Retry_Request(), 
 		// before we send server hello, a client_hello was received, 
-		RECEIVED_CLIENT_HELLO(legacy_ver, random_val, session_id, ciphers, comp_methods, extensions),
+		Received_Client_Hello(legacy_ver, random_val, session_id, ciphers, comp_methods, extensions),
 
 		// SERVER HELLO
 		// the hash of the server hello transcript was already computed
-		FULL_SERVER_HELLO_TRANSCRIPT_BY_HASH(full_server_hello_transcript_by_network_and_hash),
+		Full_Server_Hello_Transcript_By_Hash(full_server_hello_transcript_by_network_and_hash),
 		// the new (full) server hello transcript consists of the ch_transcript
-		CLIENT_HELLO_TRANSCRIPT_BY_NETWORK(ch_transcript_by_network),
+		Client_Hello_Transcript_By_Network(ch_transcript_by_network),
 		
 		// ENCRYPTED EXTENSIONS
-		AEAD_TAGGED(encrypted_extensions_encryption_input, computed_encrypted_extensions_with_tag),
+		Aead_Tagged(encrypted_extensions_encryption_input, computed_encrypted_extensions_with_tag),
 
 		// CERTIFICATE
-		AEAD_TAGGED(certificate_encryption_input, certificate_encrypted_record),
+		Aead_Tagged(certificate_encryption_input, certificate_encrypted_record),
 		
 		// CERTIFICATE VERIFY
-		AEAD_TAGGED(certificate_verify_encryption_input_matched_by_encrypted_network_message, enc_certificate_verify_computed),
-		SIGNATURE_OUTPUT(computed_signature),
-		RandomData(fresh_generated_random_val_data),
+		Aead_Tagged(certificate_verify_encryption_input_matched_by_encrypted_network_message, enc_certificate_verify_computed),
+		Signature_Output(computed_signature),
+		Random_Data(fresh_generated_random_val_data),
 		
 		// FINISHED
 		// when we send the finished message, we must have computed the HMAC with the verify data
 		// to get it, we first reverse match encryption operations to get the plaintext finished message
 		// then we can check if it is the output for a HMAC operation
-		AEAD_TAGGED(plain_finished_record_layer, enc_finished_computed),
+		Aead_Tagged(plain_finished_record_layer, enc_finished_computed),
 		HMAC_server(hmac_input, plain_finished_content_computed) ] 
 	--[ // verify that we indeed parsed a server hello
 		Eq(sh_name, 'server_hello'), 
@@ -471,7 +472,7 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		Eq(plain_finished_content_network, plain_finished_content_computed),
 
 		Eq(sh_random_val, fresh_generated_random_val_data) ]-> 
-	[ CAN_RECEIVE_FINISHED() ]
+	[ Can_Receive_Finished() ]
 
 
 // Rule used by nginx-openssl, apache-openssl
@@ -494,14 +495,14 @@ rule ReceivedFinishedAndContent [trigger=[<receive(), <data>>]]:
 		app_data_container_4 = get(get(message_container, '1'), '4')
 		app_data_transcript_4 = get(get(app_data_container_4, '1'), '1')
 	in
-	[ CAN_RECEIVE_FINISHED() ] --[ ]-> 
-	[ CLIENT_FINISHED_TRANSCRIPT_BY_NETWORK(finished_transcript),
-		ENCRYPTED_APPLICATION_DATA(app_data_transcript_1),
-		ENCRYPTED_APPLICATION_DATA(app_data_transcript_2),
-		ENCRYPTED_APPLICATION_DATA(app_data_transcript_3),
-		ENCRYPTED_APPLICATION_DATA(app_data_transcript_4),
-		!CAN_SEND_APPLICATION_DATA(), 
-		!CAN_RECEIVE_APPLICATION_DATA() ]
+	[ Can_Receive_Finished() ] --[ ]-> 
+	[ Client_Finished_Transcript_By_Network(finished_transcript),
+		Encrypted_Application_Data(app_data_transcript_1),
+		Encrypted_Application_Data(app_data_transcript_2),
+		Encrypted_Application_Data(app_data_transcript_3),
+		Encrypted_Application_Data(app_data_transcript_4),
+		!Can_Send_Application_Data(), 
+		!Can_Receive_Application_Data() ]
 
 
 
@@ -521,8 +522,8 @@ rule SendApplicationData [trigger=[<send(), <data>>]]:
 		data = cat(byte('0x17'), byte('0x0303'), byte(app_data_length_and_content))
 		encrypted_app_data_by_network = slice(app_data_length_and_content, '2', '0')
 	in
-	[ AEAD_TAGGED(plain_app_data, encrypted_app_data),
-		!CAN_SEND_APPLICATION_DATA() ] 
+	[ Aead_Tagged(plain_app_data, encrypted_app_data),
+		!Can_Send_Application_Data() ] 
 	--[ Eq(encrypted_app_data_by_network, encrypted_app_data) ]-> [ ]
 
 
@@ -534,8 +535,8 @@ rule ReceiveCloseNotify [trigger=[<receive(), <data>>]]:
 		data = cat(byte('0x17'), byte('0x0303'), byte(app_data_length_and_content))
 		encrypted_app_data_by_network = slice(app_data_length_and_content, '2', '0')
 	in
-	[ !CAN_RECEIVE_APPLICATION_DATA() ] --[ ]-> 
-	[ ENCRYPTED_APPLICATION_DATA(encrypted_app_data_by_network) ]
+	[ !Can_Receive_Application_Data() ] --[ ]-> 
+	[ Encrypted_Application_Data(encrypted_app_data_by_network) ]
 
 
 
@@ -549,7 +550,7 @@ rule ReceiveCloseNotify [trigger=[<receive(), <data>>]]:
 rule compute_HMAC_server[no-decomp, trigger=[<HMAC(subalg, key, indata), <out>>]]:
 	[ KDF_s_finished_secret(key),  // assert the correct key is used
 		// assert correct indata is used, indata is the digest message here
-		FULL_CERTIFICATE_VERIFY_TRANSCRIPT_DIGEST_FOR_HMAC_SERVER(hashed_data, indata) ] --[]-> 
+		Full_Certificate_Verify_Transcript_Digest_For_Hmac_Server(hashed_data, indata) ] --[]-> 
 	[ HMAC_server(indata, out) ]	
 
 
@@ -557,7 +558,7 @@ rule compute_HMAC_server[no-decomp, trigger=[<HMAC(subalg, key, indata), <out>>]
 // Rule not used by <No tested setup>
 rule compute_HMAC_client[no-decomp, trigger=[<HMAC(subalg, key, indata), <out>>]]:
 	[ KDF_c_finished_secret(key),
-		FULL_CERTIFICATE_VERIFY_TRANSCRIPT_DIGEST_FOR_HMAC_CLIENT(hashed_data, indata),
+		Full_Certificate_Verify_Transcript_DIGEST_FOR_HMAC_CLIENT(hashed_data, indata),
 		PLAIN_CLIENT_FINISHED(handshake_plain_client_finished_message)
 	] 
 	--[ 
@@ -567,7 +568,7 @@ rule compute_HMAC_client[no-decomp, trigger=[<HMAC(subalg, key, indata), <out>>]
 		// At the end we match 1 byte record content type (handshake = 0x16)
 		Eq(slice(handshake_plain_client_finished_message, '4', '0'), cat(byte(out), byte('0x16'))) 
 	]-> 
-	[ CLIENT_HMAC_VERIFIED() ]	
+	[ Client_Hmac_Verified() ]	
 
 
 
@@ -587,8 +588,8 @@ rule EVP_DigestSign[no-decomp, trigger=[<DigestSign(md_name, rsa_private_key_par
 		prefix = '0x544c5320312e332c2073657276657220436572746966696361746556657269667900'
 		tbs_data = cat(byte(padding, '64'), byte(prefix, '34'), byte(digest))
 	in
-	[ DIGEST_FOR_SIGNATURE(indata, digest) ] --[ ]-> 
-	[ SIGNATURE_OUTPUT(sig_data) ]
+	[ Digest_For_Signature(indata, digest) ] --[ ]-> 
+	[ Signature_Output(sig_data) ]
 	
 
 
@@ -605,7 +606,7 @@ rule EVP_DigestSign[no-decomp, trigger=[<DigestSign(md_name, rsa_private_key_par
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
 rule EVP_PKEY_derive_emphemeral_secret [trigger=[<derive_shared_secret(pkey_sn_id, seed, generator, private_key, public_key, peer_public_key), <outkey>>]]:
-	[ CLIENT_KEY_EXCHANGE(peer_public_key) ] --[ ]-> [ PeerPublicKey(peer_public_key), PublicKey(public_key), EphemeralSecret(outkey) ]	
+	[ Client_Key_Exchange(peer_public_key) ] --[ ]-> [ PeerPublicKey(peer_public_key), PublicKey(public_key), EphemeralSecret(outkey) ]	
 
 
 // Rule used by nginx-openssl, apache-openssl
@@ -618,21 +619,21 @@ rule EVP_KDF_derive_early_secret[no-decomp, trigger=[<EVP_KDF_derive_HKDF('TLS13
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
 rule EVP_KDF_derive_handshake_secret[no-decomp, trigger=[ <EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, ossl_param_key, 'derived', 1, 'tls13 ', ossl_param_salt), <outkey>> ]]:
-	[ EarlySecret(ossl_param_salt), EphemeralSecret(ossl_param_key) ] --[ ]-> [ HANDSHAKE_SECRET_COPY_1(outkey), HANDSHAKE_SECRET_COPY_2(outkey), HANDSHAKE_SECRET_COPY_3(outkey)]	
+	[ EarlySecret(ossl_param_salt), EphemeralSecret(ossl_param_key) ] --[ ]-> [ Handshake_Secret_Copy_1(outkey), HANDSHAKE_SECRET_COPY_2(outkey), HANDSHAKE_SECRET_COPY_3(outkey)]	
 
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
 rule EVP_KDF_derive_s_hs_traffic[no-decomp, trigger=[
 	<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, ossl_param_key, 's hs traffic', 2, 'tls13 ', ossl_param_salt), <outkey>>]]:
-	[ HANDSHAKE_SECRET_COPY_1(ossl_param_key), S_HS_TRAFFIC_DATA_FOR_KEY_SCHEDULE(ossl_param_data) ] --[ ]-> [ KDF_s_hs_traffic(outkey), KDF_s_hs_traffic(outkey), KDF_s_hs_traffic(outkey) ]
+	[ Handshake_Secret_Copy_1(ossl_param_key), S_Hs_Traffic_Data_For_Key_Schedule(ossl_param_data) ] --[ ]-> [ KDF_s_hs_traffic(outkey), KDF_s_hs_traffic(outkey), KDF_s_hs_traffic(outkey) ]
 
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
 rule EVP_KDF_derive_c_hs_traffic[no-decomp, trigger=[
 	<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, ossl_param_key, 'c hs traffic', 2, 'tls13 ', ossl_param_salt), <outkey>>]]:
-	[ HANDSHAKE_SECRET_COPY_2(ossl_param_key), C_HS_TRAFFIC_DATA_FOR_KEY_SCHEDULE(ossl_param_data) ] --[ ]-> [ KDF_c_hs_traffic(outkey), KDF_c_hs_traffic(outkey), KDF_c_hs_traffic(outkey) ]
+	[ HANDSHAKE_SECRET_COPY_2(ossl_param_key), C_Hs_Traffic_Data_For_Key_Schedule(ossl_param_data) ] --[ ]-> [ KDF_c_hs_traffic(outkey), KDF_c_hs_traffic(outkey), KDF_c_hs_traffic(outkey) ]
 
 
 // Rule used by nginx-openssl, apache-openssl
@@ -689,7 +690,7 @@ rule EVP_KDF_derive_master_secret[no-decomp, trigger=[<EVP_KDF_derive_HKDF('TLS1
 // Rule not used by <No tested setup>
 rule EVP_KDF_derive_s_ap_traffic[no-decomp, trigger=[
 	<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, ossl_param_key, 's ap traffic', 2, 'tls13 ', ossl_param_salt), <outkey>>]]:
-	[ !MasterSecret(ossl_param_key), FULL_SERVER_FINISHED_TRANSCRIPT_HASH(ossl_param_data) ] --[ ]-> [ !KDF_s_ap_traffic(outkey)]	
+	[ !MasterSecret(ossl_param_key), Full_Server_Finished_Transcript_Hash(ossl_param_data) ] --[ ]-> [ !KDF_s_ap_traffic(outkey)]	
 
 
 
@@ -711,7 +712,7 @@ rule EVP_KDF_derive_iv[no-decomp, trigger=[
 // Rule not used by <No tested setup>
 rule EVP_KDF_derive_c_ap_traffic[no-decomp, trigger=[
 	<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, ossl_param_key, 'c ap traffic', 2, 'tls13 ', ossl_param_salt), <outkey>>]]:
-	[ !MasterSecret(ossl_param_key), FULL_SERVER_FINISHED_TRANSCRIPT_HASH(ossl_param_data) ] --[ ]-> [ !KDF_c_ap_traffic(outkey)]	
+	[ !MasterSecret(ossl_param_key), Full_Server_Finished_Transcript_Hash(ossl_param_data) ] --[ ]-> [ !KDF_c_ap_traffic(outkey)]	
 
 
 // Rule used by nginx-openssl, apache-openssl
@@ -732,7 +733,7 @@ rule EVP_KDF_derive_iv[no-decomp, trigger=[
 // Rule not used by <No tested setup>
 rule EVP_KDF_derive_exporter_master[no-decomp, trigger=[
 	<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, ossl_param_key, 'exp master', 2, 'tls13 ', ossl_param_salt), <outkey>>]]:
-	[  !MasterSecret(ossl_param_key), FULL_SERVER_FINISHED_TRANSCRIPT_HASH(ossl_param_data) ] --[ ]-> [  !ExporterMasterSecret(outkey)]
+	[  !MasterSecret(ossl_param_key), Full_Server_Finished_Transcript_Hash(ossl_param_data) ] --[ ]-> [  !ExporterMasterSecret(outkey)]
 
 
 // Rule used by nginx-openssl, apache-openssl
@@ -769,7 +770,7 @@ rule enc_aead_hs_init [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
 		!KDF_s_hs_traffic_iv(nonce), 
 		ServerHandshakeSequenceNr(serverSequenceNr)] --[]-> 
 	[ ServerHandshakeSequenceNr(serverSequenceNr_inc),  
-		AEAD_TAGGED(invalue, cat(byte(outvalue), byte(tag))) ]
+		Aead_Tagged(invalue, cat(byte(outvalue), byte(tag))) ]
 
 
 // Rule used by nginx-openssl, apache-openssl
@@ -785,7 +786,7 @@ rule enc_aead_hs_cont [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
 		// We prevent that this rule is triggered instead of rule enc_aead_hs_init by using Neq
 	--[ Neq(sqNr, '0x00') ]-> 
 	[ ServerHandshakeSequenceNr(sqNr_inc), 
-		AEAD_TAGGED(invalue, cat(byte(outvalue), byte(tag))) ]	
+		Aead_Tagged(invalue, cat(byte(outvalue), byte(tag))) ]	
 
 
 // Rule used by nginx-openssl, apache-openssl
@@ -799,7 +800,7 @@ rule enc_aead_ap_init [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
 		!KDF_s_ap_traffic_iv(iv), 
 		ServerApplicationSequenceNumber(serverSequenceNr)]  --[]-> 
 	[ ServerApplicationSequenceNumber(sqNr_inc), 
-		AEAD_TAGGED(invalue, cat(byte(outvalue), byte(tag))) ]
+		Aead_Tagged(invalue, cat(byte(outvalue), byte(tag))) ]
 
 
 // Rule used by nginx-openssl, apache-openssl
@@ -811,7 +812,7 @@ rule enc_aead_ap_cont [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
 	in
 	[ ServerApplicationSequenceNumber(sqNr), !KDF_s_ap_traffic_key(key), !KDF_s_ap_traffic_iv(iv)]  
 	--[ Neq(sqNr, '0x00') ]-> 
-	[ ServerApplicationSequenceNumber(sqNr_inc), AEAD_TAGGED(invalue, cat(byte(outvalue), byte(tag)))]
+	[ ServerApplicationSequenceNumber(sqNr_inc), Aead_Tagged(invalue, cat(byte(outvalue), byte(tag)))]
 
 
 
@@ -823,7 +824,7 @@ rule enc_aead_ap_cont [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
 rule dec_aead_hs [trigger=[<dec_aead(description, iv, key, tag, aad, invalue), outvalue>]]:
-	[ CLIENT_FINISHED_TRANSCRIPT_BY_NETWORK(client_finished_transcript),
+	[ Client_Finished_Transcript_By_Network(client_finished_transcript),
 		KDF_c_hs_traffic_key(key), 
 		KDF_c_hs_traffic_iv(iv) ] 
 	--[ Eq(client_finished_transcript, cat(byte(invalue), byte(tag))) ]-> 
@@ -841,7 +842,7 @@ rule dec_aead_ap_init [trigger=[<dec_aead(description, nonce, key, tag, aad, inv
 	[ !KDF_c_ap_traffic_key(key), 
 		!KDF_c_ap_traffic_iv(iv), 
 		ClientSequenceNr(clientSequenceNr),
-		ENCRYPTED_APPLICATION_DATA(invalue_with_tag_network)
+		Encrypted_Application_Data(invalue_with_tag_network)
 	] --[ Eq(invalue_with_tag_computed, invalue_with_tag_network) ]-> 
 	[ ClientSequenceNr(clientSequenceNr_inc) ]	
 
@@ -858,7 +859,7 @@ rule dec_aead_ap_cont [trigger=[<dec_aead(description, nonce, key, tag, aad, inv
 	[ ClientSequenceNr(sqNr), 
 		!KDF_c_ap_traffic_key(key), 
 		!KDF_c_ap_traffic_iv(iv),
-		ENCRYPTED_APPLICATION_DATA(invalue_with_tag_network)
+		Encrypted_Application_Data(invalue_with_tag_network)
 	] --[ Neq(sqNr, '0x00'), Eq(invalue_with_tag_computed, invalue_with_tag_network)  ]-> 
 	[ ClientSequenceNr(sqNr_inc) ]	
 

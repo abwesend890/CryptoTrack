@@ -238,48 +238,44 @@ rule hash_client_finished_transcript [trigger=[<hash(mdName, indata), <outdata>>
 // Rule not used by <No tested setup>
 rule ReceiveClientHello [trigger=[<receive(), <data>>]]:
 	let
-		// WHY these many unwraps?
-		// this is a bit convoluted to make the schema work in the .proto file
-		// pro: .proto file is well structured
-		// con: we need to unwrap some times
-		parsed_message = parse_TLS(data)
-		messages_list = getFromPairByIndex(parsed_message, '1')
-		first_message_container = getFromPairByIndex(messages_list, '0')
-		first_message_object = getFromPairByIndex(first_message_container, '0')
-		first_message_content = getFromPairByIndex(first_message_object, '1')
-		message_header_pair = getFromPairByIndex(first_message_container, '1')
+		// The gRPC response is deeply nested to preserve the .proto schema structure.
+    // We traverse the hierarchy: Message -> Container -> Object -> Content.
+		parsed_msg = parse_TLS(data)
+		msg_list = getFromPairByIndex(parsed_msg, '1')
+		first_msg_cnt = getFromPairByIndex(msg_list, '0')
+		first_msg_obj = getFromPairByIndex(first_msg_cnt, '0')
+
+		msg_type = getFromPairByIndex(first_msg_obj, '0')
+		msg_content = getFromPairByIndex(first_msg_obj, '1')
 		// 
-		client_hello_name = getFromPairByIndex(first_message_object, '0')
-		client_hello_content = first_message_content
-		// 
-		legacy_version = getFromPairByIndex(getFromPairByIndex(client_hello_content, '0'), '1')
-		random = getFromPairByIndex(getFromPairByIndex(client_hello_content, '1'), '1')
-		legacy_session_id = getFromPairByIndex(getFromPairByIndex(client_hello_content, '2'), '1')
-		cipher_suites = getFromPairByIndex(getFromPairByIndex(client_hello_content, '3'), '1')
-		legacy_compression_methods = getFromPairByIndex(getFromPairByIndex(client_hello_content, '4'), '1')
-		extensions_list = getFromPairByIndex(getFromPairByIndex(client_hello_content, '5'), '1')
+		legacy_ver = getFromPairByIndex(getFromPairByIndex(msg_content, '0'), '1')
+		random_val = getFromPairByIndex(getFromPairByIndex(msg_content, '1'), '1')
+		session_id = getFromPairByIndex(getFromPairByIndex(msg_content, '2'), '1')
+		ciphers = getFromPairByIndex(getFromPairByIndex(msg_content, '3'), '1')
+		comp_methods = getFromPairByIndex(getFromPairByIndex(msg_content, '4'), '1')
+		ext_list = getFromPairByIndex(getFromPairByIndex(msg_content, '5'), '1')
 		// this key share is only used if there is no follow up HelloRetryRequest
-		client_key_share_entry_extension = parse_TLSGetKeyShareExtension(data)
-		client_key_share_entry_string = getFromPairByIndex(client_key_share_entry_extension, '0')
-		client_key_share_entry_list = getFromPairByIndex(client_key_share_entry_extension, '1')
-		client_key_exchange_container_1 = getFromPairByIndex(getFromPairByIndex(client_key_share_entry_list, '0'), '1')
-		client_key_exchange_value_1 = getFromPairByIndex(client_key_exchange_container_1, '1')
+		ks_ext = parse_TLSGetKeyShareExtension(data)
+		ks_type_str = getFromPairByIndex(ks_ext, '0')
+		ks_list = getFromPairByIndex(ks_ext, '1')
+		ks_entry_1 = getFromPairByIndex(getFromPairByIndex(ks_list, '0'), '1')
+		ks_val_1 = getFromPairByIndex(ks_entry_1, '1')
 		// in most test cases there way only one key share in the extensions, but with the latest curl version two key shares were offered
-		client_key_exchange_container_2 = getFromPairByIndex(getFromPairByIndex(client_key_share_entry_list, '1'), '1')
-		client_key_exchange_value_2 = getFromPairByIndex(client_key_exchange_container_2, '1')
+		ks_entry_2 = getFromPairByIndex(getFromPairByIndex(ks_list, '1'), '1')
+		ks_val_2 = getFromPairByIndex(ks_entry_2, '1')
 	in		
 	[ CLIENT_HELLO_SETUP() ] 
 	--[ 
 		 // assert that the parser confirms we parsed a ClientHello
-		Eq(client_hello_name, 'client_hello'),
+		Eq(msg_type, 'client_hello'),
 		 // assert that the extension we inspect is indeed the key share extension
-		Eq(client_key_share_entry_string, 'key_share_entry')
+		Eq(ks_type_str, 'key_share_entry')
 		]-> 
 	[ 	
-			CLIENT_KEY_EXCHANGE(client_key_exchange_value_1),
-			CLIENT_KEY_EXCHANGE(client_key_exchange_value_2),
+			CLIENT_KEY_EXCHANGE(ks_val_1),
+			CLIENT_KEY_EXCHANGE(ks_val_2),
 			CAN_SEND_SERVER_HELLO_OR_HELLO_RETRY_REQUEST(),
-			RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions_list), 
+			RECEIVED_CLIENT_HELLO(legacy_ver, random_val, session_id, ciphers, comp_methods, ext_list), 
 			CLIENT_HELLO_RECORD_BY_NETWORK_1(data)
   ]	
 
@@ -302,48 +298,44 @@ rule BeginReceivePartOfClientHello [trigger=[<receive(), <data>>]]:
 // Rule not used by nginx-openssl, apache-openssl
 rule EndReceivePartOfClientHello [trigger=[<receive(), <data>>]]:
 	let
-		// WHY these many unwraps?
-		// this is a bit convoluted to make the schema work in the .proto file
-		// pro: .proto file is well structured
-		// con: we need to unwrap some times
-		parsed_message = parse_TLS(cat(byte(data_begin), byte(data)))
-		messages_list = getFromPairByIndex(parsed_message, '1')
-		first_message_container = getFromPairByIndex(messages_list, '0')
-		first_message_object = getFromPairByIndex(first_message_container, '0')
-		first_message_content = getFromPairByIndex(first_message_object, '1')
-		message_header_pair = getFromPairByIndex(first_message_container, '1')
+		parsed_msg = parse_TLS(cat(byte(data_begin), byte(data)))
+		msg_list = getFromPairByIndex(parsed_msg, '1')
+		first_msg_cnt = getFromPairByIndex(msg_list, '0')
+		first_msg_obj = getFromPairByIndex(first_msg_cnt, '0')
+		msg_content = getFromPairByIndex(first_msg_obj, '1')
+		message_header_pair = getFromPairByIndex(first_msg_cnt, '1')
 		// 
-		client_hello_name = getFromPairByIndex(first_message_object, '0')
-		client_hello_content = first_message_content
+		msg_type = getFromPairByIndex(first_msg_obj, '0')
+		msg_content = msg_content
 		// 
-		legacy_version = getFromPairByIndex(getFromPairByIndex(client_hello_content, '0'), '1')
-		random = getFromPairByIndex(getFromPairByIndex(client_hello_content, '1'), '1')
-		legacy_session_id = getFromPairByIndex(getFromPairByIndex(client_hello_content, '2'), '1')
-		cipher_suites = getFromPairByIndex(getFromPairByIndex(client_hello_content, '3'), '1')
-		legacy_compression_methods = getFromPairByIndex(getFromPairByIndex(client_hello_content, '4'), '1')
-		extensions_list = getFromPairByIndex(getFromPairByIndex(client_hello_content, '5'), '1')
+		legacy_ver = getFromPairByIndex(getFromPairByIndex(msg_content, '0'), '1')
+		random_val = getFromPairByIndex(getFromPairByIndex(msg_content, '1'), '1')
+		session_id = getFromPairByIndex(getFromPairByIndex(msg_content, '2'), '1')
+		ciphers = getFromPairByIndex(getFromPairByIndex(msg_content, '3'), '1')
+		comp_methods = getFromPairByIndex(getFromPairByIndex(msg_content, '4'), '1')
+		ext_list = getFromPairByIndex(getFromPairByIndex(msg_content, '5'), '1')
 		// this key share is only used if there is no follow up HelloRetryRequest
-		client_key_share_entry_extension = parse_TLSGetKeyShareExtension(cat(byte(data_begin), byte(data)))
-		client_key_share_entry_string = getFromPairByIndex(client_key_share_entry_extension, '0')
-		client_key_share_entry_list = getFromPairByIndex(client_key_share_entry_extension, '1')
-		client_key_exchange_container_1 = getFromPairByIndex(getFromPairByIndex(client_key_share_entry_list, '0'), '1')
-		client_key_exchange_value_1 = getFromPairByIndex(client_key_exchange_container_1, '1')
+		ks_ext = parse_TLSGetKeyShareExtension(cat(byte(data_begin), byte(data)))
+		ks_type_str = getFromPairByIndex(ks_ext, '0')
+		ks_list = getFromPairByIndex(ks_ext, '1')
+		ks_entry_1 = getFromPairByIndex(getFromPairByIndex(ks_list, '0'), '1')
+		ks_val_1 = getFromPairByIndex(ks_entry_1, '1')
 		// in most test cases there way only one key share in the extensions, but with the latest curl version two key shares were offered
-		client_key_exchange_container_2 = getFromPairByIndex(getFromPairByIndex(client_key_share_entry_list, '1'), '1')
-		client_key_exchange_value_2 = getFromPairByIndex(client_key_exchange_container_2, '1')
+		ks_entry_2 = getFromPairByIndex(getFromPairByIndex(ks_list, '1'), '1')
+		ks_val_2 = getFromPairByIndex(ks_entry_2, '1')
 	in		
 	[ CLIENT_HELLO_SETUP_2_STEP(), RECEIVED_PART(data_begin) ] 
 	--[ 
 		 // assert that the parser confirms we parsed a ClientHello
-		Eq(client_hello_name, 'client_hello'),
+		Eq(msg_type, 'client_hello'),
 		 // assert that the extension we inspect is indeed the key share extension
-		Eq(client_key_share_entry_string, 'key_share_entry')
+		Eq(ks_type_str, 'key_share_entry')
 		]-> 
 	[ 	
-			CLIENT_KEY_EXCHANGE(client_key_exchange_value_1),
-			CLIENT_KEY_EXCHANGE(client_key_exchange_value_2),
+			CLIENT_KEY_EXCHANGE(ks_val_1),
+			CLIENT_KEY_EXCHANGE(ks_val_2),
 			CAN_SEND_SERVER_HELLO_OR_HELLO_RETRY_REQUEST(),
-			RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions_list), 
+			RECEIVED_CLIENT_HELLO(legacy_ver, random_val, session_id, ciphers, comp_methods, ext_list), 
 			CLIENT_HELLO_RECORD_BY_NETWORK_1(cat(byte(data_begin), byte(data)))
   ]	
 
@@ -366,19 +358,19 @@ rule SendHelloRetryRequestAndChangeCipherSpec [trigger=[<send(), <data>>]]:
 		css_object = getFromPairByIndex(getFromPairByIndex(hrr_message, '1'), '1')
 
 		// reconstruct raw transmitted HRR message
-		hrr_legacy_version = getFromPairByIndex(getFromPairByIndex(hrr_content, '0'), '1')
-		hrr_random = getFromPairByIndex(getFromPairByIndex(hrr_content, '1'), '1')
-		hrr_legacy_session_id_echo = getFromPairByIndex(getFromPairByIndex(hrr_content, '2'), '1')
-		hrr_cipher_suites = getFromPairByIndex(getFromPairByIndex(hrr_content, '3'), '1')
-		hrr_legacy_compression_methods = getFromPairByIndex(getFromPairByIndex(hrr_content, '4'), '1')
+		hrr_legacy_ver = getFromPairByIndex(getFromPairByIndex(hrr_content, '0'), '1')
+		hrr_random_val = getFromPairByIndex(getFromPairByIndex(hrr_content, '1'), '1')
+		hrr_session_id_echo = getFromPairByIndex(getFromPairByIndex(hrr_content, '2'), '1')
+		hrr_ciphers = getFromPairByIndex(getFromPairByIndex(hrr_content, '3'), '1')
+		hrr_comp_methods = getFromPairByIndex(getFromPairByIndex(hrr_content, '4'), '1')
 		hrr_extensions = getFromPairByIndex(getFromPairByIndex(hrr_content, '5'), '1')
 		// we can not just use the data from the trigger as this also contains a change cipher spec
-		// hrr_raw_transmitted = cat(byte(hrr_message_header), byte(hrr_legacy_version), byte(hrr_random), byte(hrr_legacy_session_id_echo), byte(hrr_cipher_suites), byte(hrr_legacy_compression_methods), byte(hrr_extensions))
+		// hrr_raw_transmitted = cat(byte(hrr_message_header), byte(hrr_legacy_ver), byte(hrr_random_val), byte(hrr_session_id_echo), byte(hrr_ciphers), byte(hrr_comp_methods), byte(hrr_extensions))
 	in
 	[ 
 		CLIENT_KEY_EXCHANGE(invalid_client_key_exchange_as_we_send_a_hrr),
 		CAN_SEND_SERVER_HELLO_OR_HELLO_RETRY_REQUEST(), 
-		RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions) 
+		RECEIVED_CLIENT_HELLO(legacy_ver, random_val, session_id, ciphers, comp_methods, extensions) 
 	] 
 	--[ Eq(hrr_name, 'hello_retry_request')]-> 
 	[ 
@@ -397,33 +389,33 @@ rule ReceiveChangeCipherSpecAndClientHello [trigger=[<receive(), <data>>]]:
 		client_hello_container = getFromPairByIndex(getFromPairByIndex(client_hello_message, '1'), '0')
 		client_hello_transcript = getFromPairByIndex(getFromPairByIndex(client_hello_container, '1'), '1')
 		client_hello_object = getFromPairByIndex(client_hello_container, '0')
-		client_hello_name = getFromPairByIndex(client_hello_object, '0')
-		client_hello_content = getFromPairByIndex(client_hello_object, '1')
+		msg_type = getFromPairByIndex(client_hello_object, '0')
+		msg_content = getFromPairByIndex(client_hello_object, '1')
 
-		legacy_version = getFromPairByIndex(getFromPairByIndex(client_hello_content, '0'), '1')
-		random = getFromPairByIndex(getFromPairByIndex(client_hello_content, '1'), '1')
-		legacy_session_id = getFromPairByIndex(getFromPairByIndex(client_hello_content, '2'), '1')
-		cipher_suites = getFromPairByIndex(getFromPairByIndex(client_hello_content, '3'), '1')
-		legacy_compression_methods = getFromPairByIndex(getFromPairByIndex(client_hello_content, '4'), '1')
+		legacy_ver = getFromPairByIndex(getFromPairByIndex(msg_content, '0'), '1')
+		random_val = getFromPairByIndex(getFromPairByIndex(msg_content, '1'), '1')
+		session_id = getFromPairByIndex(getFromPairByIndex(msg_content, '2'), '1')
+		ciphers = getFromPairByIndex(getFromPairByIndex(msg_content, '3'), '1')
+		comp_methods = getFromPairByIndex(getFromPairByIndex(msg_content, '4'), '1')
 
-		extensions_list = getFromPairByIndex(getFromPairByIndex(client_hello_content, '5'), '1')
+		ext_list = getFromPairByIndex(getFromPairByIndex(msg_content, '5'), '1')
 		
-		client_key_share_entry_extension = parse_TLSGetKeyShareExtension(data)
-		client_key_share_entry_string = getFromPairByIndex(client_key_share_entry_extension, '0')
-		client_key_share_entry_list = getFromPairByIndex(client_key_share_entry_extension, '1')
-		client_key_exchange_container_1 = getFromPairByIndex(getFromPairByIndex(client_key_share_entry_list, '0'), '1')
-		client_key_exchange_value_1 = getFromPairByIndex(client_key_exchange_container_1, '1')
+		ks_ext = parse_TLSGetKeyShareExtension(data)
+		ks_type_str = getFromPairByIndex(ks_ext, '0')
+		ks_list = getFromPairByIndex(ks_ext, '1')
+		ks_entry_1 = getFromPairByIndex(getFromPairByIndex(ks_list, '0'), '1')
+		ks_val_1 = getFromPairByIndex(ks_entry_1, '1')
 		// in most test cases there way only one key share in the extensions, but with the latest curl version two key shares were offered
-		client_key_exchange_container_2 = getFromPairByIndex(getFromPairByIndex(client_key_share_entry_list, '1'), '1')
-		client_key_exchange_value_2 = getFromPairByIndex(client_key_exchange_container_2, '1')
+		ks_entry_2 = getFromPairByIndex(getFromPairByIndex(ks_list, '1'), '1')
+		ks_val_2 = getFromPairByIndex(ks_entry_2, '1')
 	in		
 	[ CAN_RECEIVE_CLIENT_HELLO() ] 
-	--[ Eq(client_hello_name, 'client_hello') ]-> 
+	--[ Eq(msg_type, 'client_hello') ]-> 
 	[		CAN_SEND_SERVER_HELLO_OR_HELLO_RETRY_REQUEST(),
 			CLIENT_HELLO_2_BY_NETWORK(client_hello_transcript),
-			RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions_list),
-			CLIENT_KEY_EXCHANGE(client_key_exchange_value_1),
-			CLIENT_KEY_EXCHANGE(client_key_exchange_value_2)
+			RECEIVED_CLIENT_HELLO(legacy_ver, random_val, session_id, ciphers, comp_methods, ext_list),
+			CLIENT_KEY_EXCHANGE(ks_val_1),
+			CLIENT_KEY_EXCHANGE(ks_val_2)
 	]	
 
 
@@ -441,11 +433,11 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		sh_name = getFromPairByIndex(sh_object, '0')
 
 		// server hello content
-		sh_legacy_version = getFromPairByIndex(getFromPairByIndex(sh_content, '0'), '1')
-		sh_random = getFromPairByIndex(getFromPairByIndex(sh_content, '1'), '1')
-		sh_legacy_session_id_echo = getFromPairByIndex(getFromPairByIndex(sh_content, '2'), '1')
-		sh_cipher_suites = getFromPairByIndex(getFromPairByIndex(sh_content, '3'), '1')
-		sh_legacy_compression_methods = getFromPairByIndex(getFromPairByIndex(sh_content, '4'), '1')
+		sh_legacy_ver = getFromPairByIndex(getFromPairByIndex(sh_content, '0'), '1')
+		sh_random_val = getFromPairByIndex(getFromPairByIndex(sh_content, '1'), '1')
+		sh_session_id_echo = getFromPairByIndex(getFromPairByIndex(sh_content, '2'), '1')
+		sh_ciphers = getFromPairByIndex(getFromPairByIndex(sh_content, '3'), '1')
+		sh_comp_methods = getFromPairByIndex(getFromPairByIndex(sh_content, '4'), '1')
 		sh_extensions = getFromPairByIndex(getFromPairByIndex(sh_content, '5'), '1')
 
 		// we just access the transcript as there is no difference to the parsed data for this type (it is encrypted)
@@ -476,7 +468,7 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		// GENERAL
 		CAN_SEND_SERVER_HELLO_OR_HELLO_RETRY_REQUEST(), 
 		// before we send server hello, a client_hello was received, 
-		RECEIVED_CLIENT_HELLO(legacy_version, random, legacy_session_id, cipher_suites, legacy_compression_methods, extensions),
+		RECEIVED_CLIENT_HELLO(legacy_ver, random_val, session_id, ciphers, comp_methods, extensions),
 
 		// SERVER HELLO
 		// the hash of the server hello transcript was already computed
@@ -493,7 +485,7 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		// CERTIFICATE VERIFY
 		AEAD_TAGGED(certificate_verify_encryption_input_matched_by_encrypted_network_message, enc_certificate_verify_computed),
 		SIGNATURE_OUTPUT(computed_signature),
-		RandomData(fresh_generated_random_data),
+		RandomData(fresh_generated_random_val_data),
 		
 		// FINISHED
 		// when we send the finished message, we must have computed the HMAC with the verify data
@@ -526,7 +518,7 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		Eq(enc_finished_computed, enc_finished_network),
 		Eq(plain_finished_content_network, plain_finished_content_computed),
 
-		Eq(sh_random, fresh_generated_random_data)
+		Eq(sh_random_val, fresh_generated_random_val_data)
 	]-> 
 	[ 
 		CAN_RECEIVE_FINISHED()

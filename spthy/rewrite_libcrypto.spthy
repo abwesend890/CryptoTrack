@@ -320,7 +320,9 @@ rule DigestUpdateCont [trigger=[
 	<EVP_DigestUpdate_onEnter(evp_md_ctx_ptr, newData, cnt), <>>, 
 	<EVP_DigestUpdate_onLeave(evp_md_ctx_ptr, newData, cnt), <retval>>
 	]]:
-	[ DigestUpdated(evp_md_ctx_ptr, evp_md_name, presentData) ] --[ ]-> [ DigestUpdated(evp_md_ctx_ptr, evp_md_name, cat(byte(presentData), byte(newData))) ]		
+	[ DigestUpdated(evp_md_ctx_ptr, evp_md_name, present_data) ] --[ ]-> 
+	[ DigestUpdated(evp_md_ctx_ptr, evp_md_name, cat(byte(present_data), byte(newData))) ]
+			
 
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl

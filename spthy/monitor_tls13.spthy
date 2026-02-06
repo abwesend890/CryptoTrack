@@ -2,10 +2,6 @@ theory TLS13Monitor
 
 begin
 
-functions:
-  rsa_sk/3,
-  rsa_pk/1,
-
 
 #ifdef MONITOR
 macros:

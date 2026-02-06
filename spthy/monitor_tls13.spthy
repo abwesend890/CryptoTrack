@@ -54,15 +54,15 @@ rule registerEntropy [trigger=[<newRandom(), <data>>]]:
 rule hash_initial_client_hello_and_server_hello [trigger=[<hash(mdName, indata), <outdata>>]]:
 	let 
 		// retrieve the record content and verify that the initial hash input matches the first received ClientHello
-		client_hello_transcript_by_network = slice(tls_record_by_network, '5', '0')
-		// this step verifies that client_hello_transcript_by_network matches the start of the hash input
-		indata = cat(byte(client_hello_transcript_by_network), byte(server_hello_transcript_by_hash))
+		ch_transcript_by_network = slice(tls_record_by_network, '5', '0')
+		// this step verifies that ch_transcript_by_network matches the start of the hash input
+		indata = cat(byte(ch_transcript_by_network), byte(server_hello_transcript_by_hash))
 		// server_hello_transcript_by_hash has only been retrieved from the hash 
 		// it needs to be matched to the network part
 	in
 	[ CLIENT_HELLO_RECORD_BY_NETWORK_1(tls_record_by_network) ] 
 	--[ ]-> 
-	[ CLIENT_HELLO_TRANSCRIPT_BY_NETWORK(client_hello_transcript_by_network),
+	[ CLIENT_HELLO_TRANSCRIPT_BY_NETWORK(ch_transcript_by_network),
 		SERVER_HELLO_TRANSCRIPT_BY_HASH(server_hello_transcript_by_hash), 
 		FULL_SERVER_HELLO_TRANSCRIPT_BY_HASH(indata),
 		S_HS_TRAFFIC_DATA_FOR_KEY_SCHEDULE(outdata) ]
@@ -129,18 +129,16 @@ rule hash_server_hello_after_hello_retry_request [trigger=[<hash(mdName, indata)
 rule copy_full_server_hello_transcript_hash [trigger=[<hash(mdName, indata), <outdata>>]]:
 let
 	// this asserts the hash input is equal to the previous hashes input
-	indata = cat(byte(client_hello_transcript), byte(server_hello_transcript))
+	indata = cat(byte(ch_transcript), byte(server_hello_transcript))
 in
 	[ 
-		CLIENT_HELLO_TRANSCRIPT_BY_NETWORK(client_hello_transcript),
+		CLIENT_HELLO_TRANSCRIPT_BY_NETWORK(ch_transcript),
 		SERVER_HELLO_TRANSCRIPT_BY_HASH(server_hello_transcript)
 	] --[]-> 
-	[ 
-		CLIENT_HELLO_TRANSCRIPT_BY_NETWORK(client_hello_transcript),
+	[ CLIENT_HELLO_TRANSCRIPT_BY_NETWORK(ch_transcript),
 		SERVER_HELLO_TRANSCRIPT_BY_HASH(server_hello_transcript),
 		FULL_SERVER_HELLO_TRANSCRIPT_FOR_HASH(indata), 
-		C_HS_TRAFFIC_DATA_FOR_KEY_SCHEDULE(outdata)
-	]
+		C_HS_TRAFFIC_DATA_FOR_KEY_SCHEDULE(outdata) ]
 
 
 // Rule used by nginx-openssl, apache-openssl
@@ -149,17 +147,9 @@ rule hash_full_certificate_transcript [trigger=[<hash(mdName, indata), <outdata>
 	let 
 		indata = cat(byte(full_server_hello_transcript), byte(encrypted_extensions_and_certificate_transcript))
 	in
-	[ 
-		FULL_SERVER_HELLO_TRANSCRIPT_FOR_HASH(full_server_hello_transcript)
-	] 
-	--[	]-> 
-	[ 
-		// we use this to validate the the digest is equal to the digest-part within signed data
-		// the result is used as digest for the CertificateVerify message
-		  // CertificateVerify:  A signature over the value Transcript-Hash(Handshake Context, Certificate).
-		DIGEST_FOR_SIGNATURE(indata, outdata),
-		FULL_CERTIFICATE_TRANSCRIPT(indata)
-	]
+	[ FULL_SERVER_HELLO_TRANSCRIPT_FOR_HASH(full_server_hello_transcript) ] --[	]-> 
+	[ DIGEST_FOR_SIGNATURE(indata, outdata), // Used for verification of CertificateVerify
+		FULL_CERTIFICATE_TRANSCRIPT(indata) ]
 
 
 // Rule used by nginx-openssl, apache-openssl
@@ -168,14 +158,10 @@ rule hash_full_certificate_verify_transcript [trigger=[<hash(mdName, indata), <o
 	let 
 		indata = cat(byte(full_certificate_transcript), byte(certificate_verify_transcript))
 	in
-	[ 
-		FULL_CERTIFICATE_TRANSCRIPT(full_certificate_transcript)
-	] 
+	[ FULL_CERTIFICATE_TRANSCRIPT(full_certificate_transcript) ] 
 	--[	]-> 
-	[ 
-		FULL_CERTIFICATE_VERIFY_TRANSCRIPT_DIGEST_FOR_HMAC_SERVER(indata, outdata),
-		FULL_CERTIFICATE_VERIFY_TRANSCRIPT(indata)
-	]
+	[ FULL_CERTIFICATE_VERIFY_TRANSCRIPT_DIGEST_FOR_HMAC_SERVER(indata, outdata),
+		FULL_CERTIFICATE_VERIFY_TRANSCRIPT(indata) ]
 
 
 // Rule used by nginx-openssl, apache-openssl
@@ -183,24 +169,12 @@ rule hash_full_certificate_verify_transcript [trigger=[<hash(mdName, indata), <o
 rule hash_full_server_finished_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
 	let 
 		indata = cat(byte(full_certificate_verify_transcript), byte(finished_transcript))
-
-		// encryption_input_full_certificate_verify_transcript = slice(full_certificate_verify_transcript_to_be_encrypted, '0', '-1')
 	in
-	[ 
-		// AEAD and AEAD_TAGGED are redundant currently afaik
-		// AEAD(invalue, outvalue, tag),
-		// AEAD_TAGGED(invalue, outvalue_tagged),
-		FULL_CERTIFICATE_VERIFY_TRANSCRIPT(full_certificate_verify_transcript)
-	] 
-	// --[	Eq(encryption_input_full_certificate_verify_transcript, full_certificate_verify_transcript) ]-> 
-	--[	]-> 
-	[ 
-		// the result of the hash function is used as input data for the HMAC operation
-		FULL_CERTIFICATE_VERIFY_TRANSCRIPT_DIGEST_FOR_HMAC_CLIENT(indata, outdata),
+	[ FULL_CERTIFICATE_VERIFY_TRANSCRIPT(full_certificate_verify_transcript) ] --[	]-> 
+	[ FULL_CERTIFICATE_VERIFY_TRANSCRIPT_DIGEST_FOR_HMAC_CLIENT(indata, outdata),
 		FULL_SERVER_FINISHED_TRANSCRIPT_HASH(outdata), FULL_SERVER_FINISHED_TRANSCRIPT_HASH(outdata),
 		FULL_SERVER_FINISHED_TRANSCRIPT_FOR_HASH_1(indata),
-		FULL_CERTIFICATE_VERIFY_TRANSCRIPT_FOR_COPY(full_certificate_verify_transcript)
-	]	
+		FULL_CERTIFICATE_VERIFY_TRANSCRIPT_FOR_COPY(full_certificate_verify_transcript) ]	
 
 
 // Rule used by nginx-openssl, apache-openssl
@@ -209,17 +183,11 @@ rule copy_full_server_finished_transcript_hash [trigger=[<hash(mdName, indata), 
 	let 
 		indata = cat(byte(full_certificate_verify_transcript), byte(finished_transcript))
 	in
-	[ 
-		FULL_CERTIFICATE_VERIFY_TRANSCRIPT_FOR_COPY(full_certificate_verify_transcript),
-		FULL_SERVER_FINISHED_TRANSCRIPT_FOR_HASH_1(full_finished_transcript)
-	 ] 
+	[ FULL_CERTIFICATE_VERIFY_TRANSCRIPT_FOR_COPY(full_certificate_verify_transcript),
+		FULL_SERVER_FINISHED_TRANSCRIPT_FOR_HASH_1(full_finished_transcript) ] 
 	--[ Eq(full_finished_transcript, indata) ]-> 
-	// we copy only once -> 2 objects; but need the hashes 3 times? 
-	// I guess this is fine, as we copy to 'keep' the hash, 
-	// s.t. one context can continue building the transcript hash but the other can still be used to get the output
 	[ FULL_SERVER_FINISHED_TRANSCRIPT_FOR_HASH_2(full_finished_transcript), 
-		FULL_SERVER_FINISHED_TRANSCRIPT_HASH(outdata)
-	]
+		FULL_SERVER_FINISHED_TRANSCRIPT_HASH(outdata) ]
 
 
 // Rule used by nginx-openssl, apache-openssl
@@ -228,9 +196,7 @@ rule hash_client_finished_transcript [trigger=[<hash(mdName, indata), <outdata>>
 	let 
 		indata = cat(byte(full_server_finished_transcript), byte(client_finished_transcript))
 	in
-	[ FULL_SERVER_FINISHED_TRANSCRIPT_FOR_HASH_2(full_server_finished_transcript) ] 
-	--[]-> 
-	[ ]
+	[ FULL_SERVER_FINISHED_TRANSCRIPT_FOR_HASH_2(full_server_finished_transcript) ] --[]-> [ ]
 
 // ----------------------------
 // ------ NETWORK TRAFFIC -----
@@ -279,13 +245,11 @@ rule ReceiveClientHello [trigger=[<receive(), <data>>]]:
 		 // assert that the extension we inspect is indeed the key share extension
 		Eq(ks_type_str, 'key_share_entry')
 		]-> 
-	[ 	
-			CLIENT_KEY_EXCHANGE(ks_val_1),
-			CLIENT_KEY_EXCHANGE(ks_val_2),
-			CAN_SEND_SERVER_HELLO_OR_HELLO_RETRY_REQUEST(),
-			RECEIVED_CLIENT_HELLO(legacy_ver, random_val, session_id, ciphers, comp_methods, ext_list), 
-			CLIENT_HELLO_RECORD_BY_NETWORK_1(data)
-  ]	
+	[ CLIENT_KEY_EXCHANGE(ks_val_1),
+		CLIENT_KEY_EXCHANGE(ks_val_2),
+		CAN_SEND_SERVER_HELLO_OR_HELLO_RETRY_REQUEST(),
+		RECEIVED_CLIENT_HELLO(legacy_ver, random_val, session_id, ciphers, comp_methods, ext_list), 
+		CLIENT_HELLO_RECORD_BY_NETWORK_1(data) ]	
 
 
 
@@ -339,13 +303,11 @@ rule EndReceivePartOfClientHello [trigger=[<receive(), <data>>]]:
 		 // assert that the extension we inspect is indeed the key share extension
 		Eq(ks_type_str, 'key_share_entry')
 		]-> 
-	[ 	
-			CLIENT_KEY_EXCHANGE(ks_val_1),
+	[ 	CLIENT_KEY_EXCHANGE(ks_val_1),
 			CLIENT_KEY_EXCHANGE(ks_val_2),
 			CAN_SEND_SERVER_HELLO_OR_HELLO_RETRY_REQUEST(),
 			RECEIVED_CLIENT_HELLO(legacy_ver, random_val, session_id, ciphers, comp_methods, ext_list), 
-			CLIENT_HELLO_RECORD_BY_NETWORK_1(cat(byte(data_begin), byte(data)))
-  ]	
+			CLIENT_HELLO_RECORD_BY_NETWORK_1(cat(byte(data_begin), byte(data))) ]	
 
 // END 2-PARTED RECEIVE
 
@@ -359,12 +321,11 @@ rule SendHelloRetryRequestAndChangeCipherSpec [trigger=[<send(), <data>>]]:
 		hrr_message = parse_TLSHelloRetryRequest(data)
 		hrr_container = get(get(hrr_message, '1'), '0')
 		hrr_raw_transmitted = get(get(hrr_container, '1'), '1')
-		// hrr_message_header = get(get(hrr_container, '1'), '1')
 		hrr_object = get(hrr_container, '0')
 		hrr_content = get(hrr_object, '1')
 		hrr_name = get(hrr_object, '0')
+		// CSS may be here, but is does not need to be there
 		css_object = get(get(hrr_message, '1'), '1')
-
 		// reconstruct raw transmitted HRR message
 		hrr_legacy_ver = get(get(hrr_content, '0'), '1')
 		hrr_random_val = get(get(hrr_content, '1'), '1')
@@ -372,19 +333,13 @@ rule SendHelloRetryRequestAndChangeCipherSpec [trigger=[<send(), <data>>]]:
 		hrr_ciphers = get(get(hrr_content, '3'), '1')
 		hrr_comp_methods = get(get(hrr_content, '4'), '1')
 		hrr_extensions = get(get(hrr_content, '5'), '1')
-		// we can not just use the data from the trigger as this also contains a change cipher spec
-		// hrr_raw_transmitted = cat(byte(hrr_message_header), byte(hrr_legacy_ver), byte(hrr_random_val), byte(hrr_session_id_echo), byte(hrr_ciphers), byte(hrr_comp_methods), byte(hrr_extensions))
 	in
-	[ 
-		CLIENT_KEY_EXCHANGE(invalid_client_key_exchange_as_we_send_a_hrr),
+	[ CLIENT_KEY_EXCHANGE(invalid_client_key_exchange_as_we_send_a_hrr),
 		CAN_SEND_SERVER_HELLO_OR_HELLO_RETRY_REQUEST(), 
-		RECEIVED_CLIENT_HELLO(legacy_ver, random_val, session_id, ciphers, comp_methods, extensions) 
-	] 
+		RECEIVED_CLIENT_HELLO(legacy_ver, random_val, session_id, ciphers, comp_methods, extensions) ] 
 	--[ Eq(hrr_name, 'hello_retry_request')]-> 
-	[ 
-		CAN_RECEIVE_CLIENT_HELLO(), 
-		HELLO_RETRY_REQUEST_BY_NETWORK(hrr_raw_transmitted)
-	]
+	[ CAN_RECEIVE_CLIENT_HELLO(), 
+		HELLO_RETRY_REQUEST_BY_NETWORK(hrr_raw_transmitted) ]
 
 
 
@@ -392,13 +347,13 @@ rule SendHelloRetryRequestAndChangeCipherSpec [trigger=[<send(), <data>>]]:
 // Rule not used by apache-openssl
 rule ReceiveChangeCipherSpecAndClientHello [trigger=[<receive(), <data>>]]:
 	let
-		client_hello_message = parse_TLS(data)
+		msg_list = parse_TLS(data)
 
-		client_hello_container = get(get(client_hello_message, '1'), '0')
-		client_hello_transcript = get(get(client_hello_container, '1'), '1')
-		client_hello_object = get(client_hello_container, '0')
-		msg_type = get(client_hello_object, '0')
-		msg_content = get(client_hello_object, '1')
+		container = get(get(msg_list, '1'), '0')
+		ch_transcript = get(get(container, '1'), '1')
+		ch_object = get(container, '0')
+		msg_type = get(ch_object, '0')
+		msg_content = get(ch_object, '1')
 
 		legacy_ver = get(get(msg_content, '0'), '1')
 		random_val = get(get(msg_content, '1'), '1')
@@ -413,18 +368,18 @@ rule ReceiveChangeCipherSpecAndClientHello [trigger=[<receive(), <data>>]]:
 		ks_list = get(ks_ext, '1')
 		ks_entry_1 = get(get(ks_list, '0'), '1')
 		ks_val_1 = get(ks_entry_1, '1')
-		// in most test cases there way only one key share in the extensions, but with the latest curl version two key shares were offered
+		// in most test cases there way only one key share in the extensions, 
+		// but with the latest curl version two key shares were offered
 		ks_entry_2 = get(get(ks_list, '1'), '1')
 		ks_val_2 = get(ks_entry_2, '1')
 	in		
 	[ CAN_RECEIVE_CLIENT_HELLO() ] 
 	--[ Eq(msg_type, 'client_hello') ]-> 
 	[		CAN_SEND_SERVER_HELLO_OR_HELLO_RETRY_REQUEST(),
-			CLIENT_HELLO_2_BY_NETWORK(client_hello_transcript),
+			CLIENT_HELLO_2_BY_NETWORK(ch_transcript),
 			RECEIVED_CLIENT_HELLO(legacy_ver, random_val, session_id, ciphers, comp_methods, ext_list),
 			CLIENT_KEY_EXCHANGE(ks_val_1),
-			CLIENT_KEY_EXCHANGE(ks_val_2)
-	]	
+			CLIENT_KEY_EXCHANGE(ks_val_2) ]	
 
 
 // Rule used by nginx-openssl, apache-openssl
@@ -481,8 +436,8 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		// SERVER HELLO
 		// the hash of the server hello transcript was already computed
 		FULL_SERVER_HELLO_TRANSCRIPT_BY_HASH(full_server_hello_transcript_by_network_and_hash),
-		// the new (full) server hello transcript consists of the client_hello_transcript
-		CLIENT_HELLO_TRANSCRIPT_BY_NETWORK(client_hello_transcript_by_network),
+		// the new (full) server hello transcript consists of the ch_transcript
+		CLIENT_HELLO_TRANSCRIPT_BY_NETWORK(ch_transcript_by_network),
 		
 		// ENCRYPTED EXTENSIONS
 		AEAD_TAGGED(encrypted_extensions_encryption_input, computed_encrypted_extensions_with_tag),
@@ -507,7 +462,7 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 		// verify that we indeed parsed a server hello
 		Eq(sh_name, 'server_hello'), 
 		// verify that the tranmitted parsed server hello part is correctly used in the transcript hash
-		Eq(cat(byte(client_hello_transcript_by_network), byte(server_hello_by_network)), full_server_hello_transcript_by_network_and_hash),
+		Eq(cat(byte(ch_transcript_by_network), byte(server_hello_by_network)), full_server_hello_transcript_by_network_and_hash),
 		// verify that the computed output and tag of encryption functions matches the encrypted message sent via the network
 		Eq(computed_encrypted_extensions_with_tag, network_transmitted_encrypted_extensions_with_tag),
 		// CERTIFICATE

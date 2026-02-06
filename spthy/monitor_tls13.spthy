@@ -248,7 +248,8 @@ rule ReceiveClientHello [trigger=[<receive(), <data>>]]:
 // BEGIN 2-PARTED RECEIVE
 // boringssl receives the ClientHello in two components (header + body)
 // the next two rules exemplify how we may concatenate those;
-// mainly, this is the same as for the 1-step client hello, but we store the content of the first receive event
+// mainly, this is the same as for the 1-step client hello, 
+// but we store the content of the first receive event
 // and concatenate it with the second receive event
 
 // Rule used by <No tested setup>; nginx-boringssl-tests
@@ -546,15 +547,10 @@ rule ReceiveCloseNotify [trigger=[<receive(), <data>>]]:
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
 rule HMAC_server[no-decomp, trigger=[<HMAC(subalg, key, indata), <out>>]]:
-	[ 
-		KDF_s_finished_secret(key), 
+	[ KDF_s_finished_secret(key), 
 		// assert correct indata is used, indata is the digest message here
-		FULL_CERTIFICATE_VERIFY_TRANSCRIPT_DIGEST_FOR_HMAC_SERVER(hashed_data, indata)
-	] 
-	--[]-> 
-	[ 
-		HMAC_server(indata, out)
-	]	
+		FULL_CERTIFICATE_VERIFY_TRANSCRIPT_DIGEST_FOR_HMAC_SERVER(hashed_data, indata) ] --[]-> 
+	[ HMAC_server(indata, out) ]	
 
 
 // Rule used by nginx-openssl, apache-openssl
@@ -571,9 +567,7 @@ rule HMAC_client[no-decomp, trigger=[<HMAC(subalg, key, indata), <out>>]]:
 		// At the end we match 1 byte record content type (handshake = 0x16)
 		Eq(slice(handshake_plain_client_finished_message, '4', '0'), cat(byte(out), byte('0x16'))) 
 	]-> 
-	[ 
-		CLIENT_HMAC_VERIFIED()
-	]	
+	[ CLIENT_HMAC_VERIFIED() ]	
 
 
 
@@ -773,8 +767,7 @@ rule enc_aead_hs_init [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
 	in
 	[ !KDF_s_hs_traffic_key(key), 
 		!KDF_s_hs_traffic_iv(nonce), 
-		ServerHandshakeSequenceNr(serverSequenceNr)]  
-	--[]-> 
+		ServerHandshakeSequenceNr(serverSequenceNr)] --[]-> 
 	[ ServerHandshakeSequenceNr(serverSequenceNr_inc),  
 		AEAD_TAGGED(invalue, cat(byte(outvalue), byte(tag))) ]
 
@@ -832,12 +825,9 @@ rule enc_aead_ap_cont [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
 rule dec_aead_hs [trigger=[<dec_aead(description, iv, key, tag, aad, invalue), outvalue>]]:
 	[ CLIENT_FINISHED_TRANSCRIPT_BY_NETWORK(client_finished_transcript),
 		KDF_c_hs_traffic_key(key), 
-		KDF_c_hs_traffic_iv(iv)
-	] 
-	--[ Eq(client_finished_transcript, cat(byte(invalue), byte(tag)))
-	]-> 
-	[ 
-		PLAIN_CLIENT_FINISHED(outvalue) ]	
+		KDF_c_hs_traffic_iv(iv) ] 
+	--[ Eq(client_finished_transcript, cat(byte(invalue), byte(tag))) ]-> 
+	[ PLAIN_CLIENT_FINISHED(outvalue) ]	
 
 
 // Rule used by nginx-openssl, apache-openssl
@@ -871,7 +861,6 @@ rule dec_aead_ap_cont [trigger=[<dec_aead(description, nonce, key, tag, aad, inv
 		ENCRYPTED_APPLICATION_DATA(invalue_with_tag_network)
 	] --[ Neq(sqNr, '0x00'), Eq(invalue_with_tag_computed, invalue_with_tag_network)  ]-> 
 	[ ClientSequenceNr(sqNr_inc) ]	
-
 
 
 end

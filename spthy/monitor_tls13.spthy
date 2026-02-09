@@ -35,7 +35,7 @@ rule Setup [trigger=[<setup(), <>>]]:
 // (e.g., ticket_age_add).
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule registerEntropy [trigger=[<newRandom(), <data>>]]:
+rule register_entropy [trigger=[<newRandom(), <data>>]]:
     [ ] --[ ]-> [ Random_Data(data) ]
 
 
@@ -189,7 +189,7 @@ rule hash_client_finished_transcript [trigger=[<hash(mdName, indata), <outdata>>
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule ReceiveClientHello [trigger=[<receive(), <data>>]]:
+rule receive_client_hello [trigger=[<receive(), <data>>]]:
 	let
 		// The gRPC response is deeply nested to preserve the .proto schema structure.
     // We traverse the hierarchy: Message -> Container -> Object -> Content.
@@ -245,13 +245,13 @@ rule ReceiveClientHello [trigger=[<receive(), <data>>]]:
 
 // Rule used by <No tested setup>; nginx-boringssl-tests
 // Rule not used by nginx-openssl, apache-openssl
-rule BeginReceivePartOfClientHello [trigger=[<receive(), <data>>]]:
+rule begin_receive_part_of_client_hello [trigger=[<receive(), <data>>]]:
 	[ Client_Hello_Setup() ] --[]-> [ RECEIVED_PART(data), Client_Hello_Setup_2_STEP() ]
 
 
 // Rule used by <No tested setup>; nginx-boringssl-tests
 // Rule not used by nginx-openssl, apache-openssl
-rule EndReceivePartOfClientHello [trigger=[<receive(), <data>>]]:
+rule end_receive_part_of_client_hello [trigger=[<receive(), <data>>]]:
 	let
 		parsed_msg = parse_TLS(cat(byte(data_begin), byte(data)))
 		msg_list = get(parsed_msg, '1')
@@ -299,7 +299,7 @@ rule EndReceivePartOfClientHello [trigger=[<receive(), <data>>]]:
 
 // Rule used by nginx-openssl
 // Rule not used by apache-openssl
-rule SendHelloRetryRequestAndChangeCipherSpec [trigger=[<send(), <data>>]]:
+rule send_hello_retry_request_and_change_cipher_spec [trigger=[<send(), <data>>]]:
 	let
 		hrr_message = parse_TLSHelloRetryRequest(data)
 		hrr_container = get(get(hrr_message, '1'), '0')
@@ -329,7 +329,7 @@ rule SendHelloRetryRequestAndChangeCipherSpec [trigger=[<send(), <data>>]]:
 
 // Rule used by nginx-openssl
 // Rule not used by apache-openssl
-rule ReceiveChangeCipherSpecAndClientHello [trigger=[<receive(), <data>>]]:
+rule receive_change_cipher_spec_and_client_hello [trigger=[<receive(), <data>>]]:
 	let
 		// Parse and extract ClientHello
 		msg_list = parse_TLS(data)
@@ -368,7 +368,7 @@ rule ReceiveChangeCipherSpecAndClientHello [trigger=[<receive(), <data>>]]:
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule SendServerHello [trigger=[<send(), <data>>]]:
+rule send_server_hello [trigger=[<send(), <data>>]]:
 	let
 		// parse server hello 
 		// server hello general
@@ -460,7 +460,7 @@ rule SendServerHello [trigger=[<send(), <data>>]]:
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule ReceivedFinishedAndContent [trigger=[<receive(), <data>>]]:
+rule received_finished_and_content [trigger=[<receive(), <data>>]]:
 	let
 		message_container = parse_TLS(data)
 		finished_container = get(get(message_container, '1'), '0')
@@ -491,7 +491,7 @@ rule ReceivedFinishedAndContent [trigger=[<receive(), <data>>]]:
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule SendApplicationData [trigger=[<send(), <data>>]]:
+rule send_application_data [trigger=[<send(), <data>>]]:
 	// Note: that this may also be a new session ticket
 	let
 		// strip the record header to get the app data message
@@ -510,7 +510,7 @@ rule SendApplicationData [trigger=[<send(), <data>>]]:
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule ReceiveCloseNotify [trigger=[<receive(), <data>>]]:
+rule receive_close_notify [trigger=[<receive(), <data>>]]:
 	let
 		data = cat(byte('0x17'), byte('0x0303'), byte(app_data_length_and_content))
 		encrypted_app_data_by_network = slice(app_data_length_and_content, '2', '0')
@@ -560,7 +560,7 @@ rule compute_HMAC_client[no-decomp, trigger=[<HMAC(subalg, key, indata), <out>>]
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule DigestSign[no-decomp, trigger=[<DigestSign(md_name, rsa_private_key_part_p, rsa_private_key_part_q, rsa_private_key_part_d, rsa_public_key_part_e, rsa_public_key_part_n, tbs_data), <sig_data>>]]:
+rule Digest_Sign[no-decomp, trigger=[<DigestSign(md_name, rsa_private_key_part_p, rsa_private_key_part_q, rsa_private_key_part_d, rsa_public_key_part_e, rsa_public_key_part_n, tbs_data), <sig_data>>]]:
 	let 
 		public_key = rsa_pk(rsa_public_key_part_e, rsa_public_key_part_n)
 		private_key = rsa_sk(rsa_private_key_part_p, rsa_private_key_part_q, rsa_private_key_part_d, public_key) 
@@ -618,14 +618,14 @@ rule KDF_derive_c_hs_traffic[no-decomp, trigger=[
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule KDF_derive_key[no-decomp, trigger=[
+rule KDF_derive_key_server_hs[no-decomp, trigger=[
 	<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, ossl_param_key, 'key', 2, 'tls13 ', ossl_param_salt), <outkey>>]]:
 	[ KDF_s_hs_traffic(ossl_param_key) ] --[ ]-> [ KDF_s_finished_secret_key_marker(), !KDF_s_hs_traffic_key(outkey), ServerHandshakeSequenceNr('0x00') ]
 
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule KDF_derive_iv[no-decomp, trigger=[
+rule KDF_derive_iv_server_hs[no-decomp, trigger=[
 	<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, ossl_param_key, 'iv', 2, 'tls13 ', ossl_param_salt), <outkey>>]]:
 	[ KDF_s_hs_traffic(ossl_param_key) ] --[ ]-> [ KDF_s_finished_secret_iv_marker(), !KDF_s_hs_traffic_iv(outkey) ]
 
@@ -639,14 +639,14 @@ rule KDF_derive_s_finished_secret[no-decomp, trigger=[
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule KDF_derive_key[no-decomp, trigger=[
+rule KDF_derive_key_client_hs[no-decomp, trigger=[
 	<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, ossl_param_key, 'key', 2, 'tls13 ', ossl_param_salt), <outkey>>]]:
 	[ KDF_c_hs_traffic(ossl_param_key) ] --[ ]-> [ KDF_c_finished_secret_key_marker(), KDF_c_hs_traffic_key(outkey) ]
 
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule KDF_derive_iv[no-decomp, trigger=[
+rule KDF_derive_iv_client_hs[no-decomp, trigger=[
 	<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, ossl_param_key, 'iv', 2, 'tls13 ', ossl_param_salt), <outkey>>]]:
 	[ KDF_c_hs_traffic(ossl_param_key) ] --[ ]-> [ KDF_c_finished_secret_iv_marker(), KDF_c_hs_traffic_iv(outkey) ]
 
@@ -676,14 +676,14 @@ rule KDF_derive_s_ap_traffic[no-decomp, trigger=[
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule KDF_derive_key[no-decomp, trigger=[
+rule KDF_derive_key_server_ap[no-decomp, trigger=[
 	<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, ossl_param_key, 'key', 2, 'tls13 ', ossl_param_salt), <outkey>>]]:
 	[ !KDF_s_ap_traffic(ossl_param_key) ] --[ ]-> [ !KDF_s_ap_traffic_key(outkey), ServerApplicationSequenceNumber('0x00') ]
 
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule KDF_derive_iv[no-decomp, trigger=[
+rule KDF_derive_iv_server_ap[no-decomp, trigger=[
 	<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, ossl_param_key, 'iv', 2, 'tls13 ', ossl_param_salt), <outkey>>]]:
 	[ !KDF_s_ap_traffic(ossl_param_key) ] --[ ]-> [ !KDF_s_ap_traffic_iv(outkey) ]
 
@@ -697,14 +697,14 @@ rule KDF_derive_c_ap_traffic[no-decomp, trigger=[
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule KDF_derive_key[no-decomp, trigger=[
+rule KDF_derive_key_client_ap[no-decomp, trigger=[
 	<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, ossl_param_key, 'key', 2, 'tls13 ', ossl_param_salt), <outkey>>]]:
 	[ !KDF_c_ap_traffic(ossl_param_key) ] --[ ]-> [ !KDF_c_ap_traffic_key(outkey), ClientSequenceNr('0x00') ]
 
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule KDF_derive_iv[no-decomp, trigger=[
+rule KDF_derive_iv_client_ap[no-decomp, trigger=[
 	<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, ossl_param_digest, ossl_param_key, 'iv', 2, 'tls13 ', ossl_param_salt), <outkey>>]]:
 	[ !KDF_c_ap_traffic(ossl_param_key) ] --[ ]-> [ !KDF_c_ap_traffic_iv(outkey) ]
 

@@ -536,24 +536,24 @@ const intercept_helpers = {
   },
   EVP_CipherInit_update_key_iv_enc: function (obj) {
     // for more efficient rewriting, we split the events printed here also by function name
-    if (obj.key_ptr.isNull() && obj.iv_ptr.isNull()) {
-      obj.meta.functionNameOnEnter =
-        obj.meta.functionName + "_NO_KEY_NO_IV" + functionNameSuffix.onEnter;
-      obj.meta.functionNameOnLeave =
-        obj.meta.functionName + "_NO_KEY_NO_IV" + functionNameSuffix.onLeave;
-    }
-    if (obj.key_ptr.isNull() && !obj.iv_ptr.isNull()) {
-      obj.meta.functionNameOnEnter =
-        obj.meta.functionName + "_NO_KEY" + functionNameSuffix.onEnter;
-      obj.meta.functionNameOnLeave =
-        obj.meta.functionName + "_NO_KEY" + functionNameSuffix.onLeave;
-    }
-    if (!obj.key_ptr.isNull() && obj.iv_ptr.isNull()) {
-      obj.meta.functionNameOnEnter =
-        obj.meta.functionName + "_NO_IV" + functionNameSuffix.onEnter;
-      obj.meta.functionNameOnLeave =
-        obj.meta.functionName + "_NO_IV" + functionNameSuffix.onLeave;
-    }
+    // if (obj.key_ptr.isNull() && obj.iv_ptr.isNull()) {
+    //   obj.meta.functionNameOnEnter =
+    //     obj.meta.functionName + "_NO_KEY_NO_IV" + functionNameSuffix.onEnter;
+    //   obj.meta.functionNameOnLeave =
+    //     obj.meta.functionName + "_NO_KEY_NO_IV" + functionNameSuffix.onLeave;
+    // }
+    // if (obj.key_ptr.isNull() && !obj.iv_ptr.isNull()) {
+    //   obj.meta.functionNameOnEnter =
+    //     obj.meta.functionName + "_NO_KEY" + functionNameSuffix.onEnter;
+    //   obj.meta.functionNameOnLeave =
+    //     obj.meta.functionName + "_NO_KEY" + functionNameSuffix.onLeave;
+    // }
+    // if (!obj.key_ptr.isNull() && obj.iv_ptr.isNull()) {
+    //   obj.meta.functionNameOnEnter =
+    //     obj.meta.functionName + "_NO_IV" + functionNameSuffix.onEnter;
+    //   obj.meta.functionNameOnLeave =
+    //     obj.meta.functionName + "_NO_IV" + functionNameSuffix.onLeave;
+    // }
 
     // retrieve key info
     obj.hexStringKey = "0x00";

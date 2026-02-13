@@ -48,7 +48,7 @@ rule register_entropy [trigger=[<newRandom(), <data>>]]:
 // Formula: Transcript-Hash(M1, ..., Mn) = Hash(M1 || ... || Mn)
 // Rule used by apache-openssl
 // Rule not used by nginx-openssl
-rule hash_initial_client_hello_and_server_hello [trigger=[<hash(mdName, indata), <outdata>>]]:
+rule hash_initial_client_hello_and_server_hello [trigger=[<hash('SHA2-384', indata), <outdata>>]]:
 	let 
 		// Retrieve the record content and verify that the initial hash input matches the first received ClientHello.
 		ch_transcript_by_network = slice(tls_record_by_network, '5', '0')
@@ -71,7 +71,7 @@ rule hash_initial_client_hello_and_server_hello [trigger=[<hash(mdName, indata),
 // Transcript-Hash(CH1, HRR, CH2, ...) = Hash(message_hash(CH1) || HRR || CH2 ...)
 // Rule used by nginx-openssl
 // Rule not used by apache-openssl
-rule hash_initial_client_hello_and_hello_retry_request [trigger=[<hash(mdName, indata), <outdata>>]]:
+rule hash_initial_client_hello_and_hello_retry_request [trigger=[<hash('SHA2-384', indata), <outdata>>]]:
 	let 
 		// retrieve the record content and verify that the initial hash input equals the first received ClientHello
 		indata = slice(tls_record_by_network, '5', '0')
@@ -81,7 +81,7 @@ rule hash_initial_client_hello_and_hello_retry_request [trigger=[<hash(mdName, i
 
 // Rule used by nginx-openssl
 // Rule not used by apache-openssl
-rule hash_server_hello_after_hello_retry_request [trigger=[<hash(mdName, indata), <outdata>>]]:
+rule hash_server_hello_after_hello_retry_request [trigger=[<hash('SHA2-384', indata), <outdata>>]]:
 	// we cannot slice as in firstHash because two messages are parsed here, including an extra ChangeCipherSpec
 	// slicing would require removing the ChangeCipherSpec; we rely on the parser instead
 	let 
@@ -112,7 +112,7 @@ rule hash_server_hello_after_hello_retry_request [trigger=[<hash(mdName, indata)
 // This rule's indata is equal the second hash rule's indata. However, the result serves key derivation rather than transcript hashing. Therefore, we only verify equality with the preceding event.
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule copy_full_server_hello_transcript_hash [trigger=[<hash(mdName, indata), <outdata>>]]:
+rule copy_full_server_hello_transcript_hash [trigger=[<hash('SHA2-384', indata), <outdata>>]]:
 let
 	indata = cat(byte(ch_transcript), byte(server_hello_transcript))
 in
@@ -126,7 +126,7 @@ in
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule hash_full_certificate_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
+rule hash_full_certificate_transcript [trigger=[<hash('SHA2-384', indata), <outdata>>]]:
 	let 
 		indata = cat(byte(full_server_hello_transcript), byte(encrypted_extensions_and_certificate_transcript))
 	in
@@ -137,7 +137,7 @@ rule hash_full_certificate_transcript [trigger=[<hash(mdName, indata), <outdata>
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule hash_full_certificate_verify_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
+rule hash_full_certificate_verify_transcript [trigger=[<hash('SHA2-384', indata), <outdata>>]]:
 	let 
 		indata = cat(byte(full_certificate_transcript), byte(certificate_verify_transcript))
 	in
@@ -148,7 +148,7 @@ rule hash_full_certificate_verify_transcript [trigger=[<hash(mdName, indata), <o
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule hash_full_server_finished_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
+rule hash_full_server_finished_transcript [trigger=[<hash('SHA2-384', indata), <outdata>>]]:
 	let 
 		indata = cat(byte(full_certificate_verify_transcript), byte(finished_transcript))
 	in
@@ -163,7 +163,7 @@ rule hash_full_server_finished_transcript [trigger=[<hash(mdName, indata), <outd
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule copy_full_server_finished_transcript_hash [trigger=[<hash(mdName, indata), <outdata>>]]:
+rule copy_full_server_finished_transcript_hash [trigger=[<hash('SHA2-384', indata), <outdata>>]]:
 	let 
 		indata = cat(byte(full_certificate_verify_transcript), byte(finished_transcript))
 	in
@@ -176,7 +176,7 @@ rule copy_full_server_finished_transcript_hash [trigger=[<hash(mdName, indata), 
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule hash_client_finished_transcript [trigger=[<hash(mdName, indata), <outdata>>]]:
+rule hash_client_finished_transcript [trigger=[<hash('SHA2-384', indata), <outdata>>]]:
 	let 
 		indata = cat(byte(full_server_finished_transcript), byte(client_finished_transcript))
 	in

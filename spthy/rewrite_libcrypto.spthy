@@ -359,6 +359,7 @@ rule DigestContextCopyAfterFinal [trigger=[
 	[ DigestContextNew(md_ctx_ptr_out), DigestInitFinalized(md_ctx_ptr_in, evp_md_name, data, mdvalueOut) ] --[ ]-> [ DigestInitFinalized(md_ctx_ptr_in, evp_md_name, data, mdvalueOut), DigestInitFinalized(md_ctx_ptr_out, evp_md_name, data, mdvalueOut) ]	
 
 
+// DigestVerify rules are enable additional events introduced with mTLS
 // Rule used by nginx-mtls-openssl
 // Rule not used by nginx-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 rule EVP_DigestVerifyInit [trigger=[
@@ -366,15 +367,15 @@ rule EVP_DigestVerifyInit [trigger=[
 	<EVP_DigestVerifyInit_ex_onLeave(evp_md_ctx_ptr, mdname, rsa_public_key_part_e, rsa_public_key_part_n), retval>]]:
 	[ DigestContextNew(evp_md_ctx_ptr) ] --[ ]-> [ DigestVerifyInit(evp_md_ctx_ptr, mdname, rsa_public_key_part_e, rsa_public_key_part_n) ]	
 
-
+// EVP_DigestVerifyInit() and EVP_DigestVerifyUpdate() return 1 for success and 0 for failure.
 // Rule used by nginx-mtls-openssl
 // Rule not used by nginx-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 rule EVP_DigestVerify [trigger=[
 	<EVP_DigestVerify_onEnter(evp_md_ctx_ptr), <>>, 
 	<EVP_DigestVerifyFinal_onEnter(evp_md_ctx_ptr), <>>, 
-	<EVP_DigestVerifyFinal_onLeave(evp_md_ctx_ptr, signature), <retval>>, 
-	<EVP_DigestVerify_onLeave(evp_md_ctx_ptr, to_be_signed, signature, rsa_public_key_part_e, rsa_public_key_part_n), <retval>>]]:
-	[ DigestVerifyInit(evp_md_ctx_ptr, mdname, rsa_public_key_part_e, rsa_public_key_part_n) ] --[ ]-> [ DigestContextNew(evp_md_ctx_ptr) ]	
+	<EVP_DigestVerifyFinal_onLeave(evp_md_ctx_ptr, signature), <1>>, 
+	<EVP_DigestVerify_onLeave(evp_md_ctx_ptr, to_be_signed, signature, rsa_public_key_part_e, rsa_public_key_part_n), <1>>]]:
+	[ DigestVerifyInit(evp_md_ctx_ptr, mdname, rsa_public_key_part_e, rsa_public_key_part_n) ] --[ PPEvent(<DigestVerify(to_be_signed, signature), <1>>) ]-> [ DigestContextNew(evp_md_ctx_ptr) ]	
 
 
 // Rule used by nginx-mtls-openssl, nginx-tls12-openssl, apache-tls12-openssl

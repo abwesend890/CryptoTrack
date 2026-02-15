@@ -431,7 +431,7 @@ async def attach_strace(
     trace_builder: TraceBuilder,
     cancel_context: CancellationContext,
 ):
-    if args.skip_strace_logging:
+    if args.skip_strace:
         return
 
     loop = asyncio.get_running_loop()

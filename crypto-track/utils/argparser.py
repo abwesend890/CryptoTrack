@@ -99,9 +99,15 @@ def do_parse_args():
     )
 
     parser.add_argument(
-        "--skip-strace-logging",
+        "--skip-strace",
         action="store_true",
         help="do not log network I/O retrieved via strace",
+    )
+
+    parser.add_argument(
+        "--skip-frida",
+        action="store_true",
+        help="do not log crypto info via frida",
     )
 
     parser.add_argument(

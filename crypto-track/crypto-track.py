@@ -82,6 +82,9 @@ def __get_instrumentation_file():
 
 
 async def _attach_frida_instrumentation_script(processes):
+    if args.skip_frida:
+        return
+
     for device, process, session in processes:
         script = session.create_script(__get_instrumentation_file())
         script.on("message", _on_message)
@@ -184,7 +187,7 @@ if __name__ == "__main__":
     helpers.check_and_abort_if_running()
     args = argparse.do_parse_args()
     trace_builder: TraceBuilder = TraceBuilder(args)
-    if not args.skip_strace_logging:
+    if not args.skip_strace:
         helpers.check_for_root()
     try:
         asyncio.run(run())

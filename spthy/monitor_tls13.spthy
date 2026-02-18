@@ -741,7 +741,7 @@ rule KDF_derive_resumption_secret[no-decomp, trigger=[
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule enc_aead_hs_init [trigger=[<enc_aead(description, nonce, key, tag, aad, invalue), outvalue>]]:
+rule enc_aead_hs_init [trigger=[<enc_aead('AES-256-GCM', nonce, key, tag, aad, invalue), outvalue>]]:
 	let 
 		serverSequenceNr = '0x00'
 		serverSequenceNr_inc = reverse(reverse(serverSequenceNr) %+ %1)
@@ -755,7 +755,7 @@ rule enc_aead_hs_init [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule enc_aead_hs_cont [trigger=[<enc_aead(description, nonce, key, tag, aad, invalue), outvalue>]]:
+rule enc_aead_hs_cont [trigger=[<enc_aead('AES-256-GCM', nonce, key, tag, aad, invalue), outvalue>]]:
 	let 
     sqNr_inc = reverse(reverse(sqNr) %+ %1)
     nonce = reverse(reverse(sqNr) XOR reverse(iv))
@@ -771,7 +771,7 @@ rule enc_aead_hs_cont [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule enc_aead_ap_init [trigger=[<enc_aead(description, nonce, key, tag, aad, invalue), outvalue>]]:
+rule enc_aead_ap_init [trigger=[<enc_aead('AES-256-GCM', nonce, key, tag, aad, invalue), outvalue>]]:
 	let 
     serverSequenceNr = '0x00'
 		sqNr_inc = reverse(reverse(serverSequenceNr) %+ %1)
@@ -785,7 +785,7 @@ rule enc_aead_ap_init [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule enc_aead_ap_cont [trigger=[<enc_aead(description, nonce, key, tag, aad, invalue), outvalue>]]:
+rule enc_aead_ap_cont [trigger=[<enc_aead('AES-256-GCM', nonce, key, tag, aad, invalue), outvalue>]]:
 	let 
     sqNr_inc = reverse(reverse(sqNr) %+ %1)
     nonce = reverse(reverse(sqNr) XOR reverse(iv))
@@ -803,7 +803,7 @@ rule enc_aead_ap_cont [trigger=[<enc_aead(description, nonce, key, tag, aad, inv
 // the only valid occurance I observed was to decrypt the client finished message
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule dec_aead_hs [trigger=[<dec_aead(description, iv, key, tag, aad, invalue), outvalue>]]:
+rule dec_aead_hs [trigger=[<dec_aead('AES-256-GCM', iv, key, tag, aad, invalue), outvalue>]]:
 	[ Client_Finished_Transcript_By_Network(client_finished_transcript),
 		KDF_c_hs_traffic_key(key), 
 		KDF_c_hs_traffic_iv(iv) ] 
@@ -813,7 +813,7 @@ rule dec_aead_hs [trigger=[<dec_aead(description, iv, key, tag, aad, invalue), o
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule dec_aead_ap_init [trigger=[<dec_aead(description, nonce, key, tag, aad, invalue), outvalue>]]:
+rule dec_aead_ap_init [trigger=[<dec_aead('AES-256-GCM', nonce, key, tag, aad, invalue), outvalue>]]:
 	let 
 		clientSequenceNr = '0x00'
 		clientSequenceNr_inc = reverse(reverse(clientSequenceNr) %+ %1)
@@ -830,7 +830,7 @@ rule dec_aead_ap_init [trigger=[<dec_aead(description, nonce, key, tag, aad, inv
 
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule dec_aead_ap_cont [trigger=[<dec_aead(description, nonce, key, tag, aad, invalue), outvalue>]]:
+rule dec_aead_ap_cont [trigger=[<dec_aead('AES-256-GCM', nonce, key, tag, aad, invalue), outvalue>]]:
 	let 
     sqNr_inc = reverse(reverse(sqNr) %+ %1)
     nonce = reverse(reverse(sqNr) XOR reverse(iv))

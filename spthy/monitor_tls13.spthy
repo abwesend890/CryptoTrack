@@ -143,6 +143,7 @@ rule hash_full_certificate_verify_transcript [trigger=[<hash('SHA2-384', indata)
 	in
 	[ Full_Certificate_Transcript(full_certificate_transcript) ] --[	]-> 
 	[ Full_Certificate_Verify_Transcript_Digest_For_Hmac_Server(indata, outdata),
+		Full_Certificate_Verify_Transcript_For_Server_Hello(indata),
 		Full_Certificate_Verify_Transcript(indata) ]
 
 
@@ -153,7 +154,7 @@ rule hash_full_server_finished_transcript [trigger=[<hash('SHA2-384', indata), <
 		indata = cat(byte(full_certificate_verify_transcript), byte(finished_transcript))
 	in
 	[ Full_Certificate_Verify_Transcript(full_certificate_verify_transcript) ] --[	]-> 
-	[ Full_Certificate_Verify_Transcript_DIGEST_FOR_HMAC_CLIENT(indata, outdata),
+	[ Full_Certificate_Verify_Transcript_DIGEST_FOR_HMAC_CLIENT(indata, outdata), 
 		// We need this hash multiple times.
 		Full_Server_Finished_Transcript_Hash(outdata), 
 		Full_Server_Finished_Transcript_Hash(outdata),
@@ -418,6 +419,8 @@ rule send_server_hello [trigger=[<send(), <data>>]]:
 		Full_Server_Hello_Transcript_By_Hash(full_server_hello_transcript_by_network_and_hash),
 		// the new (full) server hello transcript consists of the ch_transcript
 		Client_Hello_Transcript_By_Network(ch_transcript_by_network),
+		// full server finished transcript
+		Full_Certificate_Verify_Transcript_For_Server_Hello(full_certificate_verify_transcript_by_hash),
 		// ENCRYPTED EXTENSIONS
 		Aead_Tagged(encrypted_extensions_encryption_input, computed_encrypted_extensions_with_tag),
 		// CERTIFICATE
@@ -453,9 +456,13 @@ rule send_server_hello [trigger=[<send(), <data>>]]:
 		// this belongs to finished verification
 		Eq(enc_finished_computed, enc_finished_network),
 		Eq(plain_finished_content_network, plain_finished_content_computed),
-		// 
-		Eq(sh_random_val, fresh_generated_random_val_data) ]-> 
-	[ Can_Receive_Finished() ]
+		// Verify that the random value in the server hello was freshly generated
+		Eq(sh_random_val, fresh_generated_random_val_data),
+		// Verify that the hash input is as expected as specmon does not support natively verifying hashing operations
+		Eq(full_certificate_verify_transcript_by_hash, cat(byte(full_server_hello_transcript_by_network_and_hash), byte(slice(encrypted_extensions_encryption_input, '0', '-1')), byte(slice(certificate_encryption_input, '0', '-1')), byte(slice(certificate_verify_encryption_input_matched_by_encrypted_network_message, '0', '-1'))))
+		]-> 
+	[ Can_Receive_Finished()
+	]
 
 
 // Rule used by nginx-openssl, apache-openssl

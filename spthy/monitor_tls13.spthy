@@ -153,7 +153,8 @@ rule hash_full_server_finished_transcript [trigger=[<hash('SHA2-384', indata), <
 	let 
 		indata = cat(byte(full_certificate_verify_transcript), byte(finished_transcript))
 	in
-	[ Full_Certificate_Verify_Transcript(full_certificate_verify_transcript) ] --[	]-> 
+	[ Full_Server_Finished_Transcript_By_Network(full_server_finished_plain),
+		Full_Certificate_Verify_Transcript(full_certificate_verify_transcript) ] --[	Eq(full_server_finished_plain, indata) ]-> 
 	[ Full_Certificate_Verify_Transcript_DIGEST_FOR_HMAC_CLIENT(indata, outdata), 
 		// We need this hash multiple times.
 		Full_Server_Finished_Transcript_Hash(outdata), 
@@ -419,7 +420,7 @@ rule send_server_hello [trigger=[<send(), <data>>]]:
 		Full_Server_Hello_Transcript_By_Hash(full_server_hello_transcript_by_network_and_hash),
 		// the new (full) server hello transcript consists of the ch_transcript
 		Client_Hello_Transcript_By_Network(ch_transcript_by_network),
-		// full server finished transcript
+		// full certificate & server finished transcript
 		Full_Certificate_Verify_Transcript_For_Server_Hello(full_certificate_verify_transcript_by_hash),
 		// ENCRYPTED EXTENSIONS
 		Aead_Tagged(encrypted_extensions_encryption_input, computed_encrypted_extensions_with_tag),
@@ -461,7 +462,7 @@ rule send_server_hello [trigger=[<send(), <data>>]]:
 		// Verify that the hash input is as expected as specmon does not support natively verifying hashing operations
 		Eq(full_certificate_verify_transcript_by_hash, cat(byte(full_server_hello_transcript_by_network_and_hash), byte(slice(encrypted_extensions_encryption_input, '0', '-1')), byte(slice(certificate_encryption_input, '0', '-1')), byte(slice(certificate_verify_encryption_input_matched_by_encrypted_network_message, '0', '-1'))))
 		]-> 
-	[ Can_Receive_Finished()
+	[ Can_Receive_Finished(), Full_Server_Finished_Transcript_By_Network(cat(byte(full_certificate_verify_transcript_by_hash), byte(slice(plain_finished_record_layer, '0', '-1'))))
 	]
 
 

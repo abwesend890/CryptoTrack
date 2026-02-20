@@ -284,7 +284,7 @@ rule RAND_bytes [trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by nginx-boringssl
-rule NewDigestContext [trigger=[
+rule New_Digest_Context [trigger=[
 	<EVP_MD_CTX_new_onEnter(), <>>, 
 	<EVP_MD_CTX_new_onLeave(), <evp_md_ctx_ptr>>]]:
 	[ ] --[ ]-> [ DigestContextNew(evp_md_ctx_ptr) ]	
@@ -292,7 +292,7 @@ rule NewDigestContext [trigger=[
 
 // Rule used by nginx-boringssl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-rule NewDigestContext_alternative [trigger=[
+rule New_Digest_Context_alternative [trigger=[
 	<EVP_MD_CTX_init_onEnter(evp_md_ctx_ptr), <>>, 
 	<EVP_MD_CTX_init_onLeave(evp_md_ctx_ptr), <evp_md_ctx_ptr>>]]:
 	[ ] --[ ]-> [ DigestContextNew(evp_md_ctx_ptr) ]	
@@ -300,7 +300,7 @@ rule NewDigestContext_alternative [trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by <No tested setup>
-rule DigestInit [trigger=[
+rule Digest_Init [trigger=[
 	<EVP_DigestInit_ex_onEnter(evp_md_ctx_ptr), <>>, 
 	<EVP_DigestInit_ex_onLeave(evp_md_ctx_ptr, evp_md_name), retval>]]:
 	[ DigestContextNew(evp_md_ctx_ptr) ] --[ ]-> [ DigestInitStarted(evp_md_ctx_ptr, evp_md_name) ]	
@@ -308,7 +308,7 @@ rule DigestInit [trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by <No tested setup>
-rule DigestUpdate [trigger=[
+rule Digest_Update [trigger=[
 	<EVP_DigestUpdate_onEnter(evp_md_ctx_ptr, data, cnt), <>>, 
 	<EVP_DigestUpdate_onLeave(evp_md_ctx_ptr, data, cnt), retval>]]:
 	[ DigestInitStarted(evp_md_ctx_ptr, evp_md_name) ] --[ ]-> [ DigestUpdated(evp_md_ctx_ptr, evp_md_name, data) ]	
@@ -316,7 +316,7 @@ rule DigestUpdate [trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by <No tested setup>
-rule DigestUpdateCont [trigger=[
+rule Digest_Update_Cont [trigger=[
 	<EVP_DigestUpdate_onEnter(evp_md_ctx_ptr, newData, cnt), <>>, 
 	<EVP_DigestUpdate_onLeave(evp_md_ctx_ptr, newData, cnt), <retval>>
 	]]:
@@ -327,7 +327,7 @@ rule DigestUpdateCont [trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by <No tested setup>
-rule DigestFinal [trigger=[
+rule Digest_Final [trigger=[
 	<EVP_DigestFinal_ex_onEnter(evp_md_ctx_ptr, mdvalueIn, mdsize), <>>, 
 	<EVP_DigestFinal_ex_onLeave(evp_md_ctx_ptr, mdvalueOut, mdsize), retval>]]:
 	[ DigestUpdated(evp_md_ctx_ptr, evp_md_name, data) ] --[ PPEvent(<hash(evp_md_name, data), <mdvalueOut>>) ]-> [ DigestInitFinalized(evp_md_ctx_ptr, evp_md_name, data, mdvalueOut) ]	
@@ -336,7 +336,7 @@ rule DigestFinal [trigger=[
 // Rule used by <No tested setup>
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 // We retain this rule because a context may be copied at any time.
-rule DigestContextCopyAfterInit [trigger=[
+rule Digest_Context_Copy_After_Init [trigger=[
 	<EVP_MD_CTX_copy_ex_onEnter(md_ctx_ptr_out, md_ctx_ptr_in), <>>, 
 	<EVP_MD_CTX_copy_ex_onLeave(md_ctx_ptr_out, md_ctx_ptr_in), retval>]]:
 	[ DigestContextNew(md_ctx_ptr_out), DigestInitStarted(md_ctx_ptr_in, evp_md_name) ] --[ ]-> [ DigestInitStarted(md_ctx_ptr_in, evp_md_name), DigestInitStarted(md_ctx_ptr_out, evp_md_name) ]	
@@ -344,7 +344,7 @@ rule DigestContextCopyAfterInit [trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by <No tested setup>
-rule DigestContextCopyAfterUpdate [trigger=[
+rule Digest_Context_Copy_After_Update [trigger=[
 	<EVP_MD_CTX_copy_ex_onEnter(md_ctx_ptr_out, md_ctx_ptr_in), <>>, 
 	<EVP_MD_CTX_copy_ex_onLeave(md_ctx_ptr_out, md_ctx_ptr_in), retval>]]:
 	[ DigestContextNew(md_ctx_ptr_out), DigestUpdated(md_ctx_ptr_in, evp_md_name, data) ] --[ ]-> [ DigestUpdated(md_ctx_ptr_in, evp_md_name, data), DigestUpdated(md_ctx_ptr_out, evp_md_name, data) ]	
@@ -353,7 +353,7 @@ rule DigestContextCopyAfterUpdate [trigger=[
 // Rule used by <No tested setup>
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 // We retain this rule because a context may be copied at any time. 
-rule DigestContextCopyAfterFinal [trigger=[
+rule Digest_Context_Copy_After_Final [trigger=[
 	<EVP_MD_CTX_copy_ex_onEnter(md_ctx_ptr_out, md_ctx_ptr_in), <>>, 
 	<EVP_MD_CTX_copy_ex_onLeave(md_ctx_ptr_out, md_ctx_ptr_in), retval>]]:
 	[ DigestContextNew(md_ctx_ptr_out), DigestInitFinalized(md_ctx_ptr_in, evp_md_name, data, mdvalueOut) ] --[ ]-> [ DigestInitFinalized(md_ctx_ptr_in, evp_md_name, data, mdvalueOut), DigestInitFinalized(md_ctx_ptr_out, evp_md_name, data, mdvalueOut) ]	
@@ -362,7 +362,7 @@ rule DigestContextCopyAfterFinal [trigger=[
 // DigestVerify rules are enable additional events introduced with mTLS
 // Rule used by nginx-mtls-openssl
 // Rule not used by nginx-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-rule EVP_DigestVerifyInit [trigger=[
+rule EVP_Digest_Verify_Init [trigger=[
 	<EVP_DigestVerifyInit_ex_onEnter(evp_md_ctx_ptr), <>>, 
 	<EVP_DigestVerifyInit_ex_onLeave(evp_md_ctx_ptr, mdname, rsa_public_key_part_e, rsa_public_key_part_n), retval>]]:
 	[ DigestContextNew(evp_md_ctx_ptr) ] --[ ]-> [ DigestVerifyInit(evp_md_ctx_ptr, mdname, rsa_public_key_part_e, rsa_public_key_part_n) ]	
@@ -370,7 +370,7 @@ rule EVP_DigestVerifyInit [trigger=[
 // EVP_DigestVerifyInit() and EVP_DigestVerifyUpdate() return 1 for success and 0 for failure.
 // Rule used by nginx-mtls-openssl
 // Rule not used by nginx-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-rule EVP_DigestVerify [trigger=[
+rule EVP_Digest_Verify [trigger=[
 	<EVP_DigestVerify_onEnter(evp_md_ctx_ptr), <>>, 
 	<EVP_DigestVerifyFinal_onEnter(evp_md_ctx_ptr), <>>, 
 	<EVP_DigestVerifyFinal_onLeave(evp_md_ctx_ptr, signature), <1>>, 
@@ -451,7 +451,7 @@ rule EVP_MD_CTX_cleanup_after_final [trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by nginx-boringssl, nginx-libressl
-rule EVP_DigestSignInit_ex [trigger=[
+rule EVP_Digest_Sign_Init_ex [trigger=[
 	<EVP_DigestSignInit_ex_onEnter(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name), <>>, 
 	<EVP_DigestSignInit_ex_onLeave(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name, rsa_public_key_part_e, rsa_private_key_part_d, rsa_public_key_part_n, rsa_private_key_part_q, rsa_private_key_part_p), retval>]]:
 	[ DigestContextNew(md_ctx_ptr) ] --[ ]-> [ DigestSignInit(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name, rsa_public_key_part_e, rsa_private_key_part_d, rsa_public_key_part_n, rsa_private_key_part_q, rsa_private_key_part_p) ]	 
@@ -459,7 +459,7 @@ rule EVP_DigestSignInit_ex [trigger=[
 
 // Rule used by nginx-boringssl, nginx-libressl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, apache-openssl, apache-tls12-openssl, python-openssl
-rule EVP_DigestSignInit [trigger=[
+rule EVP_Digest_Sign_Init [trigger=[
 	<EVP_DigestSignInit_onEnter(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name), <>>, 
 	<EVP_DigestSignInit_onLeave(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name, rsa_public_key_part_e, rsa_private_key_part_d, rsa_public_key_part_n, rsa_private_key_part_q, rsa_private_key_part_p), retval>]]:
 	[ DigestContextNew(md_ctx_ptr) ] --[ ]-> [ DigestSignInit(md_ctx_ptr, pkey_ctx_ptr_ptr, evp_pkey_ptr, md_name, rsa_public_key_part_e, rsa_private_key_part_d, rsa_public_key_part_n, rsa_private_key_part_q, rsa_private_key_part_p) ]	 

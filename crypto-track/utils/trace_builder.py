@@ -69,8 +69,26 @@ class TraceBuilder:
             # FALLBACK: Open as a regular log file
         return open(log_file, "w", buffering=1)
 
+    @staticmethod
+    def _fix_hex_padding(value):
+        """
+        Pads odd-length hex strings with a leading zero.
+        Example: '0x1' -> '0x01', '0xabc' -> '0x0abc'
+        Returns non-hex or non-string values untouched.
+        """
+        if (
+            isinstance(value, str)
+            and value.startswith(("0x", "0X"))
+            and (len(value) & 1)
+        ):
+            return value[:2] + "0" + value[2:]
+
+        return value
+
     def _get_constant_argument(self, payload, arg_name):
         value = payload.get(arg_name)
+        if arg_name == "retval":
+            value = TraceBuilder._fix_hex_padding(value)
         result = dict(name=arg_name, type="constant", value=value)
         return result
 

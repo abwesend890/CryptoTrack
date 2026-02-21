@@ -74,7 +74,7 @@ rule HMAC_CTX_new[trigger=[
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, apache-openssl, apache-tls12-openssl, python-openssl
 rule HMAC_Init_ex[trigger=[
 	<HMAC_Init_ex_onEnter(hmac_ctx_ptr, key, key_len, md_ptr), <>>, 
-	<HMAC_Init_ex_onLeave(hmac_ctx_ptr, key, key_len, md_ptr), retval>]]:
+	<HMAC_Init_ex_onLeave(hmac_ctx_ptr, key, key_len, md_ptr), <'0x01'>>]]:
 	[ HmacContextNew(hmac_ctx_ptr) ] --[ ]-> 
 	[ HmacContextInit(hmac_ctx_ptr, md_ptr, key) ]	
 
@@ -85,8 +85,8 @@ rule HMAC_Init_ex[trigger=[
 rule HMAC_Update[trigger=[
 	<HMAC_Update_onEnter(hmac_ctx_ptr, data), <>>, 
 	<EVP_DigestUpdate_onEnter(md_ctx_ptr, data, cnt), <>>, 
-	<EVP_DigestUpdate_onLeave(md_ctx_ptr, data, cnt), <retval_inner>>, 
-	<HMAC_Update_onLeave(hmac_ctx_ptr, data), <retval>>
+	<EVP_DigestUpdate_onLeave(md_ctx_ptr, data, cnt), <'0x01'>>, 
+	<HMAC_Update_onLeave(hmac_ctx_ptr, data), <'0x01'>>
 	]]:
 	[ HmacContextInit(hmac_ctx_ptr, md_ptr, key) ] --[ ]-> 
 	[ HmacContextUpdated(hmac_ctx_ptr, md_ptr, key, data) ]	
@@ -97,7 +97,7 @@ rule HMAC_Update[trigger=[
 // We include this rule even if it is not used, because HMAC_Update may be invoked repeatedly with successive message chunks.
 rule HMAC_Update_cont[trigger=[
 	<HMAC_Update_onEnter(hmac_ctx_ptr, data), <>>, 
-	<HMAC_Update_onLeave(hmac_ctx_ptr, data, md_ptr), retval>]]:
+	<HMAC_Update_onLeave(hmac_ctx_ptr, data, md_ptr), <'0x01'>>]]:
 	[ HmacContextUpdated(hmac_ctx_ptr, md_ptr, key, data_old) ] --[ ]-> 
 	[ HmacContextUpdated(hmac_ctx_ptr, md_ptr, key, cat(byte(data_old), byte(data))) ]	
 
@@ -106,7 +106,7 @@ rule HMAC_Update_cont[trigger=[
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, apache-openssl, apache-tls12-openssl, python-openssl
 rule HMAC_Final[trigger=[
 	<HMAC_Final_onEnter(hmac_ctx_ptr), <>>, 
-	<HMAC_Final_onLeave(hmac_ctx_ptr, subalg, out), retval>]]:
+	<HMAC_Final_onLeave(hmac_ctx_ptr, subalg, out), <'0x01'>>]]:
 	[ HmacContextUpdated(hmac_ctx_ptr, md_ptr, key, data) ] 
 	--[ PPEvent(<HMAC(subalg, key, data), <out>>) ]-> 
 	[ HmacFinalized(hmac_ctx_ptr, md_ptr, key, data, out) ]	
@@ -134,7 +134,7 @@ rule HMAC_CTX_free[trigger=[
 // Rule not used by nginx-boringssl, nginx-libressl
 rule EVP_PKEY_keygen[trigger=[
 	<EVP_PKEY_keygen_onEnter(pkey_ctx_ptr, pkey_ptr_ptr), <>>, 
-	<EVP_PKEY_keygen_onLeave(pkey_ctx_ptr, pkey_ptr_ptr, pkey_ptr, pkey_sn_id, private_key, public_key, seed, generator), retval>]]:
+	<EVP_PKEY_keygen_onLeave(pkey_ctx_ptr, pkey_ptr_ptr, pkey_ptr, pkey_sn_id, private_key, public_key, seed, generator), <'0x01'>>]]:
 	[ EVP_PKEY_CTX(pkey_ctx_ptr) ] --[]-> 
 	[ EVP_PKEY_CTX(pkey_ctx_ptr),
 	  EVP_PKEY_keygen(pkey_sn_id, private_key, public_key, seed, generator) ]	

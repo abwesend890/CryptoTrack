@@ -18,7 +18,7 @@ begin
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by <No tested setup>
 rule accept4 [trigger=[<accept4(src_fd), <>>]]:
-	[ ] --[ ]-> [ Network_recv(src_fd) ]
+	[ ] --[ PPEvent(<setup(), <>>) ]-> [ Network_recv(src_fd) ]
 
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-libressl, apache-openssl
@@ -192,7 +192,7 @@ rule EVP_PKEY_CTX_free[trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by <No tested setup>
-// Instrumentation is present, thus we require a pass-through rule
+// Instrumentation is present, but rule is not further used. Thus we require a pass-through rule.
 rule EVP_PKEY_free[trigger=[
 	<EVP_PKEY_free_onEnter(pkey_ctx_ptr), <>>, 
 	<EVP_PKEY_free_onLeave(pkey_ctx_ptr), retval>]]:
@@ -214,7 +214,8 @@ rule EVP_KDF_CTX_new[trigger=[
 
 // Rule used by nginx-tls12-openssl, apache-tls12-openssl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-boringssl, nginx-libressl, apache-openssl, python-openssl
-rule EVP_KDF_derive_legacyPRF[trigger=[
+// The number of parameters for this trigger name depend on the arguments passed with the OSSL_PARAM array
+rule EVP_KDF_derive_legacyPRF_13_param[trigger=[
 	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
 	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, alg_name, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, ossl_param_salt, ossl_param_secret, ossl_param_seed, ossl_param_seed_1, ossl_param_seed_2, ossl_param_seed_3, ossl_param_seed_4), <'0x01'>>]]:
 	[ EVP_KDF_CTX_new(kdf_ctx_ptr) ] 
@@ -224,7 +225,8 @@ rule EVP_KDF_derive_legacyPRF[trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, apache-openssl, python-openssl
 // Rule not used by nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-tls12-openssl
-rule EVP_KDF_derive_HKDF[trigger=[
+// The number of parameters for this trigger name depend on the arguments passed with the OSSL_PARAM array
+rule EVP_KDF_derive_HKDF_10_param[trigger=[
 	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
 	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, alg_name, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, ossl_param_label, ossl_param_mode, ossl_param_prefix, ossl_param_salt), <'0x01'>>]]:
 	[ EVP_KDF_CTX_new(kdf_ctx_ptr) ] 
@@ -765,7 +767,7 @@ rule EVP_CTRL_AEAD_TLS1_AAD [trigger=[
 	[ ] --[ ]-> [ ]		
 
 
-// only in trace for completeness but does not add relevant info
+// as we focused on tls13 this rule is only included for completeness, future work can add required output events to this rule
 // Rule used by nginx-tls12-openssl, apache-tls12-openssl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-boringssl, nginx-libressl, apache-openssl, python-openssl
 rule EVP_CIPHER_CTX_set_params [trigger=[

@@ -663,7 +663,7 @@ rule KDF_derive_c_finished_secret[no-decomp, trigger=[
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
 rule KDF_derive_master_secret[no-decomp, trigger=[<EVP_KDF_derive_HKDF('TLS13-KDF', ossl_param_data, 'SHA2-384', '0x00', 'derived', 1, 'tls13 ', ossl_param_salt), <outkey>>]]:
-	[ HANDSHAKE_SECRET_COPY_3(ossl_param_salt) ] --[Neq(ossl_param_salt, '0x00') ]-> [ !MasterSecret(outkey) ]	
+	[ HANDSHAKE_SECRET_COPY_3(ossl_param_salt) ] --[ Neq(ossl_param_salt, '0x00') ]-> [ !MasterSecret(outkey) ]	
 
 
 // Rule used by nginx-openssl, apache-openssl

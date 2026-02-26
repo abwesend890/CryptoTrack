@@ -512,7 +512,7 @@ rule EVP_MD_CTX_cleanup_after_DigestSign [trigger=[
 rule EVP_CipherInit_ex_NoKey_NoIV [trigger=[
 	<EVP_CipherInit_ex_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CipherInit_ex_onLeave(cipher_ctx_ptr, '0x00', '0x00', enc_readable), <'0x01'>>]]:
-	[ ] --[ ]-> [ ]		
+	[ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ] --[ ]-> [ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ]		
 
 
 // We track this fact to identify cases where the system operates on a fresh cipher and to reduce non-determinism during rewriting.

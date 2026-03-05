@@ -442,12 +442,11 @@ rule send_server_hello [trigger=[<send(), <data>>]]:
 		Eq(certificate_encrypted_record, enc_certificate),
 		Eq(enc_certificate_verify, enc_certificate_verify_computed),
 		// Why matching the 0x16 at the end? - because the content is wrapped in a TLS record
-			// the transcript hash should be equal to the (plaintext?) communication which is going to happen with the next send operation
+			// the transcript hash should be equal to the plaintext communication which is going to happen with the next send operation
 			// at the send() we do not have the plaintexts but the encrypteds; 
 			// we should be able to match the encrypted-network-traffic with the output of the encryption functions, retrieving the input which equals the plaintexts
 			// we then can match the plaintexts against this transcript string 
 		Eq(signature_used_in_network_transmission_with_content_type, cat(byte(computed_signature), byte('0x16'))),
-		// 
 		// this belongs to finished verification
 		Eq(enc_finished_computed, enc_finished_network),
 		Eq(plain_finished_content_network, plain_finished_content_computed),

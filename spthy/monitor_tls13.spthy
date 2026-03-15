@@ -464,16 +464,16 @@ rule received_finished_and_content [trigger=[<receive(), <data>>]]:
 		message_container = parse_TLS(data)
 		finished_container = get(get(message_container, '1'), '0')
 		finished_transcript = get(get(finished_container, '1'), '1')
-
+		// 
 		app_data_container_1 = get(get(message_container, '1'), '1')
 		app_data_transcript_1 = get(get(app_data_container_1, '1'), '1')
-		
+		// 
 		app_data_container_2 = get(get(message_container, '1'), '2')
 		app_data_transcript_2 = get(get(app_data_container_2, '1'), '1')
-
+		// 
 		app_data_container_3 = get(get(message_container, '1'), '3')
 		app_data_transcript_3 = get(get(app_data_container_3, '1'), '1')
-
+		// 
 		app_data_container_4 = get(get(message_container, '1'), '4')
 		app_data_transcript_4 = get(get(app_data_container_4, '1'), '1')
 	in
@@ -584,7 +584,7 @@ rule Digest_Sign[no-decomp, trigger=[<DigestSign(md_name, rsa_private_key_part_p
 // the EphemeralSecret is the shared key used for derivations, the seed is, in this showcase a fixed constant for secp521r1 (d09e8800291cb85396cc6717393284aaa0da64ba)
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
-rule PKEY_derive_emphemeral_secret [trigger=[<derive_shared_secret(pkey_sn_id, seed, generator, private_key, public_key, peer_public_key), <outkey>>]]:
+rule PKEY_derive_ephemeral_secret [trigger=[<derive_shared_secret(pkey_sn_id, seed, generator, private_key, public_key, peer_public_key), <outkey>>]]:
 	[ Client_Key_Exchange(peer_public_key) ] --[ ]-> [ PeerPublicKey(peer_public_key), PublicKey(public_key), EphemeralSecret(outkey) ]	
 
 

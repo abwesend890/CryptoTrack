@@ -5,8 +5,8 @@ begin
 
 #ifdef MONITOR
 macros:
-  // Note: we unwrap with getFromPairByIndex as the parser returns a list of parsed messages, we currently assume only one message is returned here
-  // we keep the specific name for understanding but shorten it for readability here
+  // Note: we unwrap with getFromPairByIndex, as the parser returns a list of parsed messages, we currently assume only one message is returned here
+  // we keep the specific name for understanding, but shorten it for readability here
   get(o, i) = getFromPairByIndex(o, i),
 	// macro name    data                               server name        service name    Request Name  parameter
   parse_TLS(plain_data) = getFromPairByIndex(grpc('127.0.0.1:50051', 'Tls13Parser.Generic', 'Parse', plain_data), '0'),
@@ -214,7 +214,7 @@ rule receive_client_hello [trigger=[<receive(), <data>>]]:
 		// 
 		// Key Share Parsing
     // We invoke a dedicated endpoint to isolate key share extensions.
-		// This key share is only used if there is no follow up HelloRetryRequest.
+		// This key share is only used if there is no follow-up HelloRetryRequest.
 		ks_ext = parse_TLSGetKeyShareExtension(data)
 		ks_type_str = get(ks_ext, '0')
 		ks_list = get(ks_ext, '1')
@@ -222,7 +222,7 @@ rule receive_client_hello [trigger=[<receive(), <data>>]]:
 		ks_val_1 = get(ks_entry_1, '1')
 		ks_entry_2 = get(get(ks_list, '1'), '1')
 		ks_val_2 = get(ks_entry_2, '1')
-		// ... we may continue this list to support more ks extensions 
+		// ... we may continue this list to support more key share extensions 
 	in		
 	[ Client_Hello_Setup() ] 
 	--[ // assert that the parser confirms we parsed a ClientHello
@@ -271,13 +271,13 @@ rule end_receive_part_of_client_hello [trigger=[<receive(), <data>>]]:
 		ciphers = get(get(msg_content, '3'), '1')
 		comp_methods = get(get(msg_content, '4'), '1')
 		ext_list = get(get(msg_content, '5'), '1')
-		// this key share is only used if there is no follow up HelloRetryRequest
+		// this key share is only used if there is no follow-up HelloRetryRequest
 		ks_ext = parse_TLSGetKeyShareExtension(cat(byte(data_begin), byte(data)))
 		ks_type_str = get(ks_ext, '0')
 		ks_list = get(ks_ext, '1')
 		ks_entry_1 = get(get(ks_list, '0'), '1')
 		ks_val_1 = get(ks_entry_1, '1')
-		// in most test cases there way only one key share in the extensions, but with the latest curl version two key shares were offered
+		// In most test cases, there was only one key share in the extensions, but with the latest curl version, two key shares were offered
 		ks_entry_2 = get(get(ks_list, '1'), '1')
 		ks_val_2 = get(ks_entry_2, '1')
 	in		
@@ -309,7 +309,7 @@ rule send_hello_retry_request_and_change_cipher_spec [trigger=[<send(), <data>>]
 		hrr_object = get(hrr_container, '0')
 		hrr_content = get(hrr_object, '1')
 		hrr_name = get(hrr_object, '0')
-		// CSS may be here, but is does not need to be there
+		// CSS may be here, but it does not need to be there
 		css_object = get(get(hrr_message, '1'), '1')
 		// We reconstruct the fields of the transmitted HRR message.
 		// Future work may use these fields for verification.
@@ -357,7 +357,7 @@ rule receive_change_cipher_spec_and_client_hello [trigger=[<receive(), <data>>]]
 		ks_val_1 = get(ks_entry_1, '1')
 		ks_entry_2 = get(get(ks_list, '1'), '1')
 		ks_val_2 = get(ks_entry_2, '1')
-		// in theory there may be more then 2 key share entries
+		// in theory, there may be more than 2 key share entries
 	in		
 	[ Can_Receive_Client_Hello() ] 
 	--[ Eq(msg_type, 'client_hello') ]-> 
@@ -426,25 +426,25 @@ rule send_server_hello [trigger=[<send(), <data>>]]:
 		Random_Data(fresh_generated_random_val_data),
 		// FINISHED
 		// when we send the finished message, we must have computed the HMAC with the verify data
-		// to get it, we first reverse match encryption operations to get the plaintext finished message
-		// then we can check if it is the output for a HMAC operation
+		// to get it, we first reverse-match encryption operations to get the plaintext finished message
+		// then we can check if it is the output for an HMAC operation
 		Aead_Tagged(plain_finished_record_layer, enc_finished_computed),
 		HMAC_server(hmac_input, plain_finished_content_computed) ] 
 	--[ // verify that we indeed parsed a server hello
 		Eq(sh_name, 'server_hello'), 
-		// verify that the tranmitted parsed server hello part is correctly used in the transcript hash
+		// verify that the transmitted parsed server hello part is correctly used in the transcript hash
 		Eq(cat(byte(ch_transcript_by_network), byte(server_hello_by_network)), full_server_hello_transcript_by_network_and_hash),
-		// verify that the computed output and tag of encryption functions matches the encrypted message sent via the network
+		// verify that the computed output and tag of encryption functions match the encrypted message sent via the network
 		Eq(computed_encrypted_extensions_with_tag, network_transmitted_encrypted_extensions_with_tag),
 		// CERTIFICATE
-		// we append 0x16 as the encrypted record is suffixed with 0x16 to indicate protocol layer carried in this record
-		// we slice the frist 4 bytes from to strip the handshake header for a certificate message
+		// we append 0x16 as the encrypted record is suffixed with 0x16 to indicate the protocol layer carried in this record
+		// we slice the first 4 bytes to strip the handshake header for a certificate message
 		Eq(certificate_encrypted_record, enc_certificate),
 		Eq(enc_certificate_verify, enc_certificate_verify_computed),
 		// Why matching the 0x16 at the end? - because the content is wrapped in a TLS record
-			// the transcript hash should be equal to the plaintext communication which is going to happen with the next send operation
+			// the transcript hash should be equal to the plaintext communication, which is going to happen with the next send operation
 			// at the send() we do not have the plaintexts but the encrypteds; 
-			// we should be able to match the encrypted-network-traffic with the output of the encryption functions, retrieving the input which equals the plaintexts
+			// we should be able to match the encrypted-network-traffic with the output of the encryption functions, retrieving the input that equals the plaintexts
 			// we then can match the plaintexts against this transcript string 
 		Eq(signature_used_in_network_transmission_with_content_type, cat(byte(computed_signature), byte('0x16'))),
 		// this belongs to finished verification
@@ -452,7 +452,7 @@ rule send_server_hello [trigger=[<send(), <data>>]]:
 		Eq(plain_finished_content_network, plain_finished_content_computed),
 		// Verify that the random value in the server hello was freshly generated
 		Eq(sh_random_val, fresh_generated_random_val_data),
-		// Verify that the hash input is as expected as specmon does not support natively verifying hashing operations
+		// Verify that the hash input is as expected, as specmon does not support natively verifying hashing operations
 		Eq(full_certificate_verify_transcript_by_hash, cat(byte(full_server_hello_transcript_by_network_and_hash), byte(slice(encrypted_extensions_encryption_input, '0', '-1')), byte(slice(certificate_encryption_input, '0', '-1')), byte(slice(certificate_verify_encryption_input_matched_by_encrypted_network_message, '0', '-1'))))
 		]-> [ Can_Receive_Finished(), Full_Server_Finished_Transcript_By_Network(cat(byte(full_certificate_verify_transcript_by_hash), byte(slice(plain_finished_record_layer, '0', '-1')))) ]
 
@@ -495,7 +495,7 @@ rule send_application_data [trigger=[<send(), <data>>]]:
 	let
 		// strip the record header to get the app data message
 		// 1 byte handshake content type app data 0x17
-		// 2 byte tls version 0x0303
+		// 2 byte TLS version 0x0303
 		// 2 byte length
 		// 
 		data = cat(byte('0x17'), byte('0x0303'), byte(app_data_length_and_content))
@@ -543,8 +543,8 @@ rule compute_HMAC_client[no-decomp, trigger=[<HMAC(subalg, key, indata), <out>>]
 	--[ 
 		// verify that verify_data of the finished handshake protocol header retrieved in transmission matches
 		// the computed HMAC output for the client
-		// At the start we remove 1 byte handshake content type and 3 bytes length 
-		// At the end we match 1 byte record content type (handshake = 0x16)
+		// At the start, we remove 1 byte handshake content type and 3 bytes length 
+		// At the end, we match 1 byte record content type (handshake = 0x16)
 		Eq(slice(handshake_plain_client_finished_message, '4', '0'), cat(byte(out), byte('0x16'))) 
 	]-> 
 	[ Client_Hmac_Verified() ]	
@@ -581,7 +581,7 @@ rule Digest_Sign[no-decomp, trigger=[<DigestSign(md_name, rsa_private_key_part_p
 // 	mode 1 is HKDF extract
 //  mode 2 is HKDF expand
 
-// the EphemeralSecret is the shared key used for derivations, the seed is, in this showcase a fixed constant for secp521r1 (d09e8800291cb85396cc6717393284aaa0da64ba)
+// the EphemeralSecret is the shared key used for derivations, the seed is, in this showcase, a fixed constant for secp521r1 (d09e8800291cb85396cc6717393284aaa0da64ba)
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
 rule PKEY_derive_ephemeral_secret [trigger=[<derive_shared_secret(pkey_sn_id, seed, generator, private_key, public_key, peer_public_key), <outkey>>]]:
@@ -762,7 +762,7 @@ rule enc_aead_hs_cont [trigger=[<enc_aead('AES-256-GCM', nonce, key, tag, aad, i
 	[ !KDF_s_hs_traffic_key(key), 
 		!KDF_s_hs_traffic_iv(iv), 
 		ServerHandshakeSequenceNr(sqNr) ]  
-		// We prevent that this rule is triggered instead of rule enc_aead_hs_init by using Neq
+		// We prevent this rule from being triggered instead of rule enc_aead_hs_init by using Neq
 	--[ Neq(sqNr, '0x00') ]-> 
 	[ ServerHandshakeSequenceNr(sqNr_inc), 
 		Aead_Tagged(invalue, cat(byte(outvalue), byte(tag))) ]	
@@ -799,7 +799,7 @@ rule enc_aead_ap_cont [trigger=[<enc_aead('AES-256-GCM', nonce, key, tag, aad, i
 // ------ DECRYPTION ------
 // ----------------------------
 
-// the only valid occurance I observed was to decrypt the client finished message
+// The only valid occurrence I observed was to decrypt the client's finished message
 // Rule used by nginx-openssl, apache-openssl
 // Rule not used by <No tested setup>
 rule dec_aead_hs [trigger=[<dec_aead('AES-256-GCM', iv, key, tag, aad, invalue), outvalue>]]:

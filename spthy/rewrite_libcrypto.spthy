@@ -2,7 +2,7 @@ theory TLS13Rewrite
 
 begin
 
-// The notes indicating whether a rule was applied exclude the HelloRetryRequest flow; instead nginx answered with a direct ServerHello
+// The notes indicating whether a rule was applied exclude the HelloRetryRequest flow; instead, nginx answered with a direct ServerHello
 
 // -----------------------------------------------
 // Network Calls
@@ -86,10 +86,8 @@ rule HMAC_Update[trigger=[
 	<HMAC_Update_onEnter(hmac_ctx_ptr, data), <>>, 
 	<EVP_DigestUpdate_onEnter(md_ctx_ptr, data, cnt), <>>, 
 	<EVP_DigestUpdate_onLeave(md_ctx_ptr, data, cnt), <'0x01'>>, 
-	<HMAC_Update_onLeave(hmac_ctx_ptr, data), <'0x01'>>
-	]]:
-	[ HmacContextInit(hmac_ctx_ptr, md_ptr, key) ] --[ ]-> 
-	[ HmacContextUpdated(hmac_ctx_ptr, md_ptr, key, data) ]	
+	<HMAC_Update_onLeave(hmac_ctx_ptr, data), <'0x01'>> ]]:
+	[ HmacContextInit(hmac_ctx_ptr, md_ptr, key) ] --[ ]-> [ HmacContextUpdated(hmac_ctx_ptr, md_ptr, key, data) ]	
 
 
 // Rule used by <No tested setup>
@@ -107,8 +105,7 @@ rule HMAC_Update_cont[trigger=[
 rule HMAC_Final[trigger=[
 	<HMAC_Final_onEnter(hmac_ctx_ptr), <>>, 
 	<HMAC_Final_onLeave(hmac_ctx_ptr, subalg, out), <'0x01'>>]]:
-	[ HmacContextUpdated(hmac_ctx_ptr, md_ptr, key, data) ] 
-	--[ PPEvent(<HMAC(subalg, key, data), <out>>) ]-> 
+	[ HmacContextUpdated(hmac_ctx_ptr, md_ptr, key, data) ] --[ PPEvent(<HMAC(subalg, key, data), <out>>) ]-> 
 	[ HmacFinalized(hmac_ctx_ptr, md_ptr, key, data, out) ]	
 
 
@@ -147,9 +144,7 @@ rule EVP_PKEY_derive_set_peer [trigger=[
 	<EVP_PKEY_derive_set_peer_onLeave(pkey_ctx_ptr, pkey_peer_ptr, peer_public_key, peer_seed, peer_generator), <'0x01'>>]]:
 	[ EVP_PKEY_CTX(pkey_ctx_ptr), 
 	  EVP_PKEY_keygen(pkey_sn_id, private_key, public_key, seed, generator) ] 
-	--[
-		Eq(peer_generator, generator), Eq(seed, peer_seed)
-	]-> 
+	--[ Eq(peer_generator, generator), Eq(seed, peer_seed) ]-> 
 	[ EVP_PKEY_CTX(pkey_ctx_ptr), 
 	  EVP_PKEY_keygen_with_peer(pkey_ctx_ptr, pkey_sn_id, private_key, public_key, peer_public_key, seed, generator) ]	
 
@@ -160,9 +155,7 @@ rule EVP_PKEY_derive[trigger=[
 	<EVP_PKEY_derive_onEnter(pkey_ctx_ptr), <>>, 
 	<EVP_PKEY_derive_onLeave(pkey_ctx_ptr, outkey), <'0x01'>>]]:
 	[ EVP_PKEY_CTX(pkey_ctx_ptr), EVP_PKEY_keygen_with_peer(pkey_ctx_ptr, pkey_sn_id, private_key, public_key, peer_public_key, seed, generator) ] 
-	--[
-		PPEvent(<derive_shared_secret(pkey_sn_id, seed, generator, private_key, public_key, peer_public_key), <outkey>>)
-		]-> 
+	--[ PPEvent(<derive_shared_secret(pkey_sn_id, seed, generator, private_key, public_key, peer_public_key), <outkey>>) ]-> 
 	[ EVP_PKEY_CTX(pkey_ctx_ptr) ]	
 
 
@@ -192,7 +185,7 @@ rule EVP_PKEY_CTX_free[trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 // Rule not used by <No tested setup>
-// Instrumentation is present, but rule is not further used. Thus we require a pass-through rule.
+// Instrumentation is present, but the rule is not further used. Thus, we require a pass-through rule.
 rule EVP_PKEY_free[trigger=[
 	<EVP_PKEY_free_onEnter(pkey_ctx_ptr), <>>, 
 	<EVP_PKEY_free_onLeave(pkey_ctx_ptr), retval>]]:
@@ -214,7 +207,7 @@ rule EVP_KDF_CTX_new[trigger=[
 
 // Rule used by nginx-tls12-openssl, apache-tls12-openssl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-boringssl, nginx-libressl, apache-openssl, python-openssl
-// The number of parameters for this trigger name depend on the arguments passed with the OSSL_PARAM array
+// The number of parameters for this trigger name depends on the arguments passed with the OSSL_PARAM array
 rule EVP_KDF_derive_legacyPRF_13_param[trigger=[
 	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
 	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, alg_name, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, ossl_param_salt, ossl_param_secret, ossl_param_seed, ossl_param_seed_1, ossl_param_seed_2, ossl_param_seed_3, ossl_param_seed_4), <'0x01'>>]]:
@@ -225,7 +218,7 @@ rule EVP_KDF_derive_legacyPRF_13_param[trigger=[
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, apache-openssl, python-openssl
 // Rule not used by nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-tls12-openssl
-// The number of parameters for this trigger name depend on the arguments passed with the OSSL_PARAM array
+// The number of parameters for this trigger name depends on the arguments passed with the OSSL_PARAM array
 rule EVP_KDF_derive_HKDF_10_param[trigger=[
 	<EVP_KDF_derive_onEnter(kdf_ctx_ptr), <>>, 
 	<EVP_KDF_derive_onLeave(kdf_ctx_ptr, alg_name, outkey, ossl_param_data, ossl_param_digest, ossl_param_key, ossl_param_label, ossl_param_mode, ossl_param_prefix, ossl_param_salt), <'0x01'>>]]:
@@ -308,9 +301,9 @@ rule Digest_Init [trigger=[
 	[ DigestContextNew(evp_md_ctx_ptr) ] --[ ]-> [ DigestInitStarted(evp_md_ctx_ptr, evp_md_name) ]	
 
 
-// FOR (NGINX) BORINGSSL which directly calls DigestInit_ex without calling EVP_MD_CTX_init before
 // Rule used by nginx-boringssl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
+// for nginx-boringssl, which directly calls DigestInit_ex without calling EVP_MD_CTX_init before
 // notably, this rule was not required in all tested executions of nginx-boringssl
 rule Digest_Init [trigger=[
 	<EVP_DigestInit_ex_onEnter(evp_md_ctx_ptr), <>>, 
@@ -330,8 +323,7 @@ rule Digest_Update [trigger=[
 // Rule not used by <No tested setup>
 rule Digest_Update_Cont [trigger=[
 	<EVP_DigestUpdate_onEnter(evp_md_ctx_ptr, newData, cnt), <>>, 
-	<EVP_DigestUpdate_onLeave(evp_md_ctx_ptr, newData, cnt), <'0x01'>>
-	]]:
+	<EVP_DigestUpdate_onLeave(evp_md_ctx_ptr, newData, cnt), <'0x01'>> ]]:
 	[ DigestUpdated(evp_md_ctx_ptr, evp_md_name, present_data) ] --[ ]-> 
 	[ DigestUpdated(evp_md_ctx_ptr, evp_md_name, cat(byte(present_data), byte(newData))) ]
 			
@@ -371,7 +363,7 @@ rule Digest_Context_Copy_After_Final [trigger=[
 	[ DigestContextNew(md_ctx_ptr_out), DigestInitFinalized(md_ctx_ptr_in, evp_md_name, data, mdvalueOut) ] --[ ]-> [ DigestInitFinalized(md_ctx_ptr_in, evp_md_name, data, mdvalueOut), DigestInitFinalized(md_ctx_ptr_out, evp_md_name, data, mdvalueOut) ]	
 
 
-// DigestVerify rules are enable additional events introduced with mTLS
+// DigestVerify rules enable additional events introduced with mTLS
 // Rule used by nginx-mtls-openssl
 // Rule not used by nginx-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 rule EVP_Digest_Verify_Init [trigger=[
@@ -530,8 +522,7 @@ rule EVP_CIPHER_CTX_new [trigger=[
 rule EVP_CipherInit_ex_single_step [trigger=[
 	<EVP_CipherInit_ex_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CipherInit_ex_onLeave(cipher_ctx_ptr, iv, key, enc_readable), <'0x01'>>]]:
-	[ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ] 
-	--[ Neq(key, '0x00'), Neq(iv, '0x00') ]-> 
+	[ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ]  --[ Neq(key, '0x00'), Neq(iv, '0x00') ]-> 
 	[ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv) ]	
 
 
@@ -540,8 +531,7 @@ rule EVP_CipherInit_ex_single_step [trigger=[
 rule EVP_CipherInit_ex_NoIV [trigger=[
 	<EVP_CipherInit_ex_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CipherInit_ex_onLeave(cipher_ctx_ptr, '0x00', key, enc_readable), <'0x01'>>]]:
-	[ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ] 
-	--[ Neq(key, '0x00') ]-> 
+	[ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ] --[ Neq(key, '0x00') ]-> 
 	[ EVP_CipherInit_ex(cipher_ctx_ptr, key, '0x00') ]	
 
 
@@ -551,8 +541,7 @@ rule EVP_CipherInit_ex_NoIV [trigger=[
 rule EVP_CipherInit_ex_NoKey [trigger=[
 	<EVP_CipherInit_ex_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CipherInit_ex_onLeave(cipher_ctx_ptr, iv, '0x00', enc_readable), <'0x01'>>]]:
-	[ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ] 
-	--[ Neq(iv, '0x00') ]-> 
+	[ EVP_CIPHER_CTX_new(cipher_ctx_ptr) ] --[ Neq(iv, '0x00') ]-> 
 	[ EVP_CipherInit_ex(cipher_ctx_ptr, '0x00', iv) ]		
 
 
@@ -562,8 +551,7 @@ rule EVP_CipherInit_ex_NoKey [trigger=[
 rule EVP_CipherInit_ex_NoKey_to_Init [trigger=[
 	<EVP_CipherInit_ex_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CipherInit_ex_onLeave(cipher_ctx_ptr, iv, '0x00', enc_readable), <'0x01'>>]]:
-	[ EVP_CipherInit_ex(cipher_ctx_ptr, key, anyiv) ] 
-	--[ Neq(iv, '0x00') ]-> 
+	[ EVP_CipherInit_ex(cipher_ctx_ptr, key, anyiv) ] --[ Neq(iv, '0x00') ]-> 
 	[ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv) ]		
 
 
@@ -574,14 +562,13 @@ rule EVP_CipherInit_ex_NoKey_to_Init [trigger=[
 rule EVP_CipherInit_ex_NoIV_to_Init [trigger=[
 	<EVP_CipherInit_ex_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CipherInit_ex_onLeave(cipher_ctx_ptr, '0x00', key, enc_readable), <'0x01'>>]]:
-	[ EVP_CipherInit_ex(cipher_ctx_ptr, anykey, iv) ] 
-	--[ Neq(key, '0x00') ]-> 
+	[ EVP_CipherInit_ex(cipher_ctx_ptr, anykey, iv) ] --[ Neq(key, '0x00') ]-> 
 	[ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv) ]		
 
 
 // ---------------------------------------
-// BEGIN implementation using these rules deviate from API requirements 
-// these functions allow to reinitialize the context despite one SHOULD call reset if one intends to reuse the context
+// BEGIN implementation using these rules deviates from API requirements 
+// these functions allow reinitializing the context, although one SHOULD call reset if one intends to reuse the context
 // ---------------------------------------
 
 // ---------------------------------------
@@ -600,7 +587,7 @@ rule EVP_CipherInit_ex_NoIV_to_Init [trigger=[
 // 	[ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv) ]	
 
 
-// // allow to initialize a iv from a already used cipher with known tag
+// // allow to initialize an IV from an already used cipher with a known tag
 // // Rule used by <No tested setup>
 // // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 // rule EVP_CipherInit_ex_NoKEY__from_CipherFinal_ex [trigger=[
@@ -611,7 +598,7 @@ rule EVP_CipherInit_ex_NoIV_to_Init [trigger=[
 // 	[ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv) ]	
 
 
-// // allow to initialize a key from a already used cipher with known tag
+// // allow to initialize a key from an already used cipher with known tag
 // // Rule used by <No tested setup>
 // // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 // rule EVP_CipherInit_ex_NoIV_to_Init__from_CipherFinal_ex_tag [trigger=[
@@ -629,13 +616,13 @@ rule EVP_CipherInit_ex_NoIV_to_Init [trigger=[
 
 
 // ---------------------------------------
-// END implementation using these rules deviate from API requirements 
-// these functions allow to reinitialize the context despite one SHOULD call reset if one intends to reuse the context
+// END implementation using these rules deviates from API requirements 
+// these functions allow reinitializing the context, although one SHOULD call reset if one intends to reuse the context
 // ---------------------------------------
 
 
-// Allow to initialize a iv from a already used cipher with known tag.
-// Initially, I thought this rule allows uninteded API behavior, but by now I think it is a valid optimization.
+// Allow to initialize an IV from an already used cipher with a known tag.
+// Initially, I thought this rule allowed unintended API behavior, but by now I think it is a valid optimization.
 // From the Final manual: "In previous releases they also cleaned up the ctx, but this is no longer done and EVP_CIPHER_CTX_cleanup() must be called to free any context resources."
 // From the Init manual: "[can] supply the remaining parameters in subsequent calls [...]"
 // Rule used by nginx-openssl, nginx-mtls-openssl, apache-openssl, python-openssl
@@ -644,8 +631,7 @@ rule EVP_CipherInit_ex_NoKey_to_Init__from_CipherFinal_ex_tag [trigger=[
 	<EVP_CipherInit_ex_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CipherInit_ex_onLeave(cipher_ctx_ptr, iv, '0x00', enc_readable), <'0x01'>>]]:
 	[ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, tag, old_iv, key, aad, description, invalue, outvalue) ] 
-	--[ Neq(iv, '0x00'), Neq(iv, old_iv) ]-> 
-	[ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv) ]		
+	--[ Neq(iv, '0x00'), Neq(iv, old_iv) ]-> [ EVP_CipherInit_ex(cipher_ctx_ptr, key, iv) ]		
 
 
 // Rule used by nginx-openssl, nginx-mtls-openssl, apache-openssl, python-openssl
@@ -682,13 +668,14 @@ rule EVP_CipherUpdate_AAD_encrypt [trigger=[
 rule EVP_CipherUpdate_encrypt [trigger=[
 	<EVP_CipherUpdate_onEnter(cipher_ctx_ptr, description, 'encrypting', invalue, out_ptr), <>>, 
 	<EVP_CipherUpdate_onLeave(cipher_ctx_ptr, description, 'encrypting', invalue, out_ptr, outlen, outvalue), <'0x01'>>]]:
-	[ EVP_CipherInit_ex_aead(cipher_ctx_ptr, iv, key, description, 'encrypting', aad) ] --[ ]-> [ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, 'encrypting', invalue, outvalue, aad)  ]	
+	[ EVP_CipherInit_ex_aead(cipher_ctx_ptr, iv, key, description, 'encrypting', aad) ] --[ ]-> 
+	[ EVP_CipherUpdate(cipher_ctx_ptr, iv, key, description, 'encrypting', invalue, outvalue, aad)  ]	
 
 
-// This rule was present to also allow encryption operations without setting AAD before; 
-// but this leads to non-determinism in rule application(and is not required in out example?)
-// NOTE: i notice the non-determinism due to my debug setup; but in the end also with this rule there is only one configuration
-// we use Neq to prevent this rule being chosen in the TLS13 cases
+// This rule was also present to allow encryption operations without setting AAD before.
+// but this leads to non-determinism in rule application (and is not required in our example?)
+// NOTE: I notice the non-determinism due to my debug setup, but in the end, also with this rule, there is only one configuration
+// We use Neq to prevent this rule from being chosen in the TLS13 cases
 // Rule used by nginx-tls12-openssl, apache-tls12-openssl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-boringssl, nginx-libressl, apache-openssl, python-openssl
 rule EVP_CipherUpdate_start [trigger=[
@@ -767,7 +754,7 @@ rule EVP_CTRL_AEAD_TLS1_AAD [trigger=[
 	[ ] --[ ]-> [ ]		
 
 
-// as we focused on tls13 this rule is only included for completeness, future work can add required output events to this rule
+// as we focused on TLS13, this rule is only included for improved coverage; future work can add required output events to this rule
 // Rule used by nginx-tls12-openssl, apache-tls12-openssl
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-boringssl, nginx-libressl, apache-openssl, python-openssl
 rule EVP_CIPHER_CTX_set_params [trigger=[
@@ -788,7 +775,7 @@ rule EVP_CIPHER_CTX_reset_NEW [trigger=[
 
 // Rule used by <No tested setup>
 // Rule not used by nginx-openssl, nginx-mtls-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
-// We retain this rule because a context can be reset at any point of time. 
+// We retain this rule because a context can be reset at any point in time. 
 rule EVP_CIPHER_CTX_reset_INIT [trigger=[
 	<EVP_CIPHER_CTX_reset_onEnter(cipher_ctx_ptr), <>>, 
 	<EVP_CIPHER_CTX_reset_onLeave(cipher_ctx_ptr), retval>]]:
@@ -832,7 +819,6 @@ rule EVP_CIPHER_CTX_free_FINISHED [trigger=[
 	[ EVP_CipherFinal_ex_tag(cipher_ctx_ptr, tag, iv, key, aad, description, invalue, outvalue)  ] --[ ]-> [ ]			
 
 
-// X509 which is used for client certificate verification
 // Rule used by nginx-mtls-openssl
 // Rule not used by nginx-openssl, nginx-tls12-openssl, nginx-boringssl, nginx-libressl, apache-openssl, apache-tls12-openssl, python-openssl
 rule X509_STORE_CTX_get_error [trigger=[
